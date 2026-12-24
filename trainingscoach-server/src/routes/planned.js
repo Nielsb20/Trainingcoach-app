@@ -336,6 +336,8 @@ router.get("/", (req, res) => {
     "SELECT id, day_name, rpe, duration_min FROM workout_logs WHERE id = ?"
   );
 
+  const { hartslagPerTraining } = require("../lib/krachtHartslag");
+  const hartslag = hartslagPerTraining();
   const plans = rows.map((row) => {
     const plan = serialize(row);
     if (!row.completed_cardio_log_id) return plan;
@@ -355,6 +357,7 @@ router.get("/", (req, res) => {
           dayName: log.day_name,
           rpe: log.rpe,
           durationMin: log.duration_min,
+          avgHr: hartslag.get(log.id)?.gemiddeld ?? null,
           oefeningen: exercises,
         },
       };
@@ -394,6 +397,7 @@ router.get("/", (req, res) => {
       dayName: w.day_name,
       rpe: w.rpe,
       durationMin: w.duration_min,
+      avgHr: hartslag.get(w.id)?.gemiddeld ?? null,
     }))
     // Skip any already shown as the completion of a planned session, or the
     // same workout would appear twice on the same day.

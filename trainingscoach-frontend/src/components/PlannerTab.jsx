@@ -425,6 +425,7 @@ export default function PlannerTab({ onOpenSession, onStartTrainer }) {
                       <span className="tc-event-notes">
                         gedaan
                         {s.durationMin ? ` · ${s.durationMin} min` : ""}
+                        {s.avgHr ? ` · gem. ${s.avgHr} bpm` : ""}
                         {s.rpe ? ` · RPE ${s.rpe}` : ""}
                       </span>
                     </div>
@@ -503,6 +504,7 @@ export default function PlannerTab({ onOpenSession, onStartTrainer }) {
                             ? p.sessie.oefeningen.join(" · ")
                             : "gedaan"}
                           {p.sessie.durationMin ? ` · ${p.sessie.durationMin} min` : ""}
+                          {p.sessie.avgHr ? ` · gem. ${p.sessie.avgHr} bpm` : ""}
                           {p.sessie.rpe ? ` · RPE ${p.sessie.rpe}` : ""}
                         </span>
                       )}

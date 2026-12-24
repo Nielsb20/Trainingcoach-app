@@ -3,6 +3,7 @@
 const express = require("express");
 const { db } = require("../db/db");
 const { validateWorkoutEntry } = require("../lib/validate");
+const { hartslagPerTraining } = require("../lib/krachtHartslag");
 
 const router = express.Router();
 
@@ -70,7 +71,12 @@ function serializeWorkoutLogs(rows) {
     });
   }
 
-  return rows.map((row) => ({ ...baseFields(row), exercises: exercisesByLog.get(row.id) || [] }));
+  const hartslag = hartslagPerTraining();
+  return rows.map((row) => ({
+    ...baseFields(row),
+    hartslag: hartslag.get(row.id) || null,
+    exercises: exercisesByLog.get(row.id) || [],
+  }));
 }
 
 function serializeWorkoutLog(row) {

@@ -299,6 +299,7 @@ function buildCoachPayload({ question = null } = {}) {
     langetermijnSamenvattingCardio: cardioHistorySummary,
     recenteKrachttrainingen: workoutLogs.slice(0, 8).map((l) => ({
       datum: l.date, moment: l.timeOfDay ? timeOfDayLabel(l.timeOfDay) : null, dag: l.dayName, rpe: l.rpe ?? null, duur_min: l.durationMin ?? null, notities: l.notes,
+      ...(l.hartslag ? { gem_hartslag: l.hartslag.gemiddeld, max_hartslag: l.hartslag.max } : {}),
       oefeningen: l.exercises.map((e) => ({ naam: e.name, sets: e.sets.map((s) => `${s.weight}kg x ${s.reps}`) })),
     })),
     recenteCardio: cardioLogs.slice(0, 8).map((c) => {

@@ -19,6 +19,7 @@ const express = require("express");
 const { db } = require("../db/db");
 const strava = require("../lib/strava");
 const { uploadRide, pendingUploads } = require("../lib/stravaUpload");
+const { bewaarOpname, isBekeken, verwijderOpname } = require("../lib/krachtHartslag");
 const calc = require("../lib/calculations");
 
 const router = express.Router();
@@ -132,8 +133,21 @@ async function importActivity(activityId, { source = "strava", force = false } =
   const activity = await strava.fetchActivity(activityId);
 
   if (strava.isStrengthActivity(activity.sport_type || activity.type)) {
+    // De sets log je in de app; van het horloge komt alleen de hartslag.
+    let profiel = null;
+    if (activity.average_heartrate) {
+      try {
+        profiel = strava.buildProfile(await strava.fetchStreams(activityId));
+      } catch (err) {
+        console.warn(`[strava] geen hartslagverloop voor krachttraining ${activityId}: ${err.message}`);
+      }
+    }
+    bewaarOpname(activity, profiel);
     strava.markImported(activityId, null); // remember, so we don't re-check every time
-    return { skipped: true, reason: "krachttraining, geen cardio" };
+    return {
+      skipped: true,
+      reason: activity.average_heartrate ? "krachttraining, hartslag bewaard" : "krachttraining zonder hartslag",
+    };
   }
 
   // Streams are a separate call and can fail (e.g. a manually entered activity
@@ -215,6 +229,7 @@ router.post("/webhook", (req, res) => {
       .run(logId);
     db.prepare("DELETE FROM cardio_logs WHERE id = ?").run(logId);
     db.prepare("DELETE FROM strava_imported_activities WHERE strava_activity_id = ?").run(activityId);
+    verwijderOpname(activityId);
     console.log(`[strava] activiteit ${activityId} verwijderd`);
     return;
   }
@@ -253,7 +268,9 @@ router.post("/sync", async (req, res) => {
     for (const summary of activities) {
       try {
         if (summary.map?.summary_polyline) zetRoute.run(summary.map.summary_polyline, `strava-${summary.id}`);
-        const result = await importActivity(summary.id, { source: "strava_sync" });
+        // Krachttraining van vóór deze functie staat al als bekeken, maar zonder hartslag.
+        const force = strava.isStrengthActivity(summary.sport_type || summary.type) && !isBekeken(summary.id);
+        const result = await importActivity(summary.id, { source: "strava_sync", force });
         if (result.imported) {
           results.imported++;
           results.details.push({ id: summary.id, name: summary.name, status: "geïmporteerd" });
