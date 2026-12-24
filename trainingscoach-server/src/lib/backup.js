@@ -51,7 +51,14 @@ function buildBackup() {
     trainingGoals: getGoals(),
     schemaProposals: db.prepare("SELECT * FROM schema_proposals ORDER BY date DESC").all(),
     workoutLogs: serializeWorkoutLogs(db.prepare("SELECT * FROM workout_logs ORDER BY date DESC").all()),
-    cardioLogs: db.prepare("SELECT * FROM cardio_logs ORDER BY date DESC").all().map(serializeCardioLog),
+    cardioLogs: db.prepare("SELECT * FROM cardio_logs ORDER BY date DESC").all().map((row) => ({
+      ...serializeCardioLog(row),
+      // Alleen in de back-up, niet in de API-antwoorden. Een Strava-rit kun je
+      // opnieuw ophalen; een trainerrit bestaat nergens anders.
+      hr_histogram_json: row.hr_histogram_json,
+      power_histogram_json: row.power_histogram_json,
+      power_curve_json: row.power_curve_json,
+    })),
     events: db.prepare("SELECT * FROM events ORDER BY date ASC").all().map(serializeEvent),
     weightLogs: db.prepare("SELECT * FROM weight_logs ORDER BY date ASC").all().map(serializeWeightLog),
     coachHistory: db.prepare("SELECT * FROM coach_history ORDER BY date DESC").all(),

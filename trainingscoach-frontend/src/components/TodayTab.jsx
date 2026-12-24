@@ -4,7 +4,7 @@ import * as api from "../api/client";
 import HerstelTegels from "./shared/HerstelTegels";
 import { herstelOverzicht } from "../lib/recovery";
 import {
-  todayStr, toDateStr, formatDateNL, daysUntil, computeHrZones, computeTrainingLoadSeries,
+  todayStr, toDateStr, formatDateNL, daysUntil, computeHrZones, computeTrainingLoadSeries, baseSportOf,
 } from "../lib/calculations";
 
 /**
@@ -23,7 +23,7 @@ function maandagVan(datumStr) {
   return d;
 }
 
-export default function TodayTab({ schema, cardioLogs, events, coachHistory, onNavigate, onStartStrength }) {
+export default function TodayTab({ schema, cardioLogs, events, coachHistory, onNavigate, onStartStrength, onStartTrainer }) {
   const vandaag = todayStr();
   const [planning, setPlanning] = useState(null);
   const [herstel, setHerstel] = useState(null);
@@ -106,6 +106,7 @@ export default function TodayTab({ schema, cardioLogs, events, coachHistory, onN
           sessies={vandaagGepland}
           krachtGelogd={krachtGelogdVandaag}
           onStartStrength={onStartStrength}
+          onStartTrainer={onStartTrainer}
           onNavigate={onNavigate}
         />
       )}
@@ -184,7 +185,7 @@ export default function TodayTab({ schema, cardioLogs, events, coachHistory, onN
   );
 }
 
-function TrainingVanVandaag({ sessies, krachtGelogd, onStartStrength, onNavigate }) {
+function TrainingVanVandaag({ sessies, krachtGelogd, onStartStrength, onStartTrainer, onNavigate }) {
   if (sessies.length === 0 && krachtGelogd.length === 0) {
     return (
       <div className="tc-today-card tc-today-session">
@@ -230,6 +231,11 @@ function TrainingVanVandaag({ sessies, krachtGelogd, onStartStrength, onNavigate
             {kracht && !gedaan && (
               <button className="tc-btn tc-btn-strength tc-btn-lg" onClick={onStartStrength}>
                 Start training
+              </button>
+            )}
+            {!kracht && !gedaan && p.structuur && baseSportOf(p.type) === "Fietsen" && (
+              <button className="tc-btn tc-btn-cardio tc-btn-lg" onClick={() => onStartTrainer(p)}>
+                Start op de trainer
               </button>
             )}
           </div>

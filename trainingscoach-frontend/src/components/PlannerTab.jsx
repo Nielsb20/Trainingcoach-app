@@ -27,7 +27,7 @@ const formatDuration = (min) => {
   return h > 0 ? `${h}u ${m}m` : `${m}m`;
 };
 
-export default function PlannerTab({ onOpenSession }) {
+export default function PlannerTab({ onOpenSession, onStartTrainer }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -451,7 +451,7 @@ export default function PlannerTab({ onOpenSession }) {
                         <span className="tc-planner-moment" style={{ marginLeft: 0, alignSelf: "flex-start" }}>trainingsbestand klaar</span>
                       )}
                       {p.discipline !== "kracht" && p.status === "gepland" && fileId === p.id && (
-                        <WorkoutFilePanel plan={p} onChanged={load} />
+                        <WorkoutFilePanel plan={p} onChanged={load} onStartTrainer={onStartTrainer} />
                       )}
 
                       {p.verouderd && (

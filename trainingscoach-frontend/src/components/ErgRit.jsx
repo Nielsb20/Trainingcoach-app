@@ -1,0 +1,353 @@
+import { useEffect, useRef, useState } from "react";
+import { Bluetooth, HeartPulse, Loader2, Minus, Pause, Play, Plus, SkipForward, Square, X } from "lucide-react";
+import * as api from "../api/client";
+import { Trainer, bluetoothSupport, connectHeartRate } from "../lib/trainer";
+import { ErgRide, toSegments, averagePower, storeRide, clearStoredRide } from "../lib/ergRide";
+import { todayStr } from "../lib/calculations";
+import { uid, defaultTimeOfDay } from "../lib/uiHelpers";
+
+const FREE_WATTS_KEY = "tc-vrij-vermogen";
+const STORE_EVERY = 10; // seconds of riding between rescue copies
+
+const clock = (seconds) => {
+  const s = Math.max(0, Math.round(seconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return `${h ? `${h}:${String(m).padStart(2, "0")}` : m}:${String(s % 60).padStart(2, "0")}`;
+};
+
+function rememberedWatts(ftp) {
+  try {
+    const w = Number(localStorage.getItem(FREE_WATTS_KEY));
+    if (w >= 30 && w <= 1000) return w;
+  } catch { /* geen opslag */ }
+  return ftp ? Math.round((ftp * 0.6) / 5) * 5 : 120;
+}
+
+/**
+ * Een rit op de slimme trainer, in ERG-modus, vanuit de app zelf.
+ *
+ * Ligt over de hele app heen en niet in een tabblad: wisselen van tabblad zou
+ * het scherm afbreken, en daarmee de verbinding en je rit.
+ *
+ * @param plan  een geplande training met blokken, of null om vrij te rijden
+ */
+export default function ErgRit({ plan = null, ftp, onClose, onSaved }) {
+  const metPlan = !!plan?.structuur?.length;
+  const [ride] = useState(() => new ErgRide({
+    segments: metPlan && ftp ? toSegments(plan.structuur, ftp) : null,
+    watts: rememberedWatts(ftp),
+    cooldownWatts: ftp ? Math.round(ftp * 0.5) : 100,
+  }));
+  const [, redraw] = useState(0);
+  const [verbinding, setVerbinding] = useState("geen");
+  const [melding, setMelding] = useState("");
+  const [hartslag, setHartslag] = useState(null); // naam van de gekoppelde band
+  const [stoppen, setStoppen] = useState(false);
+  const [bewaren, setBewaren] = useState(false);
+  const trainer = useRef(null);
+  const band = useRef(null);
+  const info = useRef(null);
+  const afgerond = useRef(false);
+  const support = bluetoothSupport();
+
+  const naam = metPlan ? plan.type : "Vrije rit op de trainer";
+  const bezig = ride.startedAt !== null;
+
+  function payload() {
+    return {
+      ...info.current,
+      totalSeconds: Math.round((Date.now() - ride.startedAt) / 1000),
+      samples: ride.samples,
+    };
+  }
+
+  // Eén hartslag voor de rit. Hij loopt op de klok én op elke meting: een
+  // browser knijpt de klok af zodra het tabblad naar de achtergrond gaat, maar
+  // laat bluetoothmetingen door.
+  const beat = useRef(() => {});
+  const bewaardBij = useRef(0);
+  beat.current = () => {
+    if (afgerond.current) return;
+    const now = Date.now();
+    ride.tick(now);
+    if (ride.startedAt !== null) trainer.current?.setTarget(ride.target(now));
+    if (ride.samples.length - bewaardBij.current >= STORE_EVERY) {
+      bewaardBij.current = ride.samples.length;
+      storeRide(payload());
+    }
+  };
+
+  useEffect(() => {
+    const id = setInterval(() => { beat.current(); redraw((n) => n + 1); }, 500);
+    return () => {
+      clearInterval(id);
+      trainer.current?.close();
+      band.current?.stop();
+    };
+  }, []);
+
+  // Het scherm moet aan blijven: je raakt het een uur lang niet aan. De
+  // vergrendeling vervalt als je even wegklikt, dus bij terugkomst opnieuw.
+  useEffect(() => {
+    if (!bezig || !navigator.wakeLock) return;
+    let lock = null;
+    let weg = false;
+    const vraag = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        lock = await navigator.wakeLock.request("screen");
+        if (weg) lock.release();
+      } catch { /* bijvoorbeeld in de energiebesparende stand */ }
+    };
+    vraag();
+    document.addEventListener("visibilitychange", vraag);
+    return () => {
+      weg = true;
+      document.removeEventListener("visibilitychange", vraag);
+      lock?.release?.();
+    };
+  }, [bezig]);
+
+  useEffect(() => {
+    if (!bezig) return;
+    const waarschuw = (e) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", waarschuw);
+    return () => window.removeEventListener("beforeunload", waarschuw);
+  }, [bezig]);
+
+  async function verbind() {
+    setMelding("");
+    trainer.current?.close();
+    const t = new Trainer({
+      onData: (d) => { ride.measure(band.current ? { ...d, hr: undefined } : d, Date.now()); beat.current(); },
+      onStatus: (status, tekst) => { setVerbinding(status); setMelding(tekst || ""); },
+    });
+    try {
+      await t.connect();
+      trainer.current = t;
+    } catch (err) {
+      setVerbinding("geen");
+      // NotFoundError: je sloot het keuzevenster zelf. Dat is geen fout.
+      if (err.name !== "NotFoundError") setMelding(err.message);
+    }
+  }
+
+  async function verbindHartslag() {
+    setMelding("");
+    try {
+      band.current = await connectHeartRate({
+        onHeartRate: (hr) => ride.measure({ hr }, Date.now()),
+        onLost: () => { band.current = null; setHartslag(null); },
+      });
+      setHartslag(band.current.name);
+    } catch (err) {
+      if (err.name !== "NotFoundError") setMelding(`Hartslagmeter: ${err.message}`);
+    }
+  }
+
+  function start() {
+    if (!info.current) {
+      info.current = { id: `trainer-${uid()}`, planId: plan?.id ?? null, date: todayStr(), timeOfDay: defaultTimeOfDay(), name: naam };
+    }
+    ride.start(Date.now());
+    redraw((n) => n + 1);
+  }
+
+  function pasAan(stap) {
+    ride.adjust(stap);
+    if (!ride.segments) {
+      try { localStorage.setItem(FREE_WATTS_KEY, String(ride.watts)); } catch { /* geen opslag */ }
+    }
+    redraw((n) => n + 1);
+  }
+
+  async function opslaan() {
+    setBewaren(true);
+    setMelding("");
+    const rit = payload();
+    storeRide(rit);
+    try {
+      const sessie = await api.saveTrainerRide(rit);
+      afgerond.current = true;
+      clearStoredRide();
+      await onSaved(sessie);
+    } catch (err) {
+      setMelding(`Opslaan mislukt: ${err.message} De rit staat nog op dit apparaat; probeer het opnieuw.`);
+      setBewaren(false);
+    }
+  }
+
+  function weggooien() {
+    afgerond.current = true;
+    clearStoredRide();
+    onClose();
+  }
+
+  const now = Date.now();
+  const blok = ride.block();
+  const verbonden = trainer.current && verbinding !== "geen";
+  const waarde = (key) => ride.current(key, now) ?? "–";
+
+  if (support !== "ok" || (metPlan && !ftp)) {
+    return (
+      <Venster naam={naam} onClose={onClose}>
+        {metPlan && !ftp
+          ? <p className="tc-warning-box">Je training staat in procenten van je FTP, en die is nog niet ingevuld. Dat doe je bij Instellingen, onder je profiel.</p>
+          : <GeenBluetooth reden={support} />}
+      </Venster>
+    );
+  }
+
+  if (stoppen) {
+    const kort = ride.ridden < 60;
+    return (
+      <Venster naam={naam}>
+        <div className="tc-detail-stats">
+          <Cijfer label="Gereden" waarde={clock(ride.ridden)} />
+          <Cijfer label="Gemiddeld" waarde={averagePower(ride.samples) ?? "–"} eenheid="watt" />
+        </div>
+        {kort && <p className="tc-import-help">Korter dan een minuut, dus er valt niets op te slaan.</p>}
+        {melding && <p className="tc-warning-box">{melding}</p>}
+        <div className="tc-actionbar tc-erg-actions">
+          {!kort && (
+            <button className="tc-btn tc-btn-cardio tc-btn-lg" disabled={bewaren} onClick={opslaan}>
+              {bewaren && <Loader2 size={16} className="tc-spin" />} Rit opslaan
+            </button>
+          )}
+          <button className="tc-btn tc-btn-ghost tc-btn-lg" disabled={bewaren} onClick={() => setStoppen(false)}>Verder rijden</button>
+          <button className="tc-btn tc-btn-ghost tc-btn-lg" disabled={bewaren} onClick={weggooien}>Weggooien</button>
+        </div>
+      </Venster>
+    );
+  }
+
+  return (
+    <Venster naam={naam} onClose={bezig ? null : onClose}>
+      {verbinding === "herverbinden" && <p className="tc-warning-box" role="status">Verbinding met de trainer kwijt, bezig met herstellen. Je tijd staat stil.</p>}
+      {verbinding === "weg" && (
+        <p className="tc-warning-box" role="status">
+          De trainer is niet meer te bereiken. Zet hem uit en aan, en <button className="tc-link-btn" onClick={verbind}>verbind opnieuw</button>. Je rit blijft bewaard.
+        </p>
+      )}
+      {melding && <p className="tc-warning-box" role="status">{melding}</p>}
+
+      <div className="tc-erg-main">
+        <span className="tc-erg-power tc-mono">{waarde("power")}<small> W</small></span>
+        <span className="tc-erg-target">doel <strong className="tc-mono">{bezig ? ride.target(now) : ride.plannedTarget()} W</strong>
+          {ride.segments && ride.scale !== 100 && ` (${ride.scale}%)`}</span>
+      </div>
+
+      <div className="tc-detail-stats">
+        <Cijfer label="Cadans" waarde={waarde("cadence")} eenheid="rpm" />
+        <Cijfer label="Hartslag" waarde={waarde("hr")} eenheid="bpm" />
+        <Cijfer label="Gereden" waarde={clock(ride.ridden)} />
+        {ride.segments && <Cijfer label="Nog te gaan" waarde={clock(ride.planSeconds - ride.position)} />}
+      </div>
+
+      {ride.segments && (
+        <>
+          <Verloop ride={ride} ftp={ftp} />
+          <div className="tc-erg-block">
+            {blok ? (
+              <>
+                <span><strong>{blok.label}</strong> nog <strong className="tc-mono">{clock(blok.remaining)}</strong></span>
+                {blok.text && <span className="tc-import-help">{blok.text}</span>}
+                <span className="tc-import-help">{blok.next ? `Daarna ${blok.next.label.toLowerCase()}, ${clock(blok.next.seconds)} op ${blok.next.from} W` : "Dit is het laatste blok"}</span>
+              </>
+            ) : (
+              <span><strong>Training klaar.</strong> Rij rustig uit of stop.</span>
+            )}
+          </div>
+        </>
+      )}
+
+      {ride.status === "wacht" && verbinding !== "herverbinden" && <p className="tc-erg-wait" role="status">Begin met trappen, dan loopt de tijd.</p>}
+
+      {!verbonden ? (
+        <div className="tc-actionbar tc-erg-actions">
+          <button className="tc-btn tc-btn-cardio tc-btn-lg" disabled={verbinding === "verbinden"} onClick={verbind}>
+            {verbinding === "verbinden" ? <Loader2 size={18} className="tc-spin" /> : <Bluetooth size={18} />} Verbind je trainer
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="tc-actionbar tc-erg-actions">
+            {(ride.status === "klaar" || ride.status === "pauze")
+              ? <button className="tc-btn tc-btn-cardio tc-btn-lg" onClick={start}><Play size={18} /> {bezig ? "Verder" : "Start"}</button>
+              : <button className="tc-btn tc-btn-ghost tc-btn-lg" onClick={() => { ride.pause(); redraw((n) => n + 1); }}><Pause size={18} /> Pauze</button>}
+            <button className="tc-btn tc-btn-ghost tc-btn-lg" aria-label="Lichter" onClick={() => pasAan(-5)}><Minus size={18} /> 5{ride.segments ? "%" : " W"}</button>
+            <button className="tc-btn tc-btn-ghost tc-btn-lg" aria-label="Zwaarder" onClick={() => pasAan(5)}><Plus size={18} /> 5{ride.segments ? "%" : " W"}</button>
+            {bezig && blok && <button className="tc-btn tc-btn-ghost tc-btn-lg" onClick={() => { ride.skipBlock(); redraw((n) => n + 1); }}><SkipForward size={18} /> Volgend blok</button>}
+            {bezig && <button className="tc-btn tc-btn-ghost tc-btn-lg" onClick={() => { ride.pause(); setStoppen(true); }}><Square size={16} /> Stop</button>}
+          </div>
+          <p className="tc-import-help">Verbonden met {trainer.current.name}{hartslag && ` en ${hartslag}`}.</p>
+        </>
+      )}
+      {!hartslag && (
+        <button className="tc-btn tc-btn-ghost tc-btn-sm" onClick={verbindHartslag}><HeartPulse size={14} /> Hartslagmeter koppelen</button>
+      )}
+    </Venster>
+  );
+}
+
+function Venster({ naam, onClose, children }) {
+  return (
+    <div className="tc-detail-overlay" role="dialog" aria-modal="true" aria-label={naam}>
+      <div className="tc-detail-panel">
+        <div className="tc-detail-head">
+          <h2 className="tc-title">{naam}</h2>
+          {onClose && <button className="tc-icon-btn" onClick={onClose} aria-label="Sluiten"><X size={18} /></button>}
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Cijfer({ label, waarde, eenheid }) {
+  return (
+    <div className="tc-detail-stat">
+      <span className="tc-detail-stat-label">{label}</span>
+      <span className="tc-detail-stat-value">{waarde}{eenheid && <span className="tc-detail-stat-unit"> {eenheid}</span>}</span>
+    </div>
+  );
+}
+
+/** De training als blokjes: breedte is duur, hoogte is vermogen. */
+function Verloop({ ride, ftp }) {
+  const top = Math.max(ftp, ...ride.segments.map((s) => Math.max(s.from, s.to)));
+  let x = 0;
+  return (
+    <svg className="tc-erg-profile" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+      {ride.segments.map((s, i) => {
+        const w = (s.seconds / ride.planSeconds) * 1000;
+        const van = 100 - (s.from / top) * 100;
+        const tot = 100 - (s.to / top) * 100;
+        const vorm = `${x},100 ${x},${van} ${x + w},${tot} ${x + w},100`;
+        x += w;
+        return <polygon key={i} points={vorm} className={s.pct >= 88 ? "tc-erg-hard" : "tc-erg-easy"} />;
+      })}
+      <rect x="0" y="0" height="100" width={(ride.position / ride.planSeconds) * 1000} className="tc-erg-done" />
+    </svg>
+  );
+}
+
+function GeenBluetooth({ reden }) {
+  if (reden === "onveilig") {
+    return (
+      <>
+        <p>Je browser geeft bluetooth alleen vrij op een beveiligd adres, en deze app draait op gewoon http. Dat zet je op dit apparaat één keer goed:</p>
+        <ol className="tc-erg-steps">
+          <li>Open in een nieuw tabblad <code>chrome://flags/#unsafely-treat-insecure-origin-as-secure</code> (in Edge: <code>edge://</code> in plaats van <code>chrome://</code>).</li>
+          <li>Vul in het tekstvak <code>{window.location.origin}</code> in.</li>
+          <li>Zet de keuze ernaast op <strong>Enabled</strong> en herstart de browser met de knop onderin.</li>
+        </ol>
+        <p className="tc-import-help">Dit geldt alleen voor dit ene adres. Vul er geen andere adressen in.</p>
+      </>
+    );
+  }
+  return (
+    <p>Deze browser kan geen bluetoothapparaten aansturen. Gebruik Chrome of Edge op Android, Windows, een Mac of een Chromebook. Op een iPhone of iPad kan het niet met Safari of Chrome.</p>
+  );
+}

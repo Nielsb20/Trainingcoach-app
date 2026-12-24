@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Download, FileCog, Loader2 } from "lucide-react";
+import { Download, FileCog, Loader2, Play } from "lucide-react";
 import * as api from "../../api/client";
+import { baseSportOf } from "../../lib/calculations";
 
 /**
  * Een geplande training als bestand voor de indoortrainer.
@@ -14,7 +15,7 @@ import * as api from "../../api/client";
  * dan er in je planning staat merk je pas halverwege het tweede interval, en
  * dan ben je de training kwijt.
  */
-export default function WorkoutFilePanel({ plan, onChanged }) {
+export default function WorkoutFilePanel({ plan, onChanged, onStartTrainer }) {
   const [voorstel, setVoorstel] = useState(null);
   const [busy, setBusy] = useState(false);
   const [melding, setMelding] = useState(null);
@@ -94,6 +95,11 @@ export default function WorkoutFilePanel({ plan, onChanged }) {
               gebruik je dit — naast de trainer. Nu doet de browser het zelf en
               biedt iOS meteen "openen in ROUVY" aan. */}
           <div className="tc-actionbar" style={{ gap: 6 }}>
+            {onStartTrainer && baseSportOf(plan.type) === "Fietsen" && (
+              <button className="tc-btn tc-btn-cardio tc-btn-sm" onClick={() => onStartTrainer(plan)}>
+                <Play size={13} /> Start op de trainer
+              </button>
+            )}
             <a className="tc-btn tc-btn-cardio tc-btn-sm" href={api.workoutFileUrl(plan.id, "zwo")} download>
               <Download size={13} /> Download .zwo
             </a>

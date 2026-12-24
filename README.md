@@ -84,6 +84,21 @@ npm start
 
 Ga daarna naar `http://<ip-van-je-pi>:3001`.
 
+## Rijden op je slimme trainer (ERG-modus)
+
+De app stuurt een slimme trainer rechtstreeks aan via bluetooth, met het standaardprotocol
+FTMS. Een geplande fietstraining met blokken start je met **Start op de trainer** (Vandaag,
+of het trainingsbestand in Planning); vrij rijden op een vast vermogen kan via
+**Loggen → Op de trainer**. Na afloop staat de rit in de app, met vermogenscurve en zones,
+en is de training afgevinkt. Hij gaat niet naar Strava.
+
+- **Browser:** Chrome of Edge op Android, Windows, Mac of Chromebook. Safari, en elke
+  gewone browser op iPhone en iPad, kan geen bluetooth aansturen.
+- **Adres:** browsers geven bluetooth alleen vrij op https of localhost. Open je de app op
+  `http://<ip-van-je-pi>:3001`, zet dat adres dan eenmalig in
+  `chrome://flags/#unsafely-treat-insecure-origin-as-secure`. De app legt het uit.
+- **Eén baas tegelijk:** sluit ROUVY, Zwift en andere apps die de trainer besturen.
+
 ## Je schema laten ontwerpen
 
 Tot nu toe stelde je het schema zelf samen en deed de coach voorstellen *binnen* dat schema.
