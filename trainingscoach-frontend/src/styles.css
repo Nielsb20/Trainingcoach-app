@@ -1,49 +1,48 @@
-/* styles.css — ported verbatim from the artifact prototype's <Style> component.
-   Dark, utilitarian training-log aesthetic: Oswald for headings/labels,
-   Inter for body text, JetBrains Mono for all numeric data (so weights,
-   times and heart rates line up in columns).
-   Accent colours are semantic: orange = strength, teal = cardio,
-   purple = events/weight/power, green = cadence, gold = elevation. */
+/* Eén gezicht voor de hele app: donkerblauw, met gekleurde tegels.
+   Figtree voor alles, Instrument Serif alleen voor de accentregel in een titel.
+   Kleuren hebben een betekenis: oranje = kracht, teal = cardio,
+   paars = evenementen, gewicht en vermogen. Grafiekkleuren: lib/kleuren.js. */
 
-@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Figtree:wght@400;500;600;700&family=Instrument+Serif:ital@1&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Instrument+Serif:ital@1&display=swap');
 
 :root {
-  --bg: #14181C;
-  --surface: #1C2227;
-  --surface-alt: #242B31;
-  --border: #2E363D;
-  --text: #E8E6E1;
-  --text-muted: #8B949B;
-  --strength: #C97A3F;
-  --strength-dim: rgba(201,122,63,0.14);
-  --cardio: #4FA8A0;
-  --cardio-dim: rgba(79,168,160,0.14);
-  --event: #8C86C9;
-  --event-dim: rgba(140,134,201,0.14);
+  --bg: #0b1024;
+  --surface: #141d3a;
+  --surface-alt: #1d2747;
+  --border: #2c3866;
+  --text: #fff;
+  --text-muted: #a9b4d2;
+  --strength: #f3a163;
+  --strength-dim: rgba(243,161,99,0.16);
+  --cardio: #56d0c6;
+  --cardio-dim: rgba(86,208,198,0.15);
+  --event: #b9abff;
+  --event-dim: rgba(185,171,255,0.16);
+  --alarm: #d0405a;
+  --alarm-dim: rgba(208,64,90,0.18);
+  --alarm-tekst: #ff9fae;
+  --knop: #0f7c86;
+  --knop-hover: #12909b;
 }
 * { box-sizing: border-box; }
-.tc-app { display: flex; min-height: 100%; background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; }
-.tc-loading { display:flex; align-items:center; gap:8px; padding:24px; color: var(--text-muted); font-family:'Inter',sans-serif; background: var(--bg); }
+.tc-app { display: flex; min-height: 100%; background: var(--bg); color: var(--text); font-family: 'Figtree',sans-serif; }
+.tc-loading { display:flex; align-items:center; gap:8px; padding:24px; color: var(--text-muted); font-family:'Figtree',sans-serif; background: var(--bg); }
 .spin { animation: tc-spin 1s linear infinite; }
 @keyframes tc-spin { to { transform: rotate(360deg); } }
 
 .tc-sidebar { width: 208px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border); padding: 18px 12px; display:flex; flex-direction:column; gap: 22px; }
 .tc-brand { display:flex; align-items:center; gap:9px; padding: 0 6px; }
-.tc-brand-mark { font-family:'Oswald',sans-serif; font-weight:700; background: var(--strength); color:#14181C; border-radius:5px; padding: 3px 7px; font-size:13px; letter-spacing:0.5px; }
-.tc-brand-name { font-family:'Oswald',sans-serif; font-weight:600; font-size:15px; letter-spacing:0.3px; }
+.tc-brand-mark { font-family:'Figtree',sans-serif; font-weight:700; background: var(--knop); color:#fff; border-radius:10px; padding: 5px 8px; font-size:13px; letter-spacing:0.5px; }
+.tc-brand-name { font-family:'Figtree',sans-serif; font-weight:600; font-size:15px; letter-spacing:0.3px; }
 .tc-navlist { display:flex; flex-direction:column; gap:2px; }
 .tc-sidebar-footer { margin-top: auto; display:flex; flex-direction:column; gap:6px; padding-top: 12px; border-top: 1px solid var(--border); }
 .tc-refresh-btn { width: 100%; }
-.tc-refresh-timestamp { font-size: 11px; color: var(--text-muted); padding: 0 11px; font-family:'JetBrains Mono', monospace; }
+.tc-refresh-timestamp { font-size: 11px; color: var(--text-muted); padding: 0 11px; font-family:'Figtree',sans-serif; font-variant-numeric:tabular-nums; }
 .tc-copyright { font-size: 10.5px; color: var(--text-muted); padding: 0 11px; opacity: 0.6; }
-.tc-navitem { display:flex; align-items:center; gap:10px; padding:9px 11px; border-radius:7px; border:none; background:transparent; color: var(--text-muted); font-family:'Inter',sans-serif; font-size:13.5px; font-weight:500; cursor:pointer; text-align:left; transition: background 0.15s, color 0.15s; }
+.tc-navitem { display:flex; align-items:center; gap:10px; padding:10px 13px; border-radius:16px; border:none; background:transparent; color: var(--text-muted); font-family:'Figtree',sans-serif; font-size:14px; font-weight:500; cursor:pointer; text-align:left; transition: background 0.15s, color 0.15s; }
 .tc-navitem:hover { background: var(--surface-alt); color: var(--text); }
-.tc-navitem.active { background: var(--strength-dim); color: var(--strength); }
+.tc-navitem.active { background: var(--knop); color:#fff; }
 
-/* De kolom blijft 880px breed — breder leest slechter — maar stond links
-   vastgeplakt, met op een normaal scherm een derde van de breedte leeg
-   ernaast. Gecentreerd binnen de ruimte naast de navigatie oogt dezelfde
-   inhoud afgemaakt in plaats van afgekapt. */
 /* min-width:0 is hier geen detail. Een flex-item krimpt standaard niet onder
    de minimumbreedte van zijn inhoud, en een tabel met `white-space: nowrap`
    meldt een hele brede minimumbreedte. Daardoor werd niet de tabel maar de
@@ -51,27 +50,33 @@
    alles eronder stonden deels buiten beeld en je moest zijwaarts scrollen om
    een titel te lezen. Met min-width:0 krimpt de kolom wel, en schuift alleen
    de tabel zelf binnen zijn eigen overflow. */
-.tc-main { flex:1; min-width:0; padding: 26px 32px 60px; max-width: 880px; margin: 0 auto; }
+.tc-main { flex:1; min-width:0; padding: 26px 28px 60px; max-width: 1440px; margin: 0 auto; }
 /* clip in plaats van een eigen scrollvak: een scrollvak hier maakte dat de
    rustbalk bij het krachtloggen niet onderin bleef staan (sticky werkt alleen
    ten opzichte van het vak dat echt scrolt, en dat is de pagina). */
 .tc-main { overflow-x: clip; }
-.tc-savebanner { display:flex; align-items:flex-start; gap:12px; background: rgba(184,92,92,0.14); border:1px solid #B85C5C; color:#E8C9C9; border-radius:9px; padding:12px 14px; margin-bottom:18px; font-size:13px; line-height:1.5; }
+.tc-savebanner { display:flex; align-items:flex-start; gap:12px; background: var(--alarm-dim); border:1px solid var(--alarm); color:#ffd9df; border-radius:9px; padding:12px 14px; margin-bottom:18px; font-size:13px; line-height:1.5; }
 .tc-savebanner span:first-child { flex:1; }
 .tc-backup-card { border-color: var(--border); }
 .tc-backup-row { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
 .tc-backup-confirm { margin-top:14px; padding-top:14px; border-top:1px solid var(--border); font-size:13px; }
 .tc-backup-confirm p { margin: 0 0 10px; color: var(--text-muted); }
-.tc-title { font-family:'Oswald',sans-serif; font-weight:700; font-size:26px; letter-spacing:0.3px; margin:0 0 6px; }
-.tc-sub { color: var(--text-muted); font-size:13.5px; margin:0 0 20px; max-width: 560px; }
+.tc-title { font-weight:600; font-size:clamp(28px, 2.6vw, 40px); line-height:1.08; letter-spacing:-0.02em; margin:0 0 8px; text-wrap:balance; }
+.tc-title + .tc-subtabs { margin-top:8px; }
+.tc-title em { font-family:'Instrument Serif',serif; font-weight:400; color:#7fe3e6; letter-spacing:-0.01em; }
+/* Een paneel is geen pagina: daar volstaat een gewone kop. */
+.tc-detail-panel .tc-title { font-size:26px; }
+.tc-sub { color: var(--text-muted); font-size:14.5px; line-height:1.5; margin:0 0 20px; max-width: 68ch; }
 
-.tc-card { background: var(--surface); border:1px solid var(--border); border-radius:11px; padding:16px 18px; margin-bottom:14px; }
+/* De rand is doorzichtig en niet weg, zodat een kaart hem kan kleuren zonder
+   te verspringen. */
+.tc-card { background-color: var(--surface); border:1px solid transparent; border-radius:22px; padding:18px 20px; margin-bottom:16px; }
 .tc-card-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
 
 /* Cards that fold away — see shared/CollapsibleCard.jsx. The header is a
    button spanning the full card so the whole strip is a click target, not
    just the little chevron. */
-.tc-collapsible-head { display:flex; align-items:center; gap:9px; width:100%; padding:0; background:transparent; border:none; color:var(--text); font-family:'Inter',sans-serif; font-size:13.5px; cursor:pointer; text-align:left; }
+.tc-collapsible-head { display:flex; align-items:center; gap:9px; width:100%; padding:0; background:transparent; border:none; color:var(--text); font-family:'Figtree',sans-serif; font-size:13.5px; cursor:pointer; text-align:left; }
 .tc-collapsible-chevron { flex-shrink:0; color:var(--text-muted); transition: transform 0.15s; }
 .tc-collapsible-chevron.open { transform: rotate(90deg); }
 .tc-collapsible-subtitle { font-size:12.5px; color:var(--text-muted); }
@@ -85,18 +90,19 @@
   .tc-collapsible-head .tc-feedback-spacer { display:none; }
 }
 .tc-collapsible-body { margin-top:14px; }
-.tc-daygrid { display:grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; margin-bottom: 16px; }
+.tc-daygrid { display:grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 370px), 1fr)); gap: 16px; margin-bottom: 16px; }
 
-.tc-label { display:block; font-size:11.5px; text-transform:uppercase; letter-spacing:0.6px; color: var(--text-muted); margin: 10px 0 5px; font-weight:600; }
-.tc-input { width:100%; background: var(--surface-alt); border:1px solid var(--border); color: var(--text); border-radius:7px; padding:8px 10px; font-family:'Inter',sans-serif; font-size:13.5px; }
-.tc-input:focus { outline:none; border-color: var(--strength); }
+.tc-label { display:block; font-size:13px; color: var(--text-muted); margin: 12px 0 5px; font-weight:500; }
+.tc-input { width:100%; background: var(--surface-alt); border:1px solid var(--border); color: var(--text); border-radius:12px; padding:9px 12px; font-family:'Figtree',sans-serif; font-size:13.5px; }
+.tc-input:focus { outline:none; border-color:#7fe3e6; }
 .tc-input-num { max-width: 82px; }
-.tc-mono { font-family:'JetBrains Mono', monospace; }
+.tc-mono { font-family:'Figtree',sans-serif; font-variant-numeric:tabular-nums; }
 .tc-textarea { min-height: 64px; resize: vertical; }
-.tc-day-name { font-family:'Oswald',sans-serif; font-weight:600; font-size:15px; }
+.tc-day-name { font-family:'Figtree',sans-serif; font-weight:600; font-size:15px; }
 .tc-select-inline { max-width: 260px; margin-bottom: 12px; }
 
 .tc-form-row { display:flex; gap:16px; flex-wrap:wrap; }
+.tc-form-row + .tc-import-help { margin-top:10px !important; }
 .tc-form-row > div { flex:1; min-width: 160px; }
 
 .tc-ex-row { display:flex; align-items:center; gap:6px; margin-bottom:6px; }
@@ -113,14 +119,14 @@
   .tc-ex-row .tc-input-num { max-width: 52px; padding-left:6px; padding-right:4px; }
 }
 
-.tc-btn { display:inline-flex; align-items:center; gap:7px; border:none; border-radius:8px; padding:9px 16px; font-family:'Inter',sans-serif; font-weight:600; font-size:13.5px; cursor:pointer; transition: opacity 0.15s, transform 0.1s; }
+.tc-btn { display:inline-flex; align-items:center; gap:7px; border:none; border-radius:22px; padding:10px 18px; text-decoration:none; font-family:'Figtree',sans-serif; font-weight:600; font-size:13.5px; cursor:pointer; transition: opacity 0.15s, transform 0.1s; }
 .tc-btn:active { transform: scale(0.98); }
 .tc-btn:disabled { opacity:0.5; cursor:not-allowed; }
-.tc-btn-strength { background: var(--strength); color:#14181C; }
-.tc-btn-cardio { background: var(--cardio); color:#0C1618; }
-.tc-btn-event { background: var(--event); color:#16141F; }
+/* Eén kleur voor de hoofdknop, op elk scherm dezelfde als op Vandaag. */
+.tc-btn-strength, .tc-btn-cardio, .tc-btn-event { background: var(--knop); color:#fff; }
+.tc-btn-strength:hover, .tc-btn-cardio:hover, .tc-btn-event:hover { background: var(--knop-hover); }
 .tc-btn-ghost { background: var(--surface-alt); color: var(--text); border:1px solid var(--border); }
-.tc-btn-sm { padding:5px 10px; font-size:12px; }
+.tc-btn-sm { padding:7px 13px; font-size:12.5px; }
 .tc-file-btn { cursor:pointer; display:inline-flex; }
 .tc-file-btn input { position:absolute; }
 
@@ -131,52 +137,50 @@
    to be readable at a glance across a grid of day cards. */
 .tc-icon-btn.tc-locked { color: var(--strength); background: var(--strength-dim); }
 
-.tc-empty { border:1px dashed var(--border); border-radius:11px; padding:22px; text-align:center; color: var(--text-muted); margin-bottom:16px; }
+.tc-empty { border:1px dashed var(--border); border-radius:20px; padding:22px; text-align:center; color: var(--text-muted); margin-bottom:16px; }
 .tc-empty-hint { font-size:12.5px; margin-top:4px; }
 
-.tc-ex-name { font-family:'Oswald',sans-serif; font-weight:600; font-size:15px; }
-.tc-hint-badge { font-size:11.5px; padding:3px 8px; border-radius:6px; font-family:'JetBrains Mono', monospace; }
+.tc-ex-name { font-family:'Figtree',sans-serif; font-weight:600; font-size:15px; }
+.tc-hint-badge { font-size:12px; font-weight:500; padding:4px 10px; border-radius:13px; font-family:'Figtree',sans-serif; font-variant-numeric:tabular-nums; }
 .tc-badge-strength { background: var(--strength-dim); color: var(--strength); }
 .tc-badge-cardio { background: var(--cardio-dim); color: var(--cardio); }
 .tc-badge-event { background: var(--event-dim); color: var(--event); }
-.tc-badge-warning { background: rgba(184,92,92,0.14); color: #D08585; }
-.tc-history-summary { border-color: var(--border); }
+.tc-badge-warning { background: var(--alarm-dim); color: var(--alarm-tekst); }
 .tc-history-grid { display:flex; flex-direction:column; gap:16px; }
-.tc-history-detail { font-size:12.5px; color: var(--text-muted); margin: 6px 0 0; font-family:'JetBrains Mono', monospace; }
+.tc-history-detail { font-size:12.5px; color: var(--text-muted); margin: 6px 0 0; font-family:'Figtree',sans-serif; font-variant-numeric:tabular-nums; }
 /* One heading style for every block in the summary, so the eye can tell a
    label from a value. Without it the coloured badges doubled as headings while
    carrying different kinds of content — a count in one block, live metrics in
    the next — which read as arbitrary emphasis. */
 .tc-history-label {
-  font-family:'Oswald',sans-serif; font-weight:600; font-size:11.5px;
+  font-family:'Figtree',sans-serif; font-weight:600; font-size:11.5px;
   text-transform:uppercase; letter-spacing:0.8px; color: var(--text-muted);
   margin: 0 0 6px;
 }
 .tc-chiprow { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
 
-.tc-import-card { border-color: var(--cardio); }
 .tc-import-help { font-size:12.5px; color: var(--text-muted); margin: 6px 0 12px; line-height:1.5; }
-.tc-import-help code { font-family:'JetBrains Mono', monospace; background: var(--surface-alt); padding:1px 5px; border-radius:4px; }
+.tc-import-help code { font-family:ui-monospace,Consolas,monospace; background: var(--surface-alt); padding:1px 5px; border-radius:4px; }
 .tc-import-preview { margin-top: 16px; border-top:1px solid var(--border); padding-top: 14px; }
 .tc-gpxbatch-list { display:flex; flex-direction:column; gap:8px; margin-bottom: 14px; max-height: 420px; overflow-y:auto; }
-.tc-gpxbatch-row { display:flex; align-items:center; gap:12px; padding: 9px 12px; background: var(--surface-alt); border-radius:8px; }
+.tc-gpxbatch-row { display:flex; align-items:center; gap:12px; padding: 9px 12px; background: var(--surface-alt); border-radius:12px; }
 .tc-gpxbatch-row.tc-row-disabled { opacity: 0.55; }
 .tc-gpxbatch-info { display:flex; flex-direction:column; gap:2px; flex:1; min-width:0; }
-.tc-gpxbatch-filename { font-family:'JetBrains Mono', monospace; font-size:12px; color: var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.tc-gpxbatch-error { font-size:12px; color:#D08585; }
+.tc-gpxbatch-filename { font-family:'Figtree',sans-serif; font-variant-numeric:tabular-nums; font-size:12px; color: var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tc-gpxbatch-error { font-size:12px; color:var(--alarm-tekst); }
 .tc-import-bulkbar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom: 12px; }
-.tc-import-count { font-family:'JetBrains Mono', monospace; font-size:12px; color: var(--text-muted); }
+.tc-import-count { font-family:'Figtree',sans-serif; font-variant-numeric:tabular-nums; font-size:12px; color: var(--text-muted); }
 .tc-import-datefilter { display:flex; align-items:center; gap:6px; font-size:12.5px; color: var(--text-muted); margin-left: auto; }
 .tc-import-datefilter input { width: auto; }
 .tc-import-table { display:block; overflow-x:auto; white-space:nowrap; }
 .tc-input-cell { min-width: 90px; padding:6px 8px; font-size:12.5px; }
 .tc-row-disabled { opacity: 0.4; }
 
-.tc-section-title { font-family:'Oswald',sans-serif; font-weight:600; font-size:16px; margin: 22px 0 10px; color: var(--text-muted); }
-.tc-event-list { display:flex; flex-direction:column; gap:10px; }
-.tc-event-card { border-color: var(--event); }
-.tc-event-past { border-color: var(--border); opacity:0.7; }
-.tc-event-meta { font-size:12.5px; color: var(--text-muted); margin:0; font-family:'JetBrains Mono', monospace; }
+.tc-section-title { font-weight:600; font-size:19px; letter-spacing:-0.01em; margin: 24px 0 10px; }
+.tc-event-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,370px),1fr)); gap:16px; }
+.tc-event-list > .tc-card { margin:0; }
+.tc-event-past { opacity:0.75; }
+.tc-event-meta { font-size:12.5px; color: var(--text-muted); margin:0; font-family:'Figtree',sans-serif; font-variant-numeric:tabular-nums; }
 .tc-event-notes { font-size:13px; margin: 8px 0 0; }
 .tc-cardioday-list { display:flex; flex-direction:column; gap:8px; }
 .tc-cardioday-row { display:flex; align-items:center; gap:8px; padding: 10px 14px; flex-wrap:wrap; }
@@ -189,8 +193,8 @@
   .tc-cardioday-row select { flex: 1 1 calc(50% - 4px); max-width: none; }
 }
 
-.tc-tod-picker { display:flex; gap:6px; margin-bottom: 12px; }
-.tc-tod-btn { display:flex; align-items:center; gap:5px; background: var(--surface-alt); border:1px solid var(--border); color: var(--text-muted); padding:7px 12px; border-radius:7px; font-size:12.5px; font-weight:600; cursor:pointer; font-family:'Inter',sans-serif; }
+.tc-tod-picker { display:flex; flex-wrap:wrap; gap:6px; margin: 12px 0; }
+.tc-tod-btn { display:flex; align-items:center; gap:5px; background: var(--surface-alt); border:1px solid var(--border); color: var(--text-muted); padding:7px 12px; border-radius:14px; font-size:12.5px; font-weight:600; cursor:pointer; font-family:'Figtree',sans-serif; }
 .tc-tod-btn.active { color: var(--strength); border-color: var(--strength); background: var(--strength-dim); }
 
 .tc-feedback-spacer { flex:1; }
@@ -198,38 +202,38 @@
 .tc-set-row { display:flex; align-items:center; gap:6px; margin-bottom:6px; }
 .tc-set-idx { font-size:11.5px; color: var(--text-muted); width: 42px; }
 
-.tc-actionbar { display:flex; align-items:center; gap:12px; margin-top: 14px; }
-.tc-saved-flash { color:#7FA65C; font-size:13px; font-weight:600; }
+.tc-actionbar { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-top: 14px; }
+.tc-saved-flash { color:var(--cardio); font-size:13px; font-weight:600; }
 
-.tc-subtabs { display:flex; gap:8px; margin-bottom:16px; }
-.tc-subtab { background: var(--surface); border:1px solid var(--border); color: var(--text-muted); padding:7px 14px; border-radius:7px; font-size:13px; font-weight:600; cursor:pointer; }
-.tc-subtab.active-strength { color: var(--strength); border-color: var(--strength); background: var(--strength-dim); }
-.tc-subtab.active-cardio { color: var(--cardio); border-color: var(--cardio); background: var(--cardio-dim); }
-.tc-subtab.active-event { color: var(--event); border-color: var(--event); background: var(--event-dim); }
+/* Een schakelaar zoals op de tegels van Vandaag: wit is waar je bent. */
+.tc-subtabs { display:inline-flex; gap:2px; max-width:100%; margin-bottom:18px; padding:4px; border-radius:22px; background: var(--surface-alt); }
+.tc-subtab { background:none; border:none; color: var(--text); padding:8px 16px; border-radius:18px; font-family:inherit; font-size:13.5px; font-weight:600; cursor:pointer; }
+.tc-subtab:hover { background:rgba(255,255,255,.08); }
+.tc-subtab.active-strength, .tc-subtab.active-cardio, .tc-subtab.active-event { background:#fff; color:#1a2340; }
 
-.tc-chart-wrap { background: var(--surface); border:1px solid var(--border); border-radius:11px; padding:14px; margin-bottom:16px; }
+.tc-chart-wrap { background:linear-gradient(170deg,#1b3163,#121f44); border-radius:22px; padding:18px 16px 14px; margin-bottom:16px; min-width:0; }
 .tc-table { width:100%; border-collapse:collapse; font-size:13px; }
-.tc-table th { text-align:left; color: var(--text-muted); font-weight:600; font-size:11.5px; text-transform:uppercase; letter-spacing:0.4px; padding:6px 8px; border-bottom:1px solid var(--border); }
+.tc-table th { text-align:left; color: var(--text-muted); font-weight:500; font-size:12.5px; padding:6px 8px; border-bottom:1px solid var(--border); }
 .tc-table td { padding:7px 8px; border-bottom:1px solid var(--border); }
 
-.tc-error { display:flex; align-items:center; gap:12px; color:#D08585; font-size:13px; margin-top:10px; }
+.tc-error { display:flex; align-items:center; gap:12px; color:var(--alarm-tekst); font-size:13px; margin-top:10px; }
 .tc-feedback-list { display:flex; flex-direction:column; gap:10px; margin-top:18px; }
-.tc-feedback-card { background: var(--surface); border:1px solid var(--border); border-radius:11px; padding:12px 16px; }
+.tc-feedback-card { background: var(--surface); border-radius:22px; padding:16px 20px; }
 .tc-feedback-card summary { cursor:pointer; display:flex; gap:12px; align-items:center; font-size:12.5px; color: var(--text-muted); }
-.tc-feedback-date { font-family:'JetBrains Mono', monospace; font-size:11.5px; }
+.tc-feedback-date { font-family:'Figtree',sans-serif; font-variant-numeric:tabular-nums; font-size:11.5px; }
 .tc-feedback-q { font-style: italic; }
 .tc-feedback-text { white-space: pre-wrap; font-size:13.5px; line-height:1.55; margin-top:10px; }
 .tc-feedback-structured { margin-top: 6px; }
 .tc-tip-list { margin: 10px 0; padding-left: 18px; font-size:13.5px; line-height:1.6; }
 .tc-tip-list li { margin-bottom: 4px; }
-.tc-warning-box { background: rgba(184,92,92,0.12); border:1px solid #B85C5C; color:#D08585; border-radius:8px; padding:9px 12px; font-size:13px; margin: 10px 0; }
+.tc-warning-box { background: var(--alarm-dim); border:1px solid var(--alarm); color:var(--alarm-tekst); border-radius:12px; padding:9px 12px; font-size:13px; margin: 10px 0; }
 /* Een gemeten waarde naast een ingetikte: informatief, geen waarschuwing. */
-.tc-inline-note { background: var(--surface-alt); border:1px solid var(--border); border-radius:8px; padding:10px 12px; font-size:12.5px; line-height:1.55; color: var(--text-muted); }
+.tc-inline-note { background: var(--surface-alt); border:1px solid var(--border); border-radius:12px; padding:10px 12px; font-size:12.5px; line-height:1.55; color: var(--text-muted); }
 .tc-inline-note strong { color: var(--text); }
-.tc-feedback-subtitle { font-family:'Oswald',sans-serif; font-weight:600; font-size:14px; color: var(--cardio); margin: 14px 0 8px; }
+.tc-feedback-subtitle { font-family:'Figtree',sans-serif; font-weight:600; font-size:14px; color: var(--cardio); margin: 14px 0 8px; }
 .tc-proposal-list { display:flex; flex-direction:column; gap:6px; }
-.tc-proposal-row { display:flex; align-items:baseline; gap:10px; background: var(--surface-alt); border-radius:8px; padding:8px 11px; flex-wrap:wrap; }
-.tc-proposal-type { font-family:'Oswald',sans-serif; font-weight:600; font-size:13px; }
+.tc-proposal-row { display:flex; align-items:baseline; gap:10px; background: var(--surface-alt); border-radius:12px; padding:8px 11px; flex-wrap:wrap; }
+.tc-proposal-type { font-family:'Figtree',sans-serif; font-weight:600; font-size:13px; }
 .tc-proposal-invulling { font-size:13px; color: var(--text-muted); flex:1; min-width: 140px; }
 
 /* Op een telefoon stond hier ooit alleen een rij pictogrammen: de labels
@@ -259,13 +263,13 @@
     padding:6px 2px; min-height: 52px; font-size:11px; line-height:1.1; background: transparent;
   }
   .tc-navlist .tc-navitem-desktop { display:none; }
-  .tc-navlist .tc-navitem.active { background: transparent; }
+  .tc-navlist .tc-navitem.active { background: transparent; color:#7fe3e6; }
   .tc-navlist .tc-navitem-primary .tc-navlabel { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
   .tc-navlist .tc-navitem-primary .tc-navicon {
-    width: 48px; height: 48px; border-radius: 24px; background: var(--strength); color: #14181C;
+    width: 48px; height: 48px; border-radius: 24px; background: var(--knop); color: #fff;
     display:flex; align-items:center; justify-content:center;
   }
-  .tc-navlist .tc-navitem-primary.active .tc-navicon { box-shadow: 0 0 0 3px var(--strength-dim); }
+  .tc-navlist .tc-navitem-primary.active .tc-navicon { box-shadow: 0 0 0 3px rgba(127,227,230,.4); }
   /* Het telbolletje hangt bij het pictogram in plaats van aan het eind van de
      regel: in een kolom zou margin-left:auto hem onder het label duwen. */
   .tc-navitem { position:relative; }
@@ -303,43 +307,51 @@ html, body, #root {
 
 /* Week planner: one row per day, so the shape of the training week is
    readable at a glance rather than as a flat list. */
-.tc-planner { display: flex; flex-direction: column; gap: 6px; }
+.tc-planner { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:start; }
+.tc-planner-kolom { display:flex; flex-direction:column; gap:8px; min-width:0; }
+@media (max-width: 1100px) {
+  .tc-planner { grid-template-columns:minmax(0,1fr); gap:8px; }
+}
 .tc-planner-day {
   display: flex; gap: 14px; padding: 10px 12px;
-  background: var(--surface); border: 1px solid var(--border); border-radius: 9px;
+  background: var(--surface); border: 1px solid transparent; border-radius: 18px;
 }
-.tc-planner-today { border-color: var(--strength); }
+.tc-planner-today { background: linear-gradient(140deg,#a34a12,#7d3209); --text-muted:#ffe1cb; --surface-alt:rgba(0,0,0,.26); --border:rgba(255,255,255,.28); --strength:#fff; --strength-dim:rgba(0,0,0,.26); }
 .tc-planner-daylabel {
   display: flex; flex-direction: column; gap: 2px;
-  width: 120px; flex-shrink: 0;
+  width: 92px; flex-shrink: 0;
 }
-.tc-planner-weekday { font-family: 'Oswald', sans-serif; font-weight: 600; font-size: 14px; }
-.tc-planner-date { font-size: 11px; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; }
+.tc-planner-weekday { font-family: 'Figtree',sans-serif; font-weight: 600; font-size: 14px; }
+.tc-planner-date { font-size: 11px; color: var(--text-muted); font-family:'Figtree',sans-serif; font-variant-numeric:tabular-nums; }
 .tc-planner-sessions { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .tc-planner-empty { font-size: 12.5px; color: var(--text-muted); font-style: italic; }
 /* Een samengevatte reeks rustdagen: dezelfde kaartvorm als een gewone dag,
    maar lager en als knop, zodat duidelijk is dat er iets onder zit. */
 .tc-planner-rust {
   align-items: center; gap: 9px; padding: 7px 12px;
-  font-family: 'Inter', sans-serif; font-size: 12.5px; color: var(--text-muted);
+  font-family: 'Figtree',sans-serif; font-size: 12.5px; color: var(--text-muted);
   cursor: pointer; text-align: left; width: 100%;
 }
 .tc-planner-rust:hover { background: var(--surface-alt); color: var(--text); }
 .tc-planner-rust .tc-planner-date { margin-left: 0; }
 .tc-planner-session {
   display: flex; align-items: flex-start; gap: 10px;
-  background: var(--surface-alt); border-radius: 7px; padding: 8px 10px;
+  background: var(--surface-alt); border-radius: 14px; padding: 10px 12px;
 }
+/* Op de dag van vandaag blijft de sessie donker: daar is de tegel zelf al oranje. */
+.tc-planner-day:not(.tc-planner-today) .tc-disc-kracht { background: var(--strength-dim); }
+.tc-planner-day:not(.tc-planner-today) .tc-disc-cardio { background: var(--cardio-dim); }
 .tc-planner-session.tc-status-voorgesteld { border: 1px dashed var(--cardio); background: var(--cardio-dim); }
 .tc-planner-session.tc-status-gedaan { opacity: 0.7; }
 .tc-planner-session.tc-status-overgeslagen { opacity: 0.5; }
-.tc-planner-type { font-family: 'Oswald', sans-serif; font-weight: 600; font-size: 13.5px; }
+.tc-planner-type { font-family: 'Figtree',sans-serif; font-weight: 600; font-size: 13.5px; }
 .tc-planner-proposed-tag {
-  font-family: 'Inter', sans-serif; font-weight: 500; font-size: 10.5px;
+  font-family: 'Figtree',sans-serif; font-weight: 500; font-size: 10.5px;
   color: var(--cardio); text-transform: uppercase; letter-spacing: 0.5px; margin-left: 6px;
 }
 @media (max-width: 760px) {
   .tc-planner-day { flex-direction: column; gap: 8px; }
+  .tc-planner-rust { flex-direction: row; }
   .tc-planner-daylabel { flex-direction: row; align-items: baseline; gap: 8px; width: auto; }
 }
 
@@ -358,7 +370,7 @@ html, body, #root {
   gap: 10px; margin-bottom: 12px; flex-wrap: wrap;
 }
 .tc-planner-range {
-  font-family: 'JetBrains Mono', monospace; font-size: 12.5px;
+  font-family:'Figtree',sans-serif; font-variant-numeric:tabular-nums; font-size: 12.5px;
   color: var(--text-muted); display: flex; align-items: center;
 }
 
@@ -367,14 +379,14 @@ html, body, #root {
 .tc-weekday-toggles { display: flex; gap: 4px; margin-bottom: 10px; flex-wrap: wrap; }
 .tc-weekday-toggle {
   background: var(--surface-alt); border: 1px solid var(--border); color: var(--text-muted);
-  border-radius: 6px; padding: 4px 8px; font-size: 11.5px; font-weight: 600;
-  cursor: pointer; font-family: 'Inter', sans-serif; min-width: 30px;
+  border-radius: 12px; padding: 4px 8px; font-size: 11.5px; font-weight: 600;
+  cursor: pointer; font-family: 'Figtree',sans-serif; min-width: 30px;
 }
 .tc-weekday-toggle.active { color: var(--strength); border-color: var(--strength); background: var(--strength-dim); }
 
 /* Time of day on a planned session — secondary to the session type itself. */
 .tc-planner-moment {
-  font-family: 'Inter', sans-serif; font-weight: 500; font-size: 10.5px;
+  font-family: 'Figtree',sans-serif; font-weight: 500; font-size: 10.5px;
   color: var(--text-muted); text-transform: lowercase; margin-left: 6px;
 }
 
@@ -385,9 +397,9 @@ html, body, #root {
 
 /* Pending-proposal count on the Planning nav item. */
 .tc-nav-badge {
-  margin-left: auto; background: var(--cardio); color: #0C1618;
+  margin-left: auto; background: var(--cardio); color: #07211f;
   border-radius: 10px; padding: 1px 7px; font-size: 11px; font-weight: 700;
-  font-family: 'JetBrains Mono', monospace;
+  font-family:'Figtree',sans-serif; font-variant-numeric:tabular-nums;
 }
 
 /* Strength proposals use the strength accent, so the two disciplines are
@@ -411,26 +423,26 @@ html, body, #root {
 /* Session detail: a panel over the app rather than a separate page, so you
    keep your place in the planner or history table behind it. */
 .tc-detail-overlay {
-  position: fixed; inset: 0; background: rgba(10,13,16,0.75);
+  position: fixed; inset: 0; background: rgba(4,7,20,0.78);
   display: flex; justify-content: center; align-items: flex-start;
   padding: 24px 16px; overflow-y: auto; z-index: 50;
 }
 .tc-detail-panel {
-  background: var(--bg); border: 1px solid var(--border); border-radius: 12px;
-  padding: 22px; width: 100%; max-width: 860px; margin-bottom: 40px;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 26px;
+  padding: 22px; width: 100%; max-width: 980px; margin-bottom: 40px;
 }
-.tc-detail-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.tc-detail-head { margin-bottom: 12px; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .tc-detail-stats {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 10px; margin: 14px 0;
 }
 .tc-detail-stat {
-  background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
-  padding: 9px 11px; display: flex; flex-direction: column; gap: 1px;
+  background:linear-gradient(160deg,#1f3f7d,#182c5c); border-radius: 18px;
+  padding: 13px 15px; display: flex; flex-direction: column; gap: 1px;
 }
-.tc-detail-stat-label { font-size: 10.5px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.4px; }
-.tc-detail-stat-value { font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 600; }
-.tc-detail-stat-unit { font-size: 10.5px; color: var(--text-muted); }
+.tc-detail-stat-label { font-size: 12.5px; color:#c3cce6; }
+.tc-detail-stat-value { font-family:'Figtree',sans-serif; font-variant-numeric:tabular-nums; font-size: 24px; font-weight: 600; letter-spacing:-0.02em; }
+.tc-detail-stat-unit { font-size: 12px; color:#c3cce6; letter-spacing:0; }
 @media (max-width: 700px) {
   .tc-detail-overlay { padding: 10px 6px; }
   .tc-detail-panel { padding: 16px; }
@@ -480,7 +492,7 @@ html, body, #root {
 
 /* What a completed session actually delivered, shown under the plan itself. */
 .tc-planner-result {
-  font-family: 'JetBrains Mono', monospace; font-size: 11.5px;
+  font-family:'Figtree',sans-serif; font-variant-numeric:tabular-nums; font-size: 11.5px;
   color: var(--cardio); margin-top: 3px;
 }
 .tc-planner-analyse { align-self: flex-start; margin-top: 6px; }
@@ -495,8 +507,8 @@ html, body, #root {
 .tc-resttimer-active { color: var(--strength); border-color: var(--strength); }
 
 /* Trainingsbestand voor de indoortrainer, onder een geplande sessie. */
-.tc-workoutfile { margin-top: 8px; padding: 8px 10px; background: var(--surface-alt); border:1px solid var(--border); border-radius:8px; }
-.tc-workoutfile-title { display:flex; align-items:center; gap:6px; font-family:'Oswald',sans-serif; font-weight:600; font-size:12px; color: var(--cardio); text-transform:uppercase; letter-spacing:0.04em; }
+.tc-workoutfile { margin-top: 8px; padding: 8px 10px; background: var(--surface-alt); border:1px solid var(--border); border-radius:12px; }
+.tc-workoutfile-title { display:flex; align-items:center; gap:6px; font-family:'Figtree',sans-serif; font-weight:600; font-size:12px; color: var(--cardio); text-transform:uppercase; letter-spacing:0.04em; }
 .tc-workoutfile-blocks { margin: 6px 0 8px; padding-left: 18px; font-size:12.5px; line-height:1.6; color: var(--text); }
 /* `.tc-spin` en de keyframes stonden hier een tweede keer, identiek aan de
    definitie bovenaan. Eén blijft over. */
@@ -508,7 +520,7 @@ html, body, #root {
 .tc-table-scroll { overflow-x: auto; }
 /* Fiets en ondergrond onder de sport, niet ernaast: naast elkaar duwen ze de
    tabel breder dan de pagina. */
-.tc-table-sublabel { font-size: 11px; color: var(--text-muted); margin-top: 2px; font-family:'JetBrains Mono', monospace; }
+.tc-table-sublabel { font-size: 11px; color: var(--text-muted); margin-top: 2px; font-family:'Figtree',sans-serif; font-variant-numeric:tabular-nums; }
 
 /* De twee pijltjes om een oefening te verschuiven, gestapeld zodat ze samen
    niet hoger zijn dan de regel zelf. */
@@ -520,10 +532,8 @@ html, body, #root {
 /* ------------------------------------------------------------------ */
 /* Navigatie: Instellingen onderaan de zijbalk, los van de vijf onderdelen. */
 .tc-navicon { display:inline-flex; }
-.tc-navitem-primary.active { background: var(--strength-dim); }
 .tc-link-btn { background:none; border:none; padding:0; color: var(--strength); font: inherit; font-weight:600; cursor:pointer; text-decoration: underline; text-underline-offset: 2px; }
 .tc-visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
-.tc-subtabs { flex-wrap: wrap; }
 .tc-btn-lg { padding: 13px 18px; font-size: 15px; justify-content: center; }
 
 /* Een scherm dat onder een ander onderdeel hangt (Gewicht onder Voortgang,
@@ -536,16 +546,16 @@ html, body, #root {
 /* Herstel als tegels (zie shared/HerstelTegels.jsx) */
 .tc-recovery { margin-bottom: 14px; }
 .tc-recovery-caption { font-size:12.5px; color: var(--text-muted); margin: 0 0 8px; }
-.tc-recovery-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap:8px; }
+.tc-recovery-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:14px; }
 .tc-recovery-compact { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
-.tc-recovery-tile { background: var(--surface-alt); border:1px solid var(--border); border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:4px; min-width:0; }
-.tc-recovery-flag { border-color: #6B4A2A; background: rgba(201,122,63,0.08); }
+.tc-recovery-tile { background:linear-gradient(160deg,#1f3f7d,#182c5c); border:1px solid transparent; border-radius:20px; padding:16px; display:flex; flex-direction:column; gap:4px; min-width:0; }
+.tc-recovery-flag { background:linear-gradient(140deg,#a34a12,#7d3209); --text-muted:#ffe1cb; --strength:#ffd2a8; --border:rgba(255,255,255,.2); }
 .tc-recovery-label { font-size:12px; color: var(--text-muted); }
 .tc-recovery-value { display:flex; align-items:baseline; gap:5px; }
-.tc-recovery-value .tc-mono { font-size:22px; font-weight:600; }
+.tc-recovery-value .tc-mono { font-size:34px; line-height:1.05; letter-spacing:-0.03em; font-weight:600; }
 .tc-recovery-unit { font-size:12px; color: var(--text-muted); }
 .tc-recovery-diff { font-size:12px; color: var(--text-muted); }
-.tc-recovery-flag .tc-recovery-diff { color: #E39A5E; font-weight:600; }
+.tc-recovery-flag .tc-recovery-diff { color: var(--strength); font-weight:600; }
 .tc-sparkline { display:block; margin-top:4px; }
 .tc-recovery-legend { display:flex; align-items:center; gap:8px; font-size:12px; color: var(--text-muted); margin: 8px 0 0; }
 .tc-recovery-swatch { width:18px; height:8px; border-radius:2px; background: var(--border); }
@@ -554,23 +564,22 @@ html, body, #root {
 /* ------------------------------------------------------------------ */
 /* Kracht loggen: één rij per set, afvinken met één tik. */
 .tc-kracht { padding-bottom: 90px; }
-.tc-advice-card { border-color: var(--strength); }
 .tc-ex-card .tc-card-head { margin-bottom: 4px; }
 .tc-ex-target { font-size:12px; color: var(--text-muted); }
-.tc-ex-source { font-size:12.5px; color: #D8CFC4; background: rgba(201,122,63,0.10); border-radius:8px; padding:8px 10px; margin: 6px 0 10px; line-height:1.45; }
+.tc-ex-source { font-size:12.5px; color: var(--text); background: var(--strength-dim); border-radius:12px; padding:8px 10px; margin: 6px 0 10px; line-height:1.45; }
 .tc-ex-source strong { color: var(--strength); }
 .tc-set-grid { display:grid; grid-template-columns: 26px minmax(0, 1fr) minmax(0, 1fr) 48px 28px; gap:8px; align-items:center; margin-bottom:10px; }
-.tc-set-head { font-family:'JetBrains Mono', monospace; font-size:11px; color: var(--text-muted); text-transform: uppercase; }
+.tc-set-head { font-family:'Figtree',sans-serif; font-variant-numeric:tabular-nums; font-size:11px; color: var(--text-muted); text-transform: uppercase; }
 .tc-set-grid .tc-set-idx { width:auto; font-size:14px; color: var(--text-muted); }
 .tc-set-idx-done { color: var(--cardio) !important; }
 .tc-set-input { height:44px; font-size:16px; padding: 0 10px; }
-.tc-set-done { border-color: rgba(79,168,160,0.5); background: var(--cardio-dim); }
+.tc-set-done { border-color: var(--cardio); background: var(--cardio-dim); }
 .tc-set-check {
-  width:48px; height:44px; border-radius:8px; border:1px solid #4A545C; background: var(--surface-alt);
+  width:48px; height:44px; border-radius:12px; border:1px solid #56648f; background: var(--surface-alt);
   color: var(--text-muted); display:flex; align-items:center; justify-content:center; cursor:pointer;
 }
 .tc-set-check:disabled { opacity:0.4; cursor:not-allowed; }
-.tc-set-check-on { background: var(--cardio); border-color: var(--cardio); color:#0F1A19; }
+.tc-set-check-on { background: var(--cardio); border-color: var(--cardio); color:#07211f; }
 .tc-set-remove { justify-content:center; }
 
 /* Rust onderin vastgezet terwijl je logt. */
@@ -598,24 +607,25 @@ html, body, #root {
 /* ------------------------------------------------------------------ */
 /* Planning: afvinken in beeld, de rest achter het menu. */
 .tc-done-btn {
-  width:44px; height:44px; border-radius:22px; border:2px solid #4A545C; background: transparent;
+  width:44px; height:44px; border-radius:22px; border:2px solid var(--text-muted); background: transparent;
   color: transparent; display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0;
 }
 .tc-done-btn:hover { border-color: var(--cardio); color: var(--cardio); }
 .tc-menu-wrap { position: relative; }
-.tc-menu-btn { width:36px; height:44px; border:none; background:transparent; color: var(--text-muted); display:flex; align-items:center; justify-content:center; cursor:pointer; border-radius:8px; }
+.tc-menu-btn { width:36px; height:44px; border:none; background:transparent; color: var(--text-muted); display:flex; align-items:center; justify-content:center; cursor:pointer; border-radius:12px; }
 .tc-menu-btn:hover { background: var(--surface-alt); color: var(--text); }
 .tc-menu {
   position:absolute; right:0; top:46px; z-index:25; min-width: 240px;
-  background: var(--surface-alt); border:1px solid var(--border); border-radius:10px; padding:6px;
+  /* Vaste kleuren: de tegel eronder kan zijn eigen, doorzichtige tint hebben. */
+  background:#1d2747; border:1px solid #2c3866; border-radius:10px; padding:6px;
   box-shadow: 0 10px 28px rgba(0,0,0,0.45); display:flex; flex-direction:column;
 }
 .tc-menu button {
   display:flex; align-items:center; gap:10px; width:100%; text-align:left; background:transparent; border:none;
-  color: var(--text); font: inherit; font-size:14px; padding:11px 12px; border-radius:7px; cursor:pointer;
+  color: var(--text); font: inherit; font-size:14px; padding:11px 12px; border-radius:14px; cursor:pointer;
 }
-.tc-menu button:hover { background: var(--surface); }
-.tc-menu .tc-menu-danger { color:#D08585; }
+.tc-menu button:hover { background:#2c3866; }
+.tc-menu .tc-menu-danger { color:var(--alarm-tekst); }
 .tc-planner-lock { color: var(--strength); flex-shrink:0; }
 .tc-planner-targets { font-size:11.5px; color: var(--strength); margin-top:3px; line-height:1.5; }
 .tc-planned-actions { align-items:center; }
@@ -637,19 +647,19 @@ html, body, #root {
 /* Blokplan (zie shared/Blokplan.jsx) */
 .tc-blok-list { list-style:none; margin: 4px 0 10px; padding:0; display:flex; flex-direction:column; gap:6px; }
 .tc-blok-week { display:flex; flex-direction:column; gap:3px; padding:8px 10px; border:1px solid var(--border); border-radius:10px; background: var(--surface); }
-.tc-blok-nu { border-color: var(--cardio); background: rgba(79,168,160,0.08); }
+.tc-blok-nu { border-color: var(--cardio); background: var(--cardio-dim); }
 .tc-blok-head { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .tc-blok-datum { font-size:12px; color: var(--text-muted); min-width: 64px; }
-.tc-blok-fase { font-size:11.5px; font-weight:600; padding:2px 8px; border-radius:999px; background: rgba(79,168,160,0.18); color: var(--cardio); }
-.tc-blok-fase-herstel { background: rgba(139,148,155,0.2); color: #C3C9CE; }
-.tc-blok-fase-taper { background: rgba(171,166,224,0.18); color: #ABA6E0; }
-.tc-blok-fase-piek { background: rgba(201,122,63,0.2); color: var(--strength); }
+.tc-blok-fase { font-size:11.5px; font-weight:600; padding:2px 8px; border-radius:999px; background: var(--cardio-dim); color: var(--cardio); }
+.tc-blok-fase-herstel { background: rgba(255,255,255,.12); color: var(--text); }
+.tc-blok-fase-taper { background: var(--event-dim); color: var(--event); }
+.tc-blok-fase-piek { background: var(--strength-dim); color: var(--strength); }
 .tc-blok-cijfers { margin-left:auto; font-size:12px; color: var(--text-muted); }
 .tc-blok-focus { font-size:13px; line-height:1.45; }
 .tc-blok-kern { font-size:12px; color: var(--text-muted); line-height:1.45; }
-.tc-blok-toelichting { font-size:12.5px; color: #C8C6C1; line-height:1.45; }
+.tc-blok-toelichting { font-size:12.5px; color: var(--text-muted); line-height:1.45; }
 /* Een dag uit het blokplan die nog niet concreet is ingepland. */
-.tc-planner-schets { border: 1px dashed #3E474F !important; background: transparent !important; opacity: 0.9; }
+.tc-planner-schets { border: 1px dashed #56648f !important; background: transparent !important; opacity: 0.9; }
 .tc-badge-schets { font-size: 10.5px; color: var(--text-muted); border: 1px dashed var(--border); background: transparent; margin-left: 6px; }
 
 /* ------------------------------------------------------------------ */
@@ -659,9 +669,9 @@ html, body, #root {
 .tc-erg-power small { font-size:0.3em; color: var(--text-muted); }
 .tc-erg-target { font-size:22px; color: var(--text-muted); }
 .tc-erg-target strong { color: var(--text); font-size:30px; }
-.tc-erg-profile { display:block; width:100%; height:90px; background: var(--surface); border-radius:8px; }
-.tc-erg-easy { fill: var(--cardio); }
-.tc-erg-hard { fill: var(--strength); }
+.tc-erg-profile { display:block; width:100%; height:90px; background: rgba(0,0,0,.26); border-radius:14px; }
+.tc-erg-easy { fill: #56d0c6; }
+.tc-erg-hard { fill: #f3a163; }
 .tc-erg-done { fill: var(--bg); opacity:0.6; }
 .tc-erg-block { display:flex; flex-direction:column; gap:4px; margin:12px 0; font-size:20px; }
 .tc-erg-block .tc-import-help { margin:0; font-size:14px; }
@@ -691,12 +701,9 @@ html, body, #root {
 .tc-today-meta { font-size:11.5px; color: var(--text-muted); letter-spacing: 0.3px; }
 
 /* ------------------------------------------------------------------ */
-/* Vandaag: het dashboard. Een eigen, kleurrijker gezicht dan de rest, want
-   hier kijk je en elders werk je. Witte tekst haalt op elke tegel minstens
-   4,5:1; daarom zijn de verlopen donkerder dan ze zouden kunnen zijn. */
-.tc-app-dash { --bg:#0b1024; --surface:#10172f; --surface-alt:#1a2342; --border:#232d50; --text-muted:#9aa6c6; }
-.tc-app-dash .tc-main { max-width: 1440px; padding: 26px 28px 60px; }
-.tc-dash { display:grid; grid-template-columns: 1.15fr 1fr 1fr; gap:16px; font-family:'Figtree','Inter',sans-serif; color:#fff; }
+/* Vandaag: het dashboard. Witte tekst haalt op elke tegel minstens 4,5:1;
+   daarom zijn de verlopen donkerder dan ze zouden kunnen zijn. */
+.tc-dash { display:grid; grid-template-columns: 1.15fr 1fr 1fr; gap:16px; }
 .tc-dash-col { display:flex; flex-direction:column; gap:16px; min-width:0; }
 .tc-dash button { font:inherit; color:inherit; cursor:pointer; }
 .tc-dash button:focus-visible { outline:2px solid #fff; outline-offset:2px; }
@@ -710,8 +717,8 @@ html, body, #root {
 .tc-dash-sub { font-size:15px; line-height:1.45; }
 .tc-dash .tc-dash-link { background:none; border:none; padding:0; text-decoration:underline; text-underline-offset:3px; text-align:left; font-size:14px; }
 .tc-dash .tc-dash-link svg { vertical-align:-2px; }
-.tc-dash .tc-dash-knop { color:#fff; display:inline-flex; align-items:center; gap:8px; flex-shrink:0; min-height:44px; padding:0 20px; border:none; border-radius:22px; background:#0f7c86; font-weight:600; font-size:14.5px; }
-.tc-dash .tc-dash-knop:hover { background:#12909b; }
+.tc-dash .tc-dash-knop { color:#fff; display:inline-flex; align-items:center; gap:8px; flex-shrink:0; min-height:44px; padding:0 20px; border:none; border-radius:22px; background:var(--knop); font-weight:600; font-size:14.5px; }
+.tc-dash .tc-dash-knop:hover { background:var(--knop-hover); }
 .tc-dash .tc-dash-knop:disabled { opacity:.6; cursor:default; }
 .tc-dash-strava { display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px; font-size:13px; color:#c3cce6; }
 .tc-dash-sessie { display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap; width:100%; padding:14px 16px; border-radius:18px; background:rgba(255,255,255,.08); }
@@ -727,6 +734,14 @@ html, body, #root {
 .tc-tile-navy { background:linear-gradient(170deg,#1b3163,#121f44); }
 .tc-tile-leisteen { background:linear-gradient(160deg,#263354,#1a2340); }
 .tc-tile-oranje { background:linear-gradient(140deg,#a34a12,#7d3209); }
+/* Kaarten, velden en knoppen die op een gekleurde tegel staan, nemen er de
+   tint van over in plaats van het donkerblauw van de achtergrond. */
+[class*="tc-tile-"] { --text-muted:#e3e7f5; --surface-alt:rgba(0,0,0,.26); --border:rgba(255,255,255,.24); }
+.tc-tile-paars { --event:#fff; --event-dim:rgba(255,255,255,.18); --cardio:#fff; --cardio-dim:rgba(255,255,255,.18); --strength:#ffd2a8; --strength-dim:rgba(0,0,0,.24); }
+.tc-tile-oranje { --strength:#ffe1cb; --strength-dim:rgba(0,0,0,.24); }
+.tc-card[class*="tc-tile-"] .tc-btn:not(.tc-btn-ghost) { background:#fff; color:#1a2340; }
+.tc-card[class*="tc-tile-"] .tc-btn:not(.tc-btn-ghost):hover { background:#e6ebfa; }
+.tc-card[class*="tc-tile-"] select option { background:#141d3a; }
 button.tc-tile:hover { filter:brightness(1.08); }
 .tc-tile-head { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:26px; }
 .tc-tile-title { font-weight:600; font-size:15px; }
@@ -791,7 +806,7 @@ button.tc-tile:hover { filter:brightness(1.08); }
 .tc-ritme-sessie { display:flex; gap:8px; }
 .tc-ritme-sessie > span { min-width:0; }
 .tc-ritme-sessie small { display:block; font-size:12px; color:#d6def3; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.tc-ritme-stip { flex:0 0 16px; height:16px; margin-top:1px; border-radius:8px; border:1.5px solid #fff; display:flex; align-items:center; justify-content:center; }
+.tc-ritme-stip { flex:0 0 16px; height:16px; margin-top:1px; border-radius:12px; border:1.5px solid #fff; display:flex; align-items:center; justify-content:center; }
 .tc-ritme-stip.gedaan { background:#fff; color:#1a2340; }
 .tc-ritme-merk { font-size:12px; }
 
@@ -812,7 +827,6 @@ button.tc-tile:hover { filter:brightness(1.08); }
 }
 /* Een telefoon: alles onder elkaar, met de week meteen na de kop. */
 @media (max-width: 760px) {
-  .tc-app-dash .tc-main { padding: 14px 14px 110px; }
   .tc-dash { display:flex; flex-direction:column; }
   .tc-dash-col { display:contents; }
   .tc-dash-kop, .tc-tile-leisteen { order:-1; }
@@ -824,4 +838,38 @@ button.tc-tile:hover { filter:brightness(1.08); }
   .tc-dash-duo .tc-tile-head { flex-wrap:wrap; }
   .tc-advies { grid-template-columns:minmax(0,1fr); }
   .tc-advies-tekst { -webkit-line-clamp:4; }
+}
+
+/* ------------------------------------------------------------------ */
+/* Indeling van de andere schermen: op een laptop naast elkaar, op een
+   telefoon onder elkaar. */
+.tc-duo { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:16px; align-items:start; }
+.tc-helften { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 24px; align-items:start; }
+.tc-raster, .tc-ex-log-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr)); gap:16px; margin-bottom:16px; }
+.tc-raster > .tc-card, .tc-ex-log-list > .tc-card { margin:0; }
+.tc-indoor-raster { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.5fr); gap:16px 24px; align-items:start; }
+.tc-indoor-raster .tc-indoor-kop { margin-top:0; }
+.tc-raster .tc-indoor-training { display:flex; flex-direction:column; }
+.tc-raster .tc-indoor-training .tc-erg-profile { margin-top:auto; }
+.tc-cijfers { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:12px; margin-bottom:16px; }
+.tc-cijfers .tc-tile { gap:6px; padding:16px; border-radius:20px; }
+.tc-cijfers .tc-tile-groot { font-size:34px; }
+.tc-tabel-tegel { background: var(--surface); border-radius:22px; padding:12px 14px; margin-bottom:16px; min-width:0; }
+.tc-tabel-tegel .tc-table tbody tr:last-child td { border-bottom:none; }
+.tc-zone-badge { border-left:4px solid; border-radius:6px; background: var(--surface-alt); }
+@media (max-width: 1100px) {
+  .tc-duo, .tc-helften, .tc-indoor-raster { grid-template-columns:minmax(0,1fr); }
+}
+@media (max-width: 760px) {
+  .tc-card, .tc-chart-wrap, .tc-feedback-card { border-radius:20px; padding:16px; }
+  .tc-title em { display:block; }
+  .tc-recovery-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .tc-recovery-tile { padding:14px; }
+  /* Zes onderdelen passen niet naast elkaar; schuiven leest rustiger dan een
+     tweede regel met een los woord. */
+  .tc-subtabs { display:flex; overflow-x:auto; scrollbar-width:none; }
+  .tc-subtab { flex:1 0 auto; }
+  .tc-cijfers { grid-template-columns:repeat(auto-fit,minmax(96px,1fr)); gap:8px; }
+  .tc-cijfers .tc-tile { padding:13px; }
+  .tc-cijfers .tc-tile-groot { font-size:27px; }
 }

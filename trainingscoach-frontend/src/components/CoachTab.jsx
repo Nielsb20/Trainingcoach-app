@@ -80,7 +80,7 @@ export default function CoachTab({ schema, workoutLogs, cardioLogs, events, weig
 
   return (
     <div>
-      <h1 className="tc-title">Coach</h1>
+      <h1 className="tc-title">Coach <em>kent je logs en je herstel</em></h1>
       <p className="tc-sub">
         Hij kent je logs, je herstel en jullie gesprekken van de afgelopen weken, dus een vervolgvraag
         hoeft je niet opnieuw uit te leggen.
@@ -90,12 +90,37 @@ export default function CoachTab({ schema, workoutLogs, cardioLogs, events, weig
         <div className="tc-empty"><p>Log eerst een training of cardiosessie, dan heeft de coach iets om op te reageren.</p></div>
       )}
 
+      <div className="tc-duo">
+      <div>
+      <div className="tc-card tc-tile-paars">
+        <label className="tc-label" style={{ marginTop: 0 }}>Specifieke vraag voor de coach (optioneel)</label>
+        <textarea className="tc-input tc-textarea" value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Bijv. 'Moet ik dit blok het gewicht verhogen bij squat?', 'Wat moet ik dinsdag lopen?' of een vervolgvraag op zijn vorige antwoord" />
+        <div className="tc-actionbar">
+          <button className="tc-btn tc-btn-strength" onClick={handleAsk} disabled={loading || !hasData}>
+            {loading ? <Loader2 className="spin" size={16} /> : <Send size={15} />}
+            {loading ? "Coach denkt na…" : "Vraag coach feedback"}
+          </button>
+        </div>
+        {error && (
+          <div className="tc-error">
+            <span>{error}</span>
+            <button className="tc-btn tc-btn-ghost tc-btn-sm" onClick={handleAsk}>Probeer opnieuw</button>
+          </div>
+        )}
+      </div>
+
+      <div className="tc-feedback-list">
+        {coachHistory.map((f, i) => <FeedbackCard key={f.id} entry={f} defaultOpen={i === 0} onDelete={() => deleteCoachEntry(f.id)} />)}
+      </div>
+      </div>
+
+      <aside>
       {(strengthHistorySummary || cardioHistorySummary) && (
         <CollapsibleCard
           id="coach-geschiedenis"
           title="Wat de coach van je geschiedenis weet"
+          defaultOpen
           subtitle="kracht, cardio en belasting"
-          className="tc-history-summary"
         >
           <div className="tc-history-grid">
             {strengthHistorySummary && (
@@ -180,31 +205,9 @@ export default function CoachTab({ schema, workoutLogs, cardioLogs, events, weig
         </div>
       )}
 
-      <div className="tc-card">
-        <label className="tc-label">Specifieke vraag voor de coach (optioneel)</label>
-        <textarea className="tc-input tc-textarea" value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Bijv. 'Moet ik dit blok het gewicht verhogen bij squat?', 'Wat moet ik dinsdag lopen?' of een vervolgvraag op zijn vorige antwoord" />
-        <div className="tc-actionbar">
-          <button className="tc-btn tc-btn-strength" onClick={handleAsk} disabled={loading || !hasData}>
-            {loading ? <Loader2 className="spin" size={16} /> : <Send size={15} />}
-            {loading ? "Coach denkt na…" : "Vraag coach feedback"}
-          </button>
-        </div>
-        {error && (
-          <div className="tc-error">
-            <span>{error}</span>
-            <button className="tc-btn tc-btn-ghost tc-btn-sm" onClick={handleAsk}>Probeer opnieuw</button>
-          </div>
-        )}
-      </div>
-
-      <div className="tc-feedback-list">
-        {coachHistory.map((f, i) => <FeedbackCard key={f.id} entry={f} defaultOpen={i === 0} onDelete={() => deleteCoachEntry(f.id)} />)}
-      </div>
-
       {/* Stond bovenaan Schema, boven het schema zelf. Een nieuw schema vraag
           je een paar keer per jaar aan; het is een gesprek met de coach, dus
           het hoort hier, en ingeklapt. */}
-      <div style={{ marginTop: 24 }}>
         <CollapsibleCard id="coach-schemavoorstel" title="Laat de coach een schema voorstellen"
           subtitle="op basis van je doelen">
           <p className="tc-import-help" style={{ marginTop: 0 }}>
@@ -213,6 +216,7 @@ export default function CoachTab({ schema, workoutLogs, cardioLogs, events, weig
           </p>
           <SchemaCoachPanel onSchemaReplaced={onSchemaReplaced} />
         </CollapsibleCard>
+      </aside>
       </div>
     </div>
   );

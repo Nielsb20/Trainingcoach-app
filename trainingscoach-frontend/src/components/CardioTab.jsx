@@ -196,12 +196,14 @@ export default function CardioTab({ cardioLogs, addCardioLog, addCardioLogsBulk,
 
   return (
     <div>
-      <h1 className="tc-title">Cardiosessie loggen</h1>
+      <h1 className="tc-title">Loggen <em>cardiosessie</em></h1>
       <p className="tc-sub">
         Koppel Strava zodat ritten vanzelf binnenkomen, vul zelf een sessie in, of importeer in bulk
         uit een Strava- of Garmin-export.
       </p>
 
+      <div className="tc-helften">
+      <div>
       {/* Strava stond onder Schema, tussen de instellingen. Synchroniseren is
           geen instelling maar de manier waarop je sessies binnenkomen, dus het
           hoort hier, naast de andere manieren om cardio toe te voegen. */}
@@ -212,7 +214,6 @@ export default function CardioTab({ cardioLogs, addCardioLog, addCardioLogsBulk,
         title="CSV importeren"
         subtitle="bulk uit een export"
         badge={<span className="tc-hint-badge tc-badge-cardio">Strava &amp; Garmin</span>}
-        className="tc-import-card"
       >
         <p className="tc-import-help">
           Garmin Connect: ga naar je activiteitenlijst → "Exporteren" → CSV. Strava: Instellingen → "Mijn account" → "Download of verwijder je account" → archief aanvragen, gebruik daarna <code>activities.csv</code> uit de zip.
@@ -288,7 +289,6 @@ export default function CardioTab({ cardioLogs, addCardioLog, addCardioLogsBulk,
         title="Sessiedetail toevoegen (GPX)"
         subtitle="verloop binnen een sessie"
         badge={<span className="tc-hint-badge tc-badge-cardio">Voor intervallen/verloop</span>}
-        className="tc-import-card"
       >
         <p className="tc-import-help">
           Een CSV-export geeft alleen gemiddelden per activiteit — daarin is het verloop tíjdens een training (bijvoorbeeld intervallen) niet te zien.
@@ -318,7 +318,7 @@ export default function CardioTab({ cardioLogs, addCardioLog, addCardioLogsBulk,
                   {!item.error ? (
                     <input type="checkbox" checked={item.include} onChange={(e) => updateGpxBatchItem(item.id, { include: e.target.checked })} />
                   ) : (
-                    <X size={15} style={{ color: "#B85C5C", flexShrink: 0 }} />
+                    <X size={15} style={{ color: "var(--alarm)", flexShrink: 0 }} />
                   )}
                   <div className="tc-gpxbatch-info">
                     <span className="tc-gpxbatch-filename">{item.fileName}</span>
@@ -354,6 +354,9 @@ export default function CardioTab({ cardioLogs, addCardioLog, addCardioLogsBulk,
         )}
       </CollapsibleCard>
 
+      </div>
+
+      <div>
       {/* Open als er nog nooit een rit vanzelf is binnengekomen — dan is dit
           formulier de manier waarop je cardio toevoegt en hoort het klaar te
           staan. Komt alles via Strava, dan is het de zeldzaamste weg van de
@@ -467,6 +470,8 @@ export default function CardioTab({ cardioLogs, addCardioLog, addCardioLogsBulk,
           {savedFlash && <span className="tc-saved-flash">Opgeslagen ✓</span>}
         </div>
       </CollapsibleCard>
+      </div>
+      </div>
     </div>
   );
 }

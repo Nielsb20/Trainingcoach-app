@@ -1,14 +1,21 @@
-import { useState, useEffect, useMemo, Fragment } from "react";
+import { useState, useEffect, useMemo, useRef, Fragment } from "react";
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { TrendingUp, Search, Pencil, Loader2 } from "lucide-react";
 import ConfirmDeleteButton from "./shared/ConfirmDeleteButton";
 import { formatDateNL, computeAvgSpeedKmh, computeHrZones, computeTrainingLoadSeries, getWeightAtDate, computeSessionRpe, computeWeeklyStrengthLoad, subTypeLabel, surfaceLabel } from "../lib/calculations";
 import { timeOfDayLabel } from "../lib/uiHelpers";
+import CijferTegels from "./shared/CijferTegels";
 import WorkoutLogEditor from "./WorkoutLogEditor";
 import AnalyseTab from "./AnalyseTab";
 import WeightTab from "./WeightTab";
 import WellnessTab from "./WellnessTab";
 import * as api from "../api/client";
+import { AS, KLEUR, RASTER, TOOLTIP } from "../lib/kleuren";
+
+const ONDERTITEL = {
+  kracht: "per oefening", cardio: "al je sessies", belasting: "fitness en vermoeidheid",
+  analyse: "zones en vermogen", gewicht: "je lichaam", herstel: "slaap en hartslag",
+};
 
 /**
  * Voortgang: alles waar je op terugkijkt, op één plek.
@@ -24,6 +31,12 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
   const [eigenSub, setEigenSub] = useState("kracht");
   const sub = subVanBuiten ?? eigenSub;
   const setSub = onSubChange ?? setEigenSub;
+  // Op een telefoon schuift de rij; kom je via Vandaag binnen op Herstel, dan
+  // moet dat onderdeel wel in beeld staan.
+  const subRij = useRef(null);
+  useEffect(() => {
+    subRij.current?.querySelector('[class*="active-"]')?.scrollIntoView?.({ inline: "center", block: "nearest" });
+  }, [sub]);
   const [expandedProfileId, setExpandedProfileId] = useState(null);
   const [isolatedSeries, setIsolatedSeries] = useState(null);
   const [editingLogId, setEditingLogId] = useState(null);
@@ -114,8 +127,8 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
 
   return (
     <div>
-      <h1 className="tc-title">Voortgang</h1>
-      <div className="tc-subtabs">
+      <h1 className="tc-title">Voortgang <em>{ONDERTITEL[sub]}</em></h1>
+      <div className="tc-subtabs" ref={subRij}>
         <button className={"tc-subtab" + (sub === "kracht" ? " active-strength" : "")} onClick={() => setSub("kracht")}>Kracht</button>
         <button className={"tc-subtab" + (sub === "cardio" ? " active-cardio" : "")} onClick={() => setSub("cardio")}>Cardio</button>
         <button className={"tc-subtab" + (sub === "belasting" ? " active-event" : "")} onClick={() => setSub("belasting")}>Belasting</button>
@@ -133,21 +146,23 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
               <select className="tc-input tc-select-inline" value={selectedEx} onChange={(e) => setSelectedEx(e.target.value)}>
                 {allExerciseNames.map((n) => <option key={n} value={n}>{n}</option>)}
               </select>
+              <div className="tc-duo">
               <div className="tc-chart-wrap">
-                <ResponsiveContainer width="100%" height={220}>
+                <ResponsiveContainer width="100%" height={280}>
                   <LineChart data={exChartData} margin={{ top: 5, right: 40, left: 0, bottom: 0 }}>
-                    <CartesianGrid stroke="#2E363D" strokeDasharray="3 3" />
-                    <XAxis dataKey="label" stroke="#8B949B" fontSize={12} minTickGap={28} interval="preserveStartEnd" />
+                    <CartesianGrid stroke={RASTER} strokeDasharray="3 3" />
+                    <XAxis dataKey="label" stroke={AS} fontSize={12} minTickGap={28} interval="preserveStartEnd" />
                     {/* Niet vanaf nul: je bankt nooit 0 kg, dus die nul voegt
                         niets toe en drukt een opbouw van 80 naar 90 kg plat
                         tot een streep bovenin. Rond de echte waarden schalen
                         laat zien waar het hier om gaat. */}
-                    <YAxis stroke="#8B949B" fontSize={12} unit="kg" domain={["dataMin - 5", "dataMax + 5"]} />
-                    <Tooltip contentStyle={{ background: "#1C2227", border: "1px solid #2E363D", color: "#E8E6E1" }} />
-                    <Line type="monotone" dataKey="maxWeight" stroke="#C97A3F" strokeWidth={2} dot={{ fill: "#C97A3F", r: 3 }} name="Max gewicht (kg)" />
+                    <YAxis stroke={AS} fontSize={12} unit="kg" domain={["dataMin - 5", "dataMax + 5"]} />
+                    <Tooltip contentStyle={TOOLTIP} />
+                    <Line type="monotone" dataKey="maxWeight" stroke={KLEUR.oranje} strokeWidth={2} dot={{ fill: KLEUR.oranje, r: 3 }} name="Max gewicht (kg)" />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
+              <div className="tc-tabel-tegel">
               <table className="tc-table">
                 <thead><tr><th>Datum</th><th>Moment</th><th>Sets</th><th>Duur</th><th>RPE</th><th>sRPE</th><th></th><th></th></tr></thead>
                 <tbody>
@@ -177,6 +192,8 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
               <p className="tc-import-help">
                 Klik op het potlood om een gelogde training te corrigeren — gewichten, herhalingen, duur, RPE en datum.
               </p>
+              </div>
+              </div>
             </>
           )}
         </div>
@@ -191,15 +208,15 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
               <div className="tc-chart-wrap">
                 <ResponsiveContainer width="100%" height={220}>
                   <LineChart data={cardioChartData} margin={{ top: 5, right: 40, left: 0, bottom: 0 }}>
-                    <CartesianGrid stroke="#2E363D" strokeDasharray="3 3" />
-                    <XAxis dataKey="label" stroke="#8B949B" fontSize={12} minTickGap={28} interval="preserveStartEnd" />
-                    <YAxis stroke="#8B949B" fontSize={12} />
-                    <Tooltip contentStyle={{ background: "#1C2227", border: "1px solid #2E363D", color: "#E8E6E1" }} />
-                    <Line type="monotone" dataKey="distance" stroke="#4FA8A0" strokeWidth={2} dot={{ fill: "#4FA8A0", r: 3 }} name="Afstand (km)" />
+                    <CartesianGrid stroke={RASTER} strokeDasharray="3 3" />
+                    <XAxis dataKey="label" stroke={AS} fontSize={12} minTickGap={28} interval="preserveStartEnd" />
+                    <YAxis stroke={AS} fontSize={12} />
+                    <Tooltip contentStyle={TOOLTIP} />
+                    <Line type="monotone" dataKey="distance" stroke={KLEUR.teal} strokeWidth={2} dot={{ fill: KLEUR.teal, r: 3 }} name="Afstand (km)" />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
-              <div className="tc-table-scroll">
+              <div className="tc-tabel-tegel tc-table-scroll">
               <table className="tc-table">
                 <thead><tr><th>Datum</th><th>Moment</th><th>Type</th><th>Duur</th><th>Afstand</th><th>Gem./Max HR</th><th>Snelheid</th><th>Vermogen</th><th>Cadans</th><th>Hoogte</th><th></th><th></th></tr></thead>
                 <tbody>
@@ -256,16 +273,16 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
                             <div className="tc-chart-wrap" style={{ marginTop: 8, marginBottom: 8 }}>
                               <ResponsiveContainer width="100%" height={200}>
                                 <LineChart data={profiles[c.id]}>
-                                  <CartesianGrid stroke="#2E363D" strokeDasharray="3 3" />
-                                  <XAxis dataKey="tMin" stroke="#8B949B" fontSize={12} unit="m" />
-                                  <YAxis yAxisId="hr" stroke="#C97A3F" fontSize={12} domain={["auto", "auto"]} />
-                                  <YAxis yAxisId="speed" orientation="right" stroke="#4FA8A0" fontSize={12} domain={["auto", "auto"]} />
+                                  <CartesianGrid stroke={RASTER} strokeDasharray="3 3" />
+                                  <XAxis dataKey="tMin" stroke={AS} fontSize={12} unit="m" />
+                                  <YAxis yAxisId="hr" stroke={KLEUR.oranje} fontSize={12} domain={["auto", "auto"]} />
+                                  <YAxis yAxisId="speed" orientation="right" stroke={KLEUR.teal} fontSize={12} domain={["auto", "auto"]} />
                                   {c.avg_power != null && (
-                                    <YAxis yAxisId="power" orientation="right" stroke="#8C86C9" fontSize={12} domain={["auto", "auto"]} />
+                                    <YAxis yAxisId="power" orientation="right" stroke={KLEUR.paars} fontSize={12} domain={["auto", "auto"]} />
                                   )}
                                   {c.avg_cadence != null && <YAxis yAxisId="cadence" hide domain={["auto", "auto"]} />}
                                   {c.elevation_gain_m != null && <YAxis yAxisId="elevation" hide domain={["auto", "auto"]} />}
-                                  <Tooltip contentStyle={{ background: "#1C2227", border: "1px solid #2E363D", color: "#E8E6E1" }} />
+                                  <Tooltip contentStyle={TOOLTIP} />
                                   <Legend
                                     wrapperStyle={{ fontSize: 12, cursor: "pointer" }}
                                     onClick={handleLegendClick}
@@ -273,16 +290,16 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
                                       <span style={{ opacity: seriesOpacity(entry.dataKey) === 0 ? 0.4 : 1 }}>{value}</span>
                                     )}
                                   />
-                                  <Line yAxisId="hr" type="monotone" dataKey="gemHartslag" stroke="#C97A3F" strokeWidth={2} strokeOpacity={seriesOpacity("gemHartslag")} dot={false} name="Hartslag (bpm)" connectNulls />
-                                  <Line yAxisId="speed" type="monotone" dataKey="gemSnelheidKmu" stroke="#4FA8A0" strokeWidth={2} strokeOpacity={seriesOpacity("gemSnelheidKmu")} dot={false} name="Snelheid (km/u)" connectNulls />
+                                  <Line yAxisId="hr" type="monotone" dataKey="gemHartslag" stroke={KLEUR.oranje} strokeWidth={2} strokeOpacity={seriesOpacity("gemHartslag")} dot={false} name="Hartslag (bpm)" connectNulls />
+                                  <Line yAxisId="speed" type="monotone" dataKey="gemSnelheidKmu" stroke={KLEUR.teal} strokeWidth={2} strokeOpacity={seriesOpacity("gemSnelheidKmu")} dot={false} name="Snelheid (km/u)" connectNulls />
                                   {c.avg_power != null && (
-                                    <Line yAxisId="power" type="monotone" dataKey="gemVermogen" stroke="#8C86C9" strokeWidth={2} strokeOpacity={seriesOpacity("gemVermogen")} dot={false} name="Vermogen (W)" connectNulls />
+                                    <Line yAxisId="power" type="monotone" dataKey="gemVermogen" stroke={KLEUR.paars} strokeWidth={2} strokeOpacity={seriesOpacity("gemVermogen")} dot={false} name="Vermogen (W)" connectNulls />
                                   )}
                                   {c.avg_cadence != null && (
-                                    <Line yAxisId="cadence" type="monotone" dataKey="gemCadans" stroke="#7FA65C" strokeWidth={2} strokeOpacity={seriesOpacity("gemCadans")} dot={false} strokeDasharray="4 3" name="Cadans" connectNulls />
+                                    <Line yAxisId="cadence" type="monotone" dataKey="gemCadans" stroke={KLEUR.blauw} strokeWidth={2} strokeOpacity={seriesOpacity("gemCadans")} dot={false} strokeDasharray="4 3" name="Cadans" connectNulls />
                                   )}
                                   {c.elevation_gain_m != null && (
-                                    <Line yAxisId="elevation" type="monotone" dataKey="hoogte" stroke="#D4A843" strokeWidth={2} strokeOpacity={seriesOpacity("hoogte")} dot={false} strokeDasharray="2 2" name="Hoogte (m)" connectNulls />
+                                    <Line yAxisId="elevation" type="monotone" dataKey="hoogte" stroke={KLEUR.grijs} strokeWidth={2} strokeOpacity={seriesOpacity("hoogte")} dot={false} strokeDasharray="2 2" name="Hoogte (m)" connectNulls />
                                   )}
                                 </LineChart>
                               </ResponsiveContainer>
@@ -304,7 +321,8 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
       )}
 
       {sub === "belasting" && (
-        <div>
+        <div className="tc-helften">
+          <section>
           <h2 className="tc-section-title">Cardio — Performance Management Chart</h2>
           {!schema.profile?.ftp && !schema.profile?.maxHr ? (
             <div className="tc-empty">
@@ -314,25 +332,27 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
             <div className="tc-empty"><p>Nog geen cardiodata om belasting uit te berekenen.</p></div>
           ) : (
             <>
-              <p className="tc-sub" style={{ marginTop: -8 }}>
+              <p className="tc-sub">
                 CTL (Fitness), ATL (Vermoeidheid) en TSB (Vorm) — hetzelfde Performance Management Chart-model als TrainingPeaks/WKO, puur berekend uit je sessies, niet door de AI geschat.
               </p>
-              <div className="tc-chiprow">
-                <span className="tc-hint-badge tc-badge-event">CTL (Fitness): {latestLoad.ctl}</span>
-                <span className="tc-hint-badge tc-badge-cardio">ATL (Vermoeidheid): {latestLoad.atl}</span>
-                <span className={"tc-hint-badge " + (latestLoad.tsb < -10 ? "tc-badge-warning" : "tc-badge-strength")}>TSB (Vorm): {latestLoad.tsb > 0 ? "+" : ""}{latestLoad.tsb}</span>
-              </div>
+              {/* Zelfde kleuren als de lijnen eronder; onder de -10 wordt vorm rood. */}
+              <CijferTegels tegels={[
+                { kleur: "paars", titel: "Fitness", waarde: latestLoad.ctl, tekst: "CTL" },
+                { kleur: "teal", titel: "Vermoeidheid", waarde: latestLoad.atl, tekst: "ATL" },
+                { kleur: latestLoad.tsb < -10 ? "rood" : "oranje", titel: "Vorm",
+                  waarde: `${latestLoad.tsb > 0 ? "+" : ""}${latestLoad.tsb}`, tekst: "TSB" },
+              ]} />
               <div className="tc-chart-wrap">
                 <ResponsiveContainer width="100%" height={240}>
                   <LineChart data={recentLoadSeries} margin={{ top: 5, right: 40, left: 0, bottom: 0 }}>
-                    <CartesianGrid stroke="#2E363D" strokeDasharray="3 3" />
-                    <XAxis dataKey="label" stroke="#8B949B" fontSize={11} interval={Math.max(1, Math.floor(recentLoadSeries.length / 8))} />
-                    <YAxis stroke="#8B949B" fontSize={12} />
-                    <Tooltip contentStyle={{ background: "#1C2227", border: "1px solid #2E363D", color: "#E8E6E1" }} />
+                    <CartesianGrid stroke={RASTER} strokeDasharray="3 3" />
+                    <XAxis dataKey="label" stroke={AS} fontSize={11} interval={Math.max(1, Math.floor(recentLoadSeries.length / 8))} />
+                    <YAxis stroke={AS} fontSize={12} />
+                    <Tooltip contentStyle={TOOLTIP} />
                     <Legend wrapperStyle={{ fontSize: 12 }} />
-                    <Line type="monotone" dataKey="ctl" stroke="#8C86C9" strokeWidth={2} dot={false} name="CTL (Fitness)" />
-                    <Line type="monotone" dataKey="atl" stroke="#4FA8A0" strokeWidth={2} dot={false} name="ATL (Vermoeidheid)" />
-                    <Line type="monotone" dataKey="tsb" stroke="#C97A3F" strokeWidth={2} dot={false} name="TSB (Vorm)" />
+                    <Line type="monotone" dataKey="ctl" stroke={KLEUR.paars} strokeWidth={2} dot={false} name="CTL (Fitness)" />
+                    <Line type="monotone" dataKey="atl" stroke={KLEUR.teal} strokeWidth={2} dot={false} name="ATL (Vermoeidheid)" />
+                    <Line type="monotone" dataKey="tsb" stroke={KLEUR.oranje} strokeWidth={2} dot={false} name="TSB (Vorm)" />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
@@ -343,7 +363,10 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
             </>
           )}
 
-          <h2 className="tc-section-title" style={{ marginTop: 32 }}>Kracht — weekbelasting (sRPE)</h2>
+          </section>
+
+          <section>
+          <h2 className="tc-section-title">Kracht — weekbelasting (sRPE)</h2>
           {!weeklyStrengthLoad ? (
             <div className="tc-empty"><p>Nog geen krachttraining gelogd.</p></div>
           ) : strengthLoadWeeks.length === 0 ? (
@@ -355,34 +378,31 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
             </div>
           ) : (
             <>
-              <p className="tc-sub" style={{ marginTop: -8 }}>
-                sRPE = duur × RPE, per week opgeteld. Dit is de gymtegenhanger van de grafiek hierboven: krachttraining
+              <p className="tc-sub">
+                sRPE = duur × RPE, per week opgeteld. Dit is de gymtegenhanger van de cardiografiek: krachttraining
                 zit bewust niet in CTL/ATL/TSB, omdat daar geen vermogensmeter voor is en de eenheden niet vergelijkbaar zijn.
               </p>
-              <div className="tc-chiprow">
-                <span className="tc-hint-badge tc-badge-strength">Deze week: {thisWeekSRpe.sRpe} sRPE</span>
-                {prevWeekSRpe && <span className="tc-hint-badge tc-badge-event">Vorige week: {prevWeekSRpe.sRpe} sRPE</span>}
-                {sRpeChangePct !== null && (
-                  <span className={"tc-hint-badge " + (sRpeChangePct > 30 ? "tc-badge-warning" : "tc-badge-cardio")}>
-                    {sRpeChangePct > 0 ? "+" : ""}{sRpeChangePct}% t.o.v. vorige week
-                  </span>
-                )}
-              </div>
+              <CijferTegels tegels={[
+                { kleur: "oranje", titel: "Deze week", waarde: thisWeekSRpe.sRpe, tekst: "sRPE" },
+                prevWeekSRpe && { kleur: "blauw", titel: "Vorige week", waarde: prevWeekSRpe.sRpe, tekst: "sRPE" },
+                sRpeChangePct !== null && { kleur: sRpeChangePct > 30 ? "rood" : "teal", titel: "Verschil",
+                  waarde: `${sRpeChangePct > 0 ? "+" : ""}${sRpeChangePct}`, eenheid: "%", tekst: "met vorige week" },
+              ]} />
               <div className="tc-chart-wrap">
                 <ResponsiveContainer width="100%" height={220}>
                   <BarChart data={weeklyStrengthLoad} margin={{ top: 5, right: 40, left: 0, bottom: 0 }}>
-                    <CartesianGrid stroke="#2E363D" strokeDasharray="3 3" />
-                    <XAxis dataKey="label" stroke="#8B949B" fontSize={11} />
-                    <YAxis stroke="#8B949B" fontSize={12} />
+                    <CartesianGrid stroke={RASTER} strokeDasharray="3 3" />
+                    <XAxis dataKey="label" stroke={AS} fontSize={11} />
+                    <YAxis stroke={AS} fontSize={12} />
                     <Tooltip
-                      contentStyle={{ background: "#1C2227", border: "1px solid #2E363D", color: "#E8E6E1" }}
+                      contentStyle={TOOLTIP}
                       formatter={(value, name, entry) => [
                         `${value} sRPE (${entry.payload.sessionsRated} van ${entry.payload.sessions} sessies beoordeeld)`,
                         "Weekbelasting",
                       ]}
                       labelFormatter={(label) => `Week van ${label}`}
                     />
-                    <Bar dataKey="sRpe" fill="#C97A3F" name="Weekbelasting (sRPE)" radius={[3, 3, 0, 0]} />
+                    <Bar dataKey="sRpe" fill={KLEUR.oranje} name="Weekbelasting (sRPE)" radius={[3, 3, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -393,6 +413,7 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
               </p>
             </>
           )}
+          </section>
         </div>
       )}
 

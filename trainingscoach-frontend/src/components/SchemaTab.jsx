@@ -252,8 +252,8 @@ export default function SchemaTab({ schema, setSchema, onRestored, goToCoach }) 
         </p>
       )}
 
-      <h2 className="tc-section-title" style={{ marginTop: 16 }}>Je trainingsdagen</h2>
-      <p className="tc-sub" style={{ marginTop: -4 }}>
+      <h2 className="tc-section-title">Je trainingsdagen</h2>
+      <p className="tc-sub">
         De coach plant je krachttrainingen exact op de weekdagen die je hier aanvinkt — hij verzint
         er geen eigen rotatie omheen. Geef je ook een tijdstip op, dan rekent hij met de werkelijke
         hersteltijd: een avondtraining gevolgd door een ochtendrit is maar twaalf uur ertussen.
@@ -395,8 +395,10 @@ export default function SchemaTab({ schema, setSchema, onRestored, goToCoach }) 
         </button>
       )}
 
-      <h2 className="tc-section-title" style={{ marginTop: 32 }}>Vaste cardiomomenten</h2>
-      <p className="tc-sub" style={{ marginTop: -4 }}>
+      <div className="tc-helften">
+      <section>
+      <h2 className="tc-section-title">Vaste cardiomomenten</h2>
+      <p className="tc-sub">
         Geef aan op welke dagen je vast cardio traint. De coach gebruikt dit om per moment een concreet trainingsvoorstel te doen.
       </p>
 
@@ -450,7 +452,10 @@ export default function SchemaTab({ schema, setSchema, onRestored, goToCoach }) 
         </div>
       )}
 
-      <h2 className="tc-section-title" style={{ marginTop: 32 }}>Persoonlijk profiel</h2>
+      </section>
+
+      <section>
+      <h2 className="tc-section-title">Persoonlijk profiel</h2>
       {/* Standaard dicht: dit stel je één keer in, maar de twee zonetabellen
           eronder vullen wel een half scherm. De waarden staan in de kop, dus
           controleren kan zonder open te klappen. */}
@@ -618,11 +623,17 @@ export default function SchemaTab({ schema, setSchema, onRestored, goToCoach }) 
         )}
       </CollapsibleCard>
 
-      <h2 className="tc-section-title" style={{ marginTop: 32 }}>Coach</h2>
+      </section>
+
+      <section>
+      <h2 className="tc-section-title">Coach</h2>
       <AutomationPanel />
 
-      <h2 className="tc-section-title" style={{ marginTop: 32 }}>Back-up</h2>
-      <p className="tc-sub" style={{ marginTop: -4 }}>
+      </section>
+
+      <section>
+      <h2 className="tc-section-title">Back-up</h2>
+      <p className="tc-sub">
         De server maakt elke nacht automatisch een kopie. Hieronder kun je daarnaast zelf een bestand
         downloaden — handig om buiten de Pi te bewaren, want een SD-kaart die stukgaat neemt ook de
         automatische kopieën mee.
@@ -687,6 +698,8 @@ export default function SchemaTab({ schema, setSchema, onRestored, goToCoach }) 
           </div>
         )}
       </CollapsibleCard>
+      </section>
+      </div>
     </div>
   );
 }

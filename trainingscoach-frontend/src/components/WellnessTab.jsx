@@ -126,6 +126,7 @@ export default function WellnessTab() {
             </p>
           )}
 
+          <div className="tc-tabel-tegel">
           <div className="tc-table-scroll">
           <table className="tc-table">
             <thead><tr><th>Datum</th>{hasNacht && <th>Nacht-HR</th>}<th>Rust-HR</th><th>HRV</th>{hasAdem && <th>Adem</th>}<th>Slaap</th>{hasFasen && <th>Diep</th>}{hasFasen && <th>REM</th>}<th>Score</th><th>Bron</th><th></th></tr></thead>
@@ -155,6 +156,7 @@ export default function WellnessTab() {
                 : `Toon alle ${nieuwsteEerst.length} dagen`}
             </button>
           )}
+          </div>
         </>
       )}
 

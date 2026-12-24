@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, Fragment } from "react";
 import { Check, X, Clock, Plus, Trash2, Loader2, Lock, Unlock, ArrowRight, Dumbbell, Activity, ChevronLeft, ChevronRight, CalendarPlus, Flag, CalendarClock, Trophy, Moon, MoreVertical, FileDown, SkipForward, RotateCcw } from "lucide-react";
 import * as api from "../api/client";
 import CollapsibleCard from "./shared/CollapsibleCard";
+import CijferTegels from "./shared/CijferTegels";
 import WorkoutFilePanel from "./shared/WorkoutFilePanel";
 import { WeekKop, BlokplanKnop, maandagVan } from "./shared/Blokplan";
 import { CARDIO_TYPES } from "../lib/constants";
@@ -16,6 +17,9 @@ import { todayStr, formatDateNL, weekdayNameForDate, subTypeLabel, surfaceLabel 
  * committed to are called out rather than resolved behind your back.
  */
 /** Een dag waarop niets staat: geen plan, geen voorstel, geen kracht, geen evenement. */
+// Op een breed scherm staan de twee weken naast elkaar.
+const DAGEN_PER_KOLOM = 7;
+
 const isRustdag = (day) =>
   day.committed.length === 0 && day.proposed.length === 0 && day.strength.length === 0 && day.events.length === 0 &&
   (day.schets || []).length === 0;
@@ -165,8 +169,9 @@ export default function PlannerTab({ onOpenSession, onStartTrainer }) {
       let eind = i;
       // Met een blokplan breekt een reeks op maandag, anders verdwijnt de kop
       // van die week in de samengevatte rustdagen.
-      const weekGrens = (d) => blokWeken.size > 0 && d.weekday === "Maandag";
-      while (eind + 1 < days.length && isRustdag(days[eind + 1]) && !weekGrens(days[eind + 1])) eind += 1;
+      // En hij breekt halverwege, want daar begint de tweede kolom.
+      const grens = (j) => j === DAGEN_PER_KOLOM || (blokWeken.size > 0 && days[j].weekday === "Maandag");
+      while (eind + 1 < days.length && isRustdag(days[eind + 1]) && !grens(eind + 1)) eind += 1;
       const lengte = eind - i + 1;
       if (lengte >= 2) {
         reeksen.set(days[i].date, { lengte, eind: days[eind].date });
@@ -193,7 +198,7 @@ export default function PlannerTab({ onOpenSession, onStartTrainer }) {
 
   return (
     <div>
-      <h1 className="tc-title">Planning</h1>
+      <h1 className="tc-title">Planning <em>{blockOffset === 0 ? "de komende twee weken" : `vanaf ${formatDateNL(isoOf(rangeStart))}`}</em></h1>
       <p className="tc-sub">
         Uitgevoerde sessies worden vanzelf afgevinkt zodra ze binnenkomen.
       </p>
@@ -226,7 +231,7 @@ export default function PlannerTab({ onOpenSession, onStartTrainer }) {
       </div>
 
       {stale.length > 0 && (
-        <div className="tc-card tc-import-card" style={{ borderColor: "#B85C5C" }}>
+        <div className="tc-card" style={{ borderColor: "var(--alarm)" }}>
           <div className="tc-card-head">
             <span className="tc-ex-name">Restanten van een eerder advies</span>
             <span className="tc-hint-badge tc-badge-warning">{stale.length}</span>
@@ -255,7 +260,7 @@ export default function PlannerTab({ onOpenSession, onStartTrainer }) {
           id="planner-voorstellen"
           title="Voorstellen van de coach"
           defaultOpen
-          className="tc-import-card"
+          className="tc-tile-paars"
           badge={
             <>
               <span className="tc-hint-badge tc-badge-cardio">
@@ -310,7 +315,11 @@ export default function PlannerTab({ onOpenSession, onStartTrainer }) {
       {showAdd && <AddSessionForm onAdded={() => { setShowAdd(false); load(); }} onError={setError} />}
 
       <div className="tc-planner">
-        {days.map((day, index) => {
+        {[0, DAGEN_PER_KOLOM].map((start) => (
+        <section className="tc-planner-kolom" key={start}
+          aria-label={`${formatDateNL(days[start].date)} tot en met ${formatDateNL(days[start + DAGEN_PER_KOLOM - 1].date)}`}>
+        {days.slice(start, start + DAGEN_PER_KOLOM).map((day, i) => {
+          const index = start + i;
           // Boven de eerste dag van elke week in beeld: wat het blokplan voor
           // die week wil. Het is één planning, de lange lijn staat er gewoon in.
           const weekVan = maandagVan(day.date);
@@ -422,7 +431,7 @@ export default function PlannerTab({ onOpenSession, onStartTrainer }) {
                 ))}
 
                 {day.committed.map((p) => (
-                  <div className={"tc-planner-session tc-status-" + p.status} key={p.id}>
+                  <div className={`tc-planner-session tc-disc-${p.discipline === "kracht" ? "kracht" : "cardio"} tc-status-${p.status}`} key={p.id}>
                     <StatusIcon status={p.status} />
                     <div className="tc-gpxbatch-info">
                       <span className="tc-planner-type">
@@ -624,18 +633,22 @@ export default function PlannerTab({ onOpenSession, onStartTrainer }) {
             </div>
           );
         })}
-        {rustUitgeklapt && rustReeksen.size > 0 && (
-          <button className="tc-btn tc-btn-ghost tc-btn-sm" onClick={() => setRustUitgeklapt(false)}>
-            Rustdagen weer samenvatten
-          </button>
-        )}
+        </section>
+        ))}
       </div>
+      {rustUitgeklapt && rustReeksen.size > 0 && (
+        <button className="tc-btn tc-btn-ghost tc-btn-sm" style={{ marginTop: 10 }} onClick={() => setRustUitgeklapt(false)}>
+          Rustdagen weer samenvatten
+        </button>
+      )}
 
       {data.samenvatting.opvolgingPercentage !== null && (
-        <div className="tc-chiprow" style={{ marginTop: 18 }}>
-          <span className="tc-hint-badge tc-badge-cardio">{data.samenvatting.gedaan} gedaan</span>
-          <span className="tc-hint-badge tc-badge-warning">{data.samenvatting.overgeslagen} overgeslagen</span>
-          <span className="tc-hint-badge tc-badge-event">{data.samenvatting.opvolgingPercentage}% opgevolgd</span>
+        <div style={{ marginTop: 18 }}>
+          <CijferTegels tegels={[
+            { kleur: "teal", titel: "Gedaan", waarde: data.samenvatting.gedaan },
+            { kleur: "rood", titel: "Overgeslagen", waarde: data.samenvatting.overgeslagen },
+            { kleur: "paars", titel: "Opgevolgd", waarde: data.samenvatting.opvolgingPercentage, eenheid: "%" },
+          ]} />
         </div>
       )}
     </div>
@@ -704,6 +717,6 @@ function AddSessionForm({ onAdded, onError }) {
 
 function StatusIcon({ status }) {
   if (status === "gedaan") return <Check size={16} style={{ color: "var(--cardio)", flexShrink: 0 }} />;
-  if (status === "overgeslagen") return <X size={16} style={{ color: "#B85C5C", flexShrink: 0 }} />;
+  if (status === "overgeslagen") return <X size={16} style={{ color: "var(--alarm)", flexShrink: 0 }} />;
   return <Clock size={16} style={{ color: "var(--text-muted)", flexShrink: 0 }} />;
 }

@@ -68,7 +68,7 @@ export default function EventsTab({ events, addEvent, updateEvent, deleteEvent }
           <h2 className="tc-section-title">Aankomend</h2>
           <div className="tc-event-list">
             {upcoming.map((ev) => (
-              <div className="tc-card tc-event-card" key={ev.id}>
+              <div className="tc-card tc-tile-paars" key={ev.id}>
                 {editingId === ev.id ? (
                   <>
                     <EventFields values={editForm} onChange={(patch) => setEditForm({ ...editForm, ...patch })} />
@@ -112,7 +112,7 @@ export default function EventsTab({ events, addEvent, updateEvent, deleteEvent }
           <h2 className="tc-section-title">Geweest</h2>
           <div className="tc-event-list">
             {past.map((ev) => (
-              <div className="tc-card tc-event-card tc-event-past" key={ev.id}>
+              <div className="tc-card tc-event-past" key={ev.id}>
                 {editingId === ev.id ? (
                   <>
                     <EventFields values={editForm} onChange={(patch) => setEditForm({ ...editForm, ...patch })} />

@@ -45,10 +45,11 @@ export default function IndoorTab({ ftp, cardioLogs, onStart }) {
 
   return (
     <div className="tc-indoor">
-      <h1 className="tc-title">Indoor training</h1>
+      <h1 className="tc-title">Indoor training <em>op je slimme trainer</em></h1>
       <p className="tc-sub">Rij in ERG-modus op je slimme trainer: de trainer houdt het vermogen vast, jij trapt.</p>
 
-      <section className="tc-card">
+      <div className="tc-indoor-raster">
+      <section className="tc-card tc-tile-teal">
         <h2 className="tc-day-name">Vrij fietsen</h2>
         <p className="tc-import-help">Rijden op een vast vermogen, zo lang je wilt. Tijdens de rit kun je het aanpassen.</p>
         <div className="tc-actionbar tc-indoor-vrij">
@@ -59,6 +60,7 @@ export default function IndoorTab({ ftp, cardioLogs, onStart }) {
         </div>
       </section>
 
+      <section>
       <h2 className="tc-day-name tc-indoor-kop">Gepland</h2>
       {fout && <p className="tc-warning-box">De planning is niet op te halen: {fout}</p>}
       {gepland === null && <p className="tc-import-help"><Loader2 size={14} className="tc-spin" /> Laden…</p>}
@@ -72,13 +74,18 @@ export default function IndoorTab({ ftp, cardioLogs, onStart }) {
         </Training>
       ))}
 
+      </section>
+      </div>
+
       <NaarStrava cardioLogs={cardioLogs} />
 
       <h2 className="tc-day-name tc-indoor-kop">Standaardtrainingen</h2>
+      <div className="tc-raster">
       {STANDAARD_TRAININGEN.map((t) => (
-        <Training key={t.naam} naam={t.naam} uitleg={t.uitleg} structuur={t.structuur} ftp={ftp}
+        <Training key={t.naam} kleur={kleurVoorZwaarte(t.structuur)} naam={t.naam} uitleg={t.uitleg} structuur={t.structuur} ftp={ftp}
           onStart={() => onStart({ type: t.naam, structuur: t.structuur })} />
       ))}
+      </div>
     </div>
   );
 }
@@ -134,13 +141,22 @@ function NaarStrava({ cardioLogs }) {
   );
 }
 
-function Training({ naam, kop, uitleg, structuur, ftp, onStart, children }) {
+/** Hoe zwaarder het zwaarste blok, hoe warmer de tegel: van teal naar rood. */
+function kleurVoorZwaarte(structuur) {
+  const top = Math.max(...structuur.map((b) => b.aanPctFtp ?? b.pctFtp));
+  if (top < 60) return "teal";
+  if (top < 80) return "blauw";
+  if (top < 95) return "paars";
+  return top <= 105 ? "oranje" : "rood";
+}
+
+function Training({ naam, kop, uitleg, structuur, ftp, onStart, kleur = "blauw", children }) {
   // Zonder FTP klopt de vorm nog steeds; alleen de watts zijn dan onbekend, en
   // het ritscherm vraagt er bij het starten om.
   const segments = structuur ? toSegments(structuur, ftp || 100) : null;
   const minuten = segments && Math.round(segments.reduce((sum, s) => sum + s.seconds, 0) / 60);
   return (
-    <section className="tc-card tc-indoor-training" aria-label={naam}>
+    <section className={`tc-card tc-indoor-training tc-tile-${kleur}`} aria-label={naam}>
       <div className="tc-card-head">
         <div>
           {kop && <span className="tc-today-meta tc-mono">{kop}</span>}

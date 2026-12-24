@@ -44,10 +44,10 @@ export default class ErrorBoundary extends Component {
     if (!this.state.error) return this.props.children;
 
     return (
-      <div className="tc-card" style={{ borderColor: "#B85C5C" }}>
+      <div className="tc-card" style={{ borderColor: "var(--alarm)" }}>
         <div className="tc-card-head">
           <span className="tc-ex-name">
-            <AlertTriangle size={15} style={{ marginRight: 6, verticalAlign: "middle", color: "#D08585" }} />
+            <AlertTriangle size={15} style={{ marginRight: 6, verticalAlign: "middle", color: "var(--alarm-tekst)" }} />
             Dit scherm liep vast
           </span>
         </div>

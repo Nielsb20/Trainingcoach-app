@@ -5,10 +5,11 @@ import {
 } from "recharts";
 import { Loader2 } from "lucide-react";
 import * as api from "../api/client";
+import CijferTegels from "./shared/CijferTegels";
+import { AS, KLEUR, RASTER, TOOLTIP, ZONE_COLORS } from "../lib/kleuren";
 
 // One colour per zone, cool (easy) to warm (hard), so the stacked bars read
 // as intensity at a glance.
-const ZONE_COLORS = ["#4FA8A0", "#5B8FBF", "#8C86C9", "#C97A3F", "#B85C5C", "#8C4A4A", "#6B3A3A"];
 
 function formatMinutes(min) {
   if (!min) return "0m";
@@ -96,7 +97,7 @@ function ZoneDistribution() {
         <>
           <div className="tc-chiprow">
             {data.zones.map((z, i) => (
-              <span key={z.zone} className="tc-hint-badge" style={{ background: ZONE_COLORS[i] + "22", color: ZONE_COLORS[i] }}>
+              <span key={z.zone} className="tc-hint-badge tc-zone-badge" style={{ borderColor: ZONE_COLORS[i] }}>
                 Z{z.zone} {z.naam} · {z.van}{z.tot ? `–${z.tot}` : "+"}
               </span>
             ))}
@@ -109,11 +110,11 @@ function ZoneDistribution() {
                 w.zones.forEach((z) => { row[`Z${z.zone}`] = z.minuten; });
                 return row;
               })}>
-                <CartesianGrid stroke="#2E363D" strokeDasharray="3 3" />
-                <XAxis dataKey="week" stroke="#8B949B" fontSize={11} />
-                <YAxis stroke="#8B949B" fontSize={12} unit="m" />
+                <CartesianGrid stroke={RASTER} strokeDasharray="3 3" />
+                <XAxis dataKey="week" stroke={AS} fontSize={11} />
+                <YAxis stroke={AS} fontSize={12} unit="m" />
                 <Tooltip
-                  contentStyle={{ background: "#1C2227", border: "1px solid #2E363D", color: "#E8E6E1" }}
+                  contentStyle={TOOLTIP}
                   formatter={(value, name) => [formatMinutes(value), name]}
                 />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
@@ -158,17 +159,13 @@ function PowerCurve() {
         die inspanning simpelweg nog niet geleverd in deze periode — dat is niet per se vormverlies.
       </p>
 
-      <div className="tc-chiprow">
-        <span className="tc-hint-badge tc-badge-cardio">{data.sessies} sessies met vermogensdata</span>
-        {data.ftpSchatting && (
-          <span className="tc-hint-badge tc-badge-event">
-            Geschatte FTP: {data.ftpSchatting.ftp} W ({data.ftpSchatting.basis})
-          </span>
-        )}
-        {data.ingevuldeFtp && (
-          <span className="tc-hint-badge tc-badge-strength">Ingevulde FTP: {data.ingevuldeFtp} W</span>
-        )}
-      </div>
+      <CijferTegels tegels={[
+        data.ftpSchatting && {
+          kleur: "paars", titel: "Geschatte FTP", waarde: data.ftpSchatting.ftp, eenheid: "W", tekst: data.ftpSchatting.basis,
+        },
+        data.ingevuldeFtp && { kleur: "oranje", titel: "Ingevulde FTP", waarde: data.ingevuldeFtp, eenheid: "W" },
+        { kleur: "teal", titel: "Sessies met vermogen", waarde: data.sessies },
+      ]} />
 
       {data.ftpSchatting && data.ingevuldeFtp && Math.abs(data.ftpSchatting.ftp - data.ingevuldeFtp) > 15 && (
         <div className="tc-warning-box">
@@ -178,20 +175,22 @@ function PowerCurve() {
         </div>
       )}
 
+      <div className="tc-duo">
       <div className="tc-chart-wrap">
         <ResponsiveContainer width="100%" height={280}>
           <LineChart data={data.punten}>
-            <CartesianGrid stroke="#2E363D" strokeDasharray="3 3" />
-            <XAxis dataKey="label" stroke="#8B949B" fontSize={12} />
-            <YAxis stroke="#8B949B" fontSize={12} unit="W" />
-            <Tooltip contentStyle={{ background: "#1C2227", border: "1px solid #2E363D", color: "#E8E6E1" }} />
+            <CartesianGrid stroke={RASTER} strokeDasharray="3 3" />
+            <XAxis dataKey="label" stroke={AS} fontSize={12} />
+            <YAxis stroke={AS} fontSize={12} unit="W" />
+            <Tooltip contentStyle={TOOLTIP} />
             <Legend wrapperStyle={{ fontSize: 12 }} />
-            <Line type="monotone" dataKey="altijd" stroke="#8C86C9" strokeWidth={2} dot={{ r: 3 }} name="Beste ooit" connectNulls />
-            <Line type="monotone" dataKey="recent" stroke="#4FA8A0" strokeWidth={2} dot={{ r: 3 }} name={`Laatste ${data.dagenRecent} dagen`} connectNulls />
+            <Line type="monotone" dataKey="altijd" stroke={KLEUR.paars} strokeWidth={2} dot={{ r: 3 }} name="Beste ooit" connectNulls />
+            <Line type="monotone" dataKey="recent" stroke={KLEUR.teal} strokeWidth={2} dot={{ r: 3 }} name={`Laatste ${data.dagenRecent} dagen`} connectNulls />
           </LineChart>
         </ResponsiveContainer>
       </div>
 
+      <div className="tc-tabel-tegel">
       <table className="tc-table">
         <thead><tr><th>Duur</th><th>Beste ooit</th><th>Recent</th><th>W/kg (ooit)</th></tr></thead>
         <tbody>
@@ -205,6 +204,8 @@ function PowerCurve() {
           ))}
         </tbody>
       </table>
+      </div>
+      </div>
     </div>
   );
 }

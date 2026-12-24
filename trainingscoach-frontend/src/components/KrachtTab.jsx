@@ -257,7 +257,7 @@ export default function KrachtTab({ schema, workoutLogs, addWorkoutLog, goToSche
 
   return (
     <div className="tc-kracht">
-      <h1 className="tc-title">Kracht loggen</h1>
+      <h1 className="tc-title">Loggen <em>krachttraining</em></h1>
 
       {!bezig && (
         <div className="tc-actionbar tc-kracht-klok">
@@ -276,7 +276,7 @@ export default function KrachtTab({ schema, workoutLogs, addWorkoutLog, goToSche
       {/* Het advies van de coach voor deze dag, bovenaan: met welk gewicht je
           begint is precies wat je kwijt bent op het moment dat je het nodig hebt. */}
       {adviceForDate && (
-        <div className="tc-card tc-advice-card">
+        <div className="tc-card tc-tile-oranje">
           <div className="tc-card-head">
             <span className="tc-ex-name">
               <MessageCircle size={14} style={{ marginRight: 6, verticalAlign: "middle", color: "var(--strength)" }} />
