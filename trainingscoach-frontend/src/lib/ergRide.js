@@ -160,9 +160,19 @@ export class ErgRide {
   }
 }
 
-export function averagePower(samples) {
-  const power = samples.map((s) => s[1]).filter((w) => w !== null);
-  return power.length ? Math.round(power.reduce((a, b) => a + b, 0) / power.length) : null;
+/**
+ * Averages so far, by the same rules the server applies when the ride is saved:
+ * coasting counts for power but not for cadence. Otherwise the number on screen
+ * would change the moment you save.
+ */
+export function averages(samples) {
+  const mean = (column, counts) => {
+    let sum = 0;
+    let n = 0;
+    for (const s of samples) if (s[column] !== null && counts(s[column])) { sum += s[column]; n += 1; }
+    return n ? Math.round(sum / n) : null;
+  };
+  return { power: mean(1, () => true), cadence: mean(2, (v) => v > 0), hr: mean(3, (v) => v > 0) };
 }
 
 /* --------------------------- rescue copy ------------------------------- */

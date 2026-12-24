@@ -3,7 +3,7 @@ import { Bluetooth, HeartPulse, Loader2, Minus, Pause, Play, Plus, Gamepad2, Ski
 import * as api from "../api/client";
 import { Trainer, bluetoothSupport, connectHeartRate } from "../lib/trainer";
 import { connectClick } from "../lib/zwiftClick";
-import { ErgRide, toSegments, averagePower, storeRide, clearStoredRide } from "../lib/ergRide";
+import { ErgRide, toSegments, averages, storeRide, clearStoredRide } from "../lib/ergRide";
 import { todayStr } from "../lib/calculations";
 import { uid, defaultTimeOfDay } from "../lib/uiHelpers";
 
@@ -225,6 +225,7 @@ export default function ErgRit({ plan = null, ftp, onClose, onSaved }) {
   }
 
   const now = Date.now();
+  const gemiddeld = averages(ride.samples);
   const blok = ride.block();
   const verbonden = trainer.current && verbinding !== "geen";
   const waarde = (key) => ride.current(key, now) ?? "–";
@@ -245,7 +246,7 @@ export default function ErgRit({ plan = null, ftp, onClose, onSaved }) {
       <Venster naam={naam}>
         <div className="tc-detail-stats">
           <Cijfer label="Gereden" waarde={clock(ride.ridden)} />
-          <Cijfer label="Gemiddeld" waarde={averagePower(ride.samples) ?? "–"} eenheid="watt" />
+          <Cijfer label="Gemiddeld" waarde={gemiddeld.power ?? "–"} eenheid="watt" />
         </div>
         {kort && <p className="tc-import-help">Korter dan een minuut, dus er valt niets op te slaan.</p>}
         {melding && <p className="tc-warning-box">{melding}</p>}
@@ -276,11 +277,12 @@ export default function ErgRit({ plan = null, ftp, onClose, onSaved }) {
         <span className="tc-erg-power tc-mono">{waarde("power")}<small> W</small></span>
         <span className="tc-erg-target">doel <strong className="tc-mono">{bezig ? ride.target(now) : ride.plannedTarget()} W</strong>
           {ride.segments && ride.scale !== 100 && ` (${ride.scale}%)`}</span>
+        <span className="tc-erg-target">gem. <strong className="tc-mono">{gemiddeld.power ?? "–"} W</strong></span>
       </div>
 
       <div className="tc-detail-stats">
-        <Cijfer label="Cadans" waarde={waarde("cadence")} eenheid="rpm" />
-        <Cijfer label="Hartslag" waarde={waarde("hr")} eenheid="bpm" />
+        <Cijfer label="Cadans" waarde={waarde("cadence")} eenheid="rpm" gemiddeld={gemiddeld.cadence} />
+        <Cijfer label="Hartslag" waarde={waarde("hr")} eenheid="bpm" gemiddeld={gemiddeld.hr} />
         <Cijfer label="Gereden" waarde={clock(ride.ridden)} />
         {ride.segments && <Cijfer label="Nog te gaan" waarde={clock(ride.planSeconds - ride.position)} />}
       </div>
@@ -357,11 +359,12 @@ function Venster({ naam, onClose, children }) {
   );
 }
 
-function Cijfer({ label, waarde, eenheid }) {
+function Cijfer({ label, waarde, eenheid, gemiddeld }) {
   return (
     <div className="tc-detail-stat">
       <span className="tc-detail-stat-label">{label}</span>
       <span className="tc-detail-stat-value">{waarde}{eenheid && <span className="tc-detail-stat-unit"> {eenheid}</span>}</span>
+      {gemiddeld !== undefined && <span className="tc-erg-avg">gem. <strong className="tc-mono">{gemiddeld ?? "–"}</strong></span>}
     </div>
   );
 }

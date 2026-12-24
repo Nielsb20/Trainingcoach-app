@@ -4,7 +4,7 @@ import { render, screen, fireEvent, act } from "@testing-library/react";
 import ErgRit from "../components/ErgRit";
 import { Trainer, parseIndoorBikeData, parseCrank, cadenceBetween, bluetoothSupport } from "../lib/trainer";
 import { parseButtons } from "../lib/zwiftClick";
-import { ErgRide, toSegments, storeRide, storedRide } from "../lib/ergRide";
+import { averages, ErgRide, toSegments, storeRide, storedRide } from "../lib/ergRide";
 import * as api from "../api/client";
 import { installFakeTrainer } from "./fakeTrainer";
 
@@ -109,6 +109,13 @@ describe("ErgRide", () => {
     r.adjust(-5);
     expect(r.target(now)).toBe(238);
     expect(r.ridden).toBeLessThan(21);
+  });
+});
+
+describe("Gemiddelden", () => {
+  it("volgen dezelfde regels als de opgeslagen rit", () => {
+    expect(averages([[0, 100, 80, null], [1, 0, 0, 140], [2, 200, 90, 150]])).toEqual({ power: 100, cadence: 85, hr: 145 });
+    expect(averages([])).toEqual({ power: null, cadence: null, hr: null });
   });
 });
 
@@ -247,7 +254,7 @@ describe("Ritscherm", () => {
     await klik(/^Start$/);
     sim.pedalling = true;
     await rij(sim, 70);
-    expect(screen.getByText("141")).toBeInTheDocument();
+    expect(screen.getAllByText("141")).toHaveLength(2); // nu en gemiddeld
     expect(screen.queryByRole("button", { name: /Hartslagmeter koppelen/ })).toBeNull();
     await klik(/Stop/);
     await klik(/Rit opslaan/);

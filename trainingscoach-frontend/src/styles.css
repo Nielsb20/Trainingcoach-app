@@ -748,3 +748,5 @@ button.tc-today-row { cursor:pointer; }
 .tc-erg-actions .tc-btn-lg { flex:1 1 auto; min-height:52px; }
 .tc-erg-steps { padding-left:20px; line-height:1.6; }
 .tc-erg-steps code { overflow-wrap:anywhere; user-select:all; }
+.tc-erg-avg { font-size:14px; color: var(--text-muted); }
+.tc-erg-avg strong { color: var(--text); }
