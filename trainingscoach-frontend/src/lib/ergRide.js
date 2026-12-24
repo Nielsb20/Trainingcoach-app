@@ -175,6 +175,22 @@ export function averages(samples) {
   return { power: mean(1, () => true), cadence: mean(2, (v) => v > 0), hr: mean(3, (v) => v > 0) };
 }
 
+/* ----------------------- wattage of a free ride ------------------------ */
+
+const FREE_WATTS_KEY = "tc-vrij-vermogen";
+
+/** Last time's wattage, or an easy one to begin with. */
+export function rememberedWatts(ftp) {
+  try {
+    const w = Number(localStorage.getItem(FREE_WATTS_KEY));
+    if (w >= 30 && w <= 1000) return w;
+  } catch { /* storage blocked */ }
+  return ftp ? Math.round((ftp * 0.6) / 5) * 5 : 120;
+}
+export function rememberWatts(watts) {
+  try { localStorage.setItem(FREE_WATTS_KEY, String(watts)); } catch { /* storage blocked */ }
+}
+
 /* --------------------------- rescue copy ------------------------------- */
 
 // The ride lives in this tab until it is saved. A crash, an empty battery or an

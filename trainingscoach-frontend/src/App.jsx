@@ -27,6 +27,7 @@ const EventsTab = lazy(() => import("./components/EventsTab"));
 const GeschiedenisTab = lazy(() => import("./components/GeschiedenisTab"));
 const CoachTab = lazy(() => import("./components/CoachTab"));
 const SessionDetail = lazy(() => import("./components/SessionDetail"));
+const IndoorTab = lazy(() => import("./components/IndoorTab"));
 const ErgRit = lazy(() => import("./components/ErgRit"));
 const PlannerTab = lazy(() => import("./components/PlannerTab"));
 const TodayTab = lazy(() => import("./components/TodayTab"));
@@ -274,6 +275,11 @@ export default function App() {
     setTab(naar);
   }
 
+  // Op twee plekken bereikbaar: in de zijbalk, en op een telefoon onder Loggen.
+  const indoor = (
+    <IndoorTab ftp={schema.profile?.ftp || null} cardioLogs={cardioLogs} onStart={(plan) => setRit({ plan })} />
+  );
+
   // Een functie en geen eigen component: binnen App gedefinieerd zou React
   // elke knop bij iedere render als nieuw onderdeel zien en opnieuw opbouwen.
   function navButton(item, className = "") {
@@ -281,7 +287,7 @@ export default function App() {
     return (
       <button
         key={item.id}
-        className={"tc-navitem" + (item.primary ? " tc-navitem-primary" : "") + (tab === item.id ? " active" : "") + className}
+        className={"tc-navitem" + (item.primary ? " tc-navitem-primary" : "") + (item.desktopOnly ? " tc-navitem-desktop" : "") + (tab === item.id ? " active" : "") + className}
         onClick={() => setTab(item.id)}
         // Het label staat er als tekst naast, maar een naam op de knop
         // zelf overleeft het ook als de tekst om ruimte wegvalt — en
@@ -370,6 +376,7 @@ export default function App() {
           />
         )}
         {tab === "planning" && <PlannerTab onOpenSession={setDetailSessionId} onStartTrainer={(plan) => setRit({ plan })} />}
+        {tab === "indoor" && indoor}
         {tab === "loggen" && (
           <>
             <div className="tc-subtabs" role="tablist" aria-label="Wat wil je loggen">
@@ -385,12 +392,7 @@ export default function App() {
               <KrachtTab schema={schema} workoutLogs={workoutLogs} addWorkoutLog={addWorkoutLog}
                 goToSchema={() => { setSettingsPage("schema"); setTab("instellingen"); }} />
             )}
-            {logKind === "trainer" && (
-              <div className="tc-card">
-                <p className="tc-sub">Rij in ERG-modus op je slimme trainer: jij kiest het vermogen, de trainer houdt het vast. Een geplande training met blokken start je vanaf Vandaag of Planning.</p>
-                <button className="tc-btn tc-btn-cardio tc-btn-lg" onClick={() => setRit({ plan: null })}>Vrij rijden op een vast vermogen</button>
-              </div>
-            )}
+            {logKind === "trainer" && indoor}
             {logKind === "cardio" && (
               <CardioTab
                 cardioLogs={cardioLogs}

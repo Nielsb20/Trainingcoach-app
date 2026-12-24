@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 
+import IndoorTab from "../components/IndoorTab";
+import { STANDAARD_TRAININGEN } from "../lib/standaardTrainingen";
 import ErgRit from "../components/ErgRit";
 import { Trainer, parseIndoorBikeData, parseCrank, cadenceBetween, bluetoothSupport } from "../lib/trainer";
 import { parseButtons } from "../lib/zwiftClick";
@@ -354,5 +356,54 @@ describe("Ritscherm", () => {
   it("negeert een onleesbare noodkopie", () => {
     storeRide({ samples: [[0, 1, 2, 3]] });
     expect(storedRide()).toBeNull();
+  });
+});
+
+describe("Indoor training", () => {
+  const plan = (id, extra) => ({ id, date: "2026-12-24", type: "Fietsen", discipline: "cardio", status: "gepland", structuur: BLOKKEN, ...extra });
+  const toon = async (plans) => {
+    vi.spyOn(api, "getPlannedRange").mockImplementation(plans);
+    const onStart = vi.fn();
+    await act(async () => { render(<IndoorTab ftp={250} cardioLogs={[]} onStart={onStart} />); });
+    return onStart;
+  };
+
+  it("biedt alleen fietstrainingen aan die nog moeten gebeuren", async () => {
+    const onStart = await toon(async () => ({ plans: [
+      plan("ja", { description: "Drempelwerk" }),
+      plan("gedaan", { status: "gedaan", description: "Al gereden" }),
+      plan("lopen", { type: "Hardlopen", description: "Duurloop" }),
+      plan("kracht", { type: "Kracht", discipline: "kracht", description: "Benen" }),
+      plan("kaal", { structuur: null, description: "Nog zonder blokken" }),
+    ] }));
+    expect(screen.getByText("Drempelwerk")).toBeInTheDocument();
+    for (const weg of ["Al gereden", "Duurloop", "Benen"]) expect(screen.queryByText(weg)).toBeNull();
+    // Zonder blokken geen Start, wel de weg ernaartoe.
+    expect(screen.getByText("Nog zonder blokken")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /Maak een trainingsbestand/ })).toHaveLength(1);
+    fireEvent.click(screen.getAllByRole("button", { name: "Start" })[0]);
+    expect(onStart).toHaveBeenCalledWith(expect.objectContaining({ id: "ja" }));
+  });
+
+  it("blijft bruikbaar als de planning niet op te halen is", async () => {
+    const onStart = await toon(async () => { throw new Error("server plat"); });
+    expect(screen.getByText(/server plat/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "5 watt meer" }));
+    fireEvent.click(screen.getByRole("button", { name: /Start vrije rit/ }));
+    expect(onStart).toHaveBeenLastCalledWith(null);
+    // Het ritscherm begint op het vermogen dat je hier koos.
+    installFakeTrainer();
+    render(<ErgRit ftp={250} onClose={vi.fn()} onSaved={vi.fn()} />);
+    expect(screen.getAllByText("155 W").length).toBe(2);
+  });
+
+  it("heeft standaardtrainingen waarvan elk blok te rijden is", () => {
+    for (const t of STANDAARD_TRAININGEN) {
+      for (const s of toSegments(t.structuur, 250)) {
+        expect(s.seconds).toBeGreaterThan(0);
+        expect(s.from).toBeGreaterThan(0);
+        expect(s.to).toBeGreaterThan(0);
+      }
+    }
   });
 });

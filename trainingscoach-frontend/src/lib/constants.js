@@ -1,4 +1,4 @@
-import { Dumbbell, Activity, MessageCircle, Settings, Sunrise, Sun, Moon, CalendarDays, Home, Plus, TrendingUp } from "lucide-react";
+import { Dumbbell, Activity, MessageCircle, Settings, Sunrise, Sun, Moon, CalendarDays, Bike, Home, Plus, TrendingUp } from "lucide-react";
 
 // Negen tabbladen naast elkaar waren er te veel: op een telefoon twee rijen
 // pictogrammen bovenaan, en wat je dagelijks doet (loggen, kijken wat er
@@ -16,6 +16,9 @@ export const NAV = [
   { id: "vandaag", label: "Vandaag", icon: Home },
   { id: "planning", label: "Planning", icon: CalendarDays },
   { id: "loggen", label: "Loggen", icon: Plus, primary: true },
+  // Alleen in de zijbalk. De balk onderin een telefoon heeft plaats voor vijf;
+  // daar staat hetzelfde scherm onder Loggen.
+  { id: "indoor", label: "Indoor training", icon: Bike, desktopOnly: true },
   { id: "voortgang", label: "Voortgang", icon: TrendingUp },
   { id: "coach", label: "Coach", icon: MessageCircle },
 ];
@@ -28,7 +31,7 @@ export const SETTINGS_NAV = { id: "instellingen", label: "Instellingen", icon: S
 export const LOG_KINDS = [
   { id: "kracht", label: "Kracht", icon: Dumbbell },
   { id: "cardio", label: "Cardio", icon: Activity },
-  { id: "trainer", label: "Op de trainer", icon: Activity },
+  { id: "trainer", label: "Indoor training", icon: Bike },
 ];
 
 export const TIME_OF_DAY = [

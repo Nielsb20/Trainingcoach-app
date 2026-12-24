@@ -258,6 +258,7 @@
     flex-direction:column; gap:3px; align-items:center; justify-content:center; text-align:center;
     padding:6px 2px; min-height: 52px; font-size:11px; line-height:1.1; background: transparent;
   }
+  .tc-navlist .tc-navitem-desktop { display:none; }
   .tc-navlist .tc-navitem.active { background: transparent; }
   .tc-navlist .tc-navitem-primary .tc-navlabel { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
   .tc-navlist .tc-navitem-primary .tc-navicon {
@@ -750,3 +751,11 @@ button.tc-today-row { cursor:pointer; }
 .tc-erg-steps code { overflow-wrap:anywhere; user-select:all; }
 .tc-erg-avg { font-size:14px; color: var(--text-muted); }
 .tc-erg-avg strong { color: var(--text); }
+
+/* Indoor training: wat je op de trainer kunt starten. */
+.tc-indoor .tc-day-name { margin:0 0 4px; }
+.tc-indoor .tc-indoor-kop { margin:22px 0 10px; }
+.tc-indoor .tc-ex-name { margin:0; }
+.tc-indoor-vrij { flex-wrap:wrap; align-items:center; gap:10px; }
+.tc-indoor-watt { font-size:24px; min-width:92px; text-align:center; }
+.tc-erg-profile-klein { height:44px; }

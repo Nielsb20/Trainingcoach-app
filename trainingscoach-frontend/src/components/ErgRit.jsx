@@ -3,11 +3,11 @@ import { Bluetooth, HeartPulse, Loader2, Minus, Pause, Play, Plus, Gamepad2, Ski
 import * as api from "../api/client";
 import { Trainer, bluetoothSupport, connectHeartRate } from "../lib/trainer";
 import { connectClick } from "../lib/zwiftClick";
-import { ErgRide, toSegments, averages, storeRide, clearStoredRide } from "../lib/ergRide";
+import { ErgRide, toSegments, averages, rememberedWatts, rememberWatts, storeRide, clearStoredRide } from "../lib/ergRide";
+import BlokkenGrafiek from "./shared/BlokkenGrafiek";
 import { todayStr } from "../lib/calculations";
 import { uid, defaultTimeOfDay } from "../lib/uiHelpers";
 
-const FREE_WATTS_KEY = "tc-vrij-vermogen";
 const STORE_EVERY = 10; // seconds of riding between rescue copies
 
 const clock = (seconds) => {
@@ -16,14 +16,6 @@ const clock = (seconds) => {
   const m = Math.floor((s % 3600) / 60);
   return `${h ? `${h}:${String(m).padStart(2, "0")}` : m}:${String(s % 60).padStart(2, "0")}`;
 };
-
-function rememberedWatts(ftp) {
-  try {
-    const w = Number(localStorage.getItem(FREE_WATTS_KEY));
-    if (w >= 30 && w <= 1000) return w;
-  } catch { /* geen opslag */ }
-  return ftp ? Math.round((ftp * 0.6) / 5) * 5 : 120;
-}
 
 /**
  * Een rit op de slimme trainer, in ERG-modus, vanuit de app zelf.
@@ -196,9 +188,7 @@ export default function ErgRit({ plan = null, ftp, onClose, onSaved }) {
 
   function pasAan(stap) {
     ride.adjust(stap);
-    if (!ride.segments) {
-      try { localStorage.setItem(FREE_WATTS_KEY, String(ride.watts)); } catch { /* geen opslag */ }
-    }
+    if (!ride.segments) rememberWatts(ride.watts);
     redraw((n) => n + 1);
   }
 
@@ -289,7 +279,7 @@ export default function ErgRit({ plan = null, ftp, onClose, onSaved }) {
 
       {ride.segments && (
         <>
-          <Verloop ride={ride} ftp={ftp} />
+          <BlokkenGrafiek segments={ride.segments} ftp={ftp} position={ride.position} />
           <div className="tc-erg-block">
             {blok ? (
               <>
@@ -366,25 +356,6 @@ function Cijfer({ label, waarde, eenheid, gemiddeld }) {
       <span className="tc-detail-stat-value">{waarde}{eenheid && <span className="tc-detail-stat-unit"> {eenheid}</span>}</span>
       {gemiddeld !== undefined && <span className="tc-erg-avg">gem. <strong className="tc-mono">{gemiddeld ?? "–"}</strong></span>}
     </div>
-  );
-}
-
-/** De training als blokjes: breedte is duur, hoogte is vermogen. */
-function Verloop({ ride, ftp }) {
-  const top = Math.max(ftp, ...ride.segments.map((s) => Math.max(s.from, s.to)));
-  let x = 0;
-  return (
-    <svg className="tc-erg-profile" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
-      {ride.segments.map((s, i) => {
-        const w = (s.seconds / ride.planSeconds) * 1000;
-        const van = 100 - (s.from / top) * 100;
-        const tot = 100 - (s.to / top) * 100;
-        const vorm = `${x},100 ${x},${van} ${x + w},${tot} ${x + w},100`;
-        x += w;
-        return <polygon key={i} points={vorm} className={s.pct >= 88 ? "tc-erg-hard" : "tc-erg-easy"} />;
-      })}
-      <rect x="0" y="0" height="100" width={(ride.position / ride.planSeconds) * 1000} className="tc-erg-done" />
-    </svg>
   );
 }
 

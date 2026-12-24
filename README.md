@@ -88,8 +88,9 @@ Ga daarna naar `http://<ip-van-je-pi>:3001`.
 
 De app stuurt een slimme trainer rechtstreeks aan via bluetooth, met het standaardprotocol
 FTMS. Een geplande fietstraining met blokken start je met **Start op de trainer** (Vandaag,
-of het trainingsbestand in Planning); vrij rijden op een vast vermogen kan via
-**Loggen → Op de trainer**. Na afloop staat de rit in de app, met vermogenscurve en zones,
+of het trainingsbestand in Planning). Onder **Indoor training** (op een telefoon: Loggen →
+Indoor training) staan je geplande ritten, vrij fietsen op een vast vermogen en een paar
+standaardtrainingen bij elkaar. Na afloop staat de rit in de app, met vermogenscurve en zones,
 en is de training afgevinkt. Hij gaat niet naar Strava.
 
 - **Browser:** Chrome of Edge op Android, Windows, Mac of Chromebook. Safari, en elke
