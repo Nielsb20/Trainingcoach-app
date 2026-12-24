@@ -206,7 +206,7 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
               </table>
               <p className="tc-import-help">
                 Klik op het potlood om een gelogde training te bekijken of te corrigeren.
-                Koppel je bij het loggen een hartslagband, dan zie je daar ook het verloop van je hartslag.
+                Is er een hartslag bekend, van Garmin of van een gekoppelde band, dan zie je daar ook het verloop.
               </p>
               </div>
               </div>

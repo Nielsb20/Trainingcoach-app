@@ -3,7 +3,8 @@
 /**
  * krachtHartslag.js — de hartslag van een band of horloge bij krachttraining.
  *
- * De app leest de band zelf uit over bluetooth. Neem je op met hetzelfde
+ * Hij komt langs twee wegen: uit wat Garmin de hele dag bijhoudt (zie
+ * verwerkDagreeks) of rechtstreeks van de band over bluetooth. Neem je op met hetzelfde
  * apparaat waarop je logt, dan hoort de opname meteen bij die training. Staat
  * er een laptop naast het rek en log je op je telefoon, dan weten die twee niet
  * van elkaar; dan wordt bij het lezen op dag, moment en duur gekeken.
@@ -42,6 +43,45 @@ function bewaarOpname({ id, date, timeOfDay, workoutLogId, metingen }) {
   );
 }
 
+const MINIMAAL_METINGEN = 5;
+
+/**
+ * De hartslag die Garmin de hele dag bijhoudt, verdeeld over de trainingen
+ * waarvan de klok liep. Dit vraagt niets van de sporter: geen koppeling, geen
+ * knop op de band. Wel grover, met één meting per twee minuten, dus een opname
+ * over bluetooth gaat voor.
+ *
+ * Nog eens draaien mag. De band levert soms pas later de rest van de training,
+ * en dan wordt de opname aangevuld.
+ *
+ * @param metingen [[tijdstip in ms, bpm], ...]
+ * @returns het aantal trainingen met een hartslag uit deze reeks
+ */
+function verwerkDagreeks(metingen) {
+  const reeks = (Array.isArray(metingen) ? metingen : [])
+    .filter((m) => Array.isArray(m) && Number.isFinite(m[0]) && m[1] >= 30 && m[1] <= 230)
+    .sort((a, b) => a[0] - b[0]);
+  if (!reeks.length) return 0;
+
+  const trainingen = db.prepare(
+    `SELECT w.* FROM workout_logs w WHERE w.duration_min > 0 AND w.started_at BETWEEN ? AND ?`
+  ).all(reeks[0][0] - 86400000, reeks.at(-1)[0]);
+  const heeft = hartslagPerTraining();
+  let aantal = 0;
+  for (const t of trainingen) {
+    const id = `garmin-${t.id}`;
+    if (heeft.has(t.id) && heeft.get(t.id).id !== id) continue;
+    const binnen = reeks.filter((m) => m[0] >= t.started_at && m[0] <= t.started_at + t.duration_min * 60000);
+    if (binnen.length < MINIMAAL_METINGEN) continue;
+    bewaarOpname({
+      id, date: t.date, timeOfDay: t.time_of_day, workoutLogId: t.id,
+      metingen: binnen.map((m) => [Math.round((m[0] - t.started_at) / 1000), m[1]]),
+    });
+    aantal++;
+  }
+  return aantal;
+}
+
 /**
  * Per training de opname die erbij hoort: Map van training-id naar hartslag.
  *
@@ -72,9 +112,9 @@ function hartslagPerTraining() {
   paren.forEach(({ t, o }) => {
     if (uit.has(t.id) || gebruikt.has(o.id)) return;
     gebruikt.add(o.id);
-    uit.set(t.id, { gemiddeld: o.avg_hr, max: o.max_hr, duurMin: o.duration_min, verloop: JSON.parse(o.verloop_json) });
+    uit.set(t.id, { id: o.id, gemiddeld: o.avg_hr, max: o.max_hr, duurMin: o.duration_min, verloop: JSON.parse(o.verloop_json) });
   });
   return uit;
 }
 
-module.exports = { bewaarOpname, hartslagPerTraining };
+module.exports = { bewaarOpname, hartslagPerTraining, verwerkDagreeks };

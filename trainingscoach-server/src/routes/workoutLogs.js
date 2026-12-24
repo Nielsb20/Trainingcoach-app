@@ -3,7 +3,7 @@
 const express = require("express");
 const { db } = require("../db/db");
 const { validateWorkoutEntry } = require("../lib/validate");
-const { bewaarOpname, hartslagPerTraining } = require("../lib/krachtHartslag");
+const { bewaarOpname, hartslagPerTraining, verwerkDagreeks } = require("../lib/krachtHartslag");
 
 const router = express.Router();
 
@@ -17,6 +17,7 @@ function baseFields(row) {
     notes: row.notes,
     rpe: row.rpe,
     durationMin: row.duration_min,
+    startedAt: row.started_at,
   };
 }
 
@@ -99,14 +100,24 @@ router.post("/hartslag", (req, res) => {
   }
 });
 
+// POST /api/workout-logs/hartslag-dag  { metingen: [[ms, bpm]] }, van scripts/garmin-fetch.py
+router.post("/hartslag-dag", (req, res) => {
+  try {
+    res.json({ trainingen: verwerkDagreeks(req.body?.metingen) });
+  } catch (err) {
+    res.status(500).json({ error: `Kon de hartslag niet verwerken: ${err.message}` });
+  }
+});
+
 // POST /api/workout-logs
 router.post("/", (req, res) => {
   const entry = req.body;
   const insert = db.transaction(() => {
     db.prepare(
-      "INSERT INTO workout_logs (id, date, time_of_day, day_id, day_name, notes, rpe, duration_min) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+      "INSERT INTO workout_logs (id, date, time_of_day, day_id, day_name, notes, rpe, duration_min, started_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
     ).run(entry.id, entry.date, entry.timeOfDay || null, entry.dayId || null, entry.dayName || null,
-          entry.notes || null, entry.rpe ?? null, entry.durationMin ?? null);
+          entry.notes || null, entry.rpe ?? null, entry.durationMin ?? null,
+          Number.isFinite(entry.startedAt) ? entry.startedAt : null);
 
     const insertExercise = db.prepare(
       "INSERT INTO workout_log_exercises (id, workout_log_id, name, sort_order) VALUES (?, ?, ?, ?)"

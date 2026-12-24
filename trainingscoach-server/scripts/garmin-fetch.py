@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-Optional Garmin Connect fetcher — gewicht, rusthartslag, HRV en slaap.
+Optional Garmin Connect fetcher — gewicht, rusthartslag, HRV, slaap en de
+hartslag tijdens krachttraining.
 
 WAAROM PYTHON EN NIET NODE
 --------------------------
@@ -622,6 +623,17 @@ def collect(client, day):
     return entry if has_data else None
 
 
+def dagreeks_metingen(dagreeks):
+    """[[tijdstip in ms, bpm], ...] uit de hartslag van een hele dag, zonder de gaten."""
+    if not isinstance(dagreeks, dict):
+        return []
+    return [
+        [s[0], s[1]] for s in dagreeks.get("heartRateValues") or []
+        if isinstance(s, (list, tuple)) and len(s) >= 2
+        and isinstance(s[0], (int, float)) and isinstance(s[1], (int, float)) and s[1] > 0
+    ]
+
+
 def collect_weight(client, start, end):
     """Body composition from an Index scale, if present."""
     data = safe(lambda: client.get_body_composition(start.isoformat(), end.isoformat()), "gewicht")
@@ -694,17 +706,19 @@ def main():
 
     print(f"\nOphalen van {start} t/m {end}...")
     entries = []
+    hartslag = []
     for offset in range(args.days):
         day = start + timedelta(days=offset)
         print(f"  {day}")
         entry = collect(client, day)
         if entry:
             entries.append(entry)
+        hartslag += dagreeks_metingen(safe(lambda: client.get_heart_rates(day.isoformat()), "hartslag van de dag"))
 
     weights = collect_weight(client, start, end)
 
     report_problems()
-    print(f"\nGevonden: {len(entries)} dagen welzijnsdata, {len(weights)} gewichtsmetingen")
+    print(f"\nGevonden: {len(entries)} dagen welzijnsdata, {len(weights)} gewichtsmetingen, {len(hartslag)} hartslagmetingen")
 
     if args.dry_run:
         print(json.dumps({"wellness": entries, "weights": weights}, indent=2))
@@ -713,6 +727,11 @@ def main():
     if entries:
         result = post("/api/wellness/bulk", {"entries": entries})
         print(f"Welzijnsdata verstuurd: {result}")
+
+    # De app zoekt er zelf de krachttrainingen bij waarvan de klok liep.
+    if hartslag:
+        result = post("/api/workout-logs/hartslag-dag", {"metingen": hartslag})
+        print(f"Hartslag gevonden bij {result.get('trainingen', 0)} krachttraining(en).")
 
     sent = 0
     for w in weights:

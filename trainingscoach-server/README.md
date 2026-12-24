@@ -278,6 +278,11 @@ herstelcontext kan de coach alleen naar belasting kijken, niet naar of je die
 belasting aankunt. Onder **Herstel** in de app voer je die gegevens in, en de
 coach vergelijkt ze met je eigen basislijn over de voorgaande drie weken.
 
+Het script haalt ook de hartslag op die je band of horloge de hele dag bijhoudt (één meting per
+twee minuten) en zet die bij krachttrainingen waarvan je in de app de klok hebt gebruikt. Daar is
+geen knop op de band of bluetooth voor nodig. Direct na een training zien? Laat de band eerst
+synchroniseren en draai `npm run garmin -- --days 1`.
+
 ### Handmatig (altijd betrouwbaar)
 
 Vul in wat je hebt. Alleen ingevulde velden worden opgeslagen, dus je kunt een

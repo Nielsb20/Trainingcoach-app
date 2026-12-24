@@ -43,9 +43,13 @@ export default function HartslagBand({ traint }) {
   if (!navigator.bluetooth) {
     return (
       <details className="tc-import-help">
-        <summary>Hartslagband gebruiken</summary>
+        <summary>Hartslag bij je training</summary>
         <p>
-          Deze browser kan geen bluetooth gebruiken. Op een iPhone kan Safari dat niet, en Chrome daar ook niet. Open de
+          Haal je je herstelgegevens al automatisch op uit Garmin? Dan hoef je hier niets te doen. Gebruik Start training
+          en Stop training, dan komt de hartslag er bij de volgende keer ophalen vanzelf bij.
+        </p>
+        <p>
+          Wil je je hartslag live zien, dan moet de band koppelen. Deze browser kan geen bluetooth gebruiken. Op een iPhone kan Safari dat niet, en Chrome daar ook niet. Open de
           app dan in <strong>Bluefy</strong> (App Store). Dat werkt alleen als de app een adres heeft dat met https begint.
         </p>
         <p>

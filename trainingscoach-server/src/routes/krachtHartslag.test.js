@@ -47,6 +47,27 @@ const training = (id, extra) => api("/workout-logs", "POST", { id, date: vandaag
   assert.strictEqual(db.prepare("SELECT COUNT(*) AS n FROM kracht_opnames").get().n, 1, "de opname gaat met de training mee weg");
   console.log("  ok  opgenomen en gelogd op hetzelfde apparaat");
 
+  // Garmin: elke twee minuten een meting, de hele dag door.
+  const start = new Date(`${vandaag}T06:00:00`).getTime();
+  const dag = (tot) => Array.from({ length: 200 }, (_, i) => [start - 3600000 + i * 120000, null])
+    .map(([t]) => [t, t > tot ? null : t >= start && t <= start + 40 * 60000 ? 130 : 60]);
+  const stuur = async (m) => (await (await api("/workout-logs/hartslag-dag", "POST", { metingen: m })).json()).trainingen;
+  await training("klok", { timeOfDay: "ochtend", durationMin: 40, startedAt: start });
+  await training("zonder", { timeOfDay: "avond", durationMin: 40 });
+  assert.strictEqual(await stuur(dag(start + 4 * 60000)), 0, "nog maar net gesynchroniseerd");
+  assert.strictEqual(await stuur(dag(start + 20 * 60000)), 1);
+  assert.strictEqual(hartslagPerTraining().get("klok").duurMin, 20);
+  assert.strictEqual(await stuur(dag(Infinity)), 1, "de rest komt later");
+  m = hartslagPerTraining();
+  assert.deepStrictEqual([m.get("klok").gemiddeld, m.get("klok").duurMin], [130, 40], "alleen de training, niet de rest van de dag");
+  assert.ok(!m.has("zonder"), "zonder klok is niet bekend wanneer het was");
+  await training("ble", { timeOfDay: "avond", durationMin: 30, startedAt: start });
+  await opname("band", 30, 170, { workoutLogId: "ble" });
+  await stuur(dag(Infinity));
+  assert.strictEqual(hartslagPerTraining().get("ble").max, 170, "de opname van de band is preciezer en blijft staan");
+  assert.strictEqual(await stuur("onzin"), 0);
+  console.log("  ok  de hartslag die Garmin de hele dag bijhoudt");
+
   assert.strictEqual((await opname("kort", 0, 100)).status, 400);
   assert.strictEqual((await opname("x", 5, 100, { date: "gisteren" })).status, 400);
   assert.strictEqual((await api("/workout-logs/hartslag", "POST", { id: "y", date: vandaag, metingen: [[0, 0], [90, 999], "z"] })).status, 400);

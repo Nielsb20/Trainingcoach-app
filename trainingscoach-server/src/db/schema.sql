@@ -575,3 +575,6 @@ CREATE TABLE IF NOT EXISTS kracht_opnames (
   max_hr INTEGER NOT NULL,
   verloop_json TEXT NOT NULL      -- [{tMin, gemHartslag}]
 );
+-- Het tijdstip (ms) waarop de trainingsklok begon. Daarmee is de hartslag van
+-- die training terug te vinden in wat Garmin de hele dag bijhoudt.
+ALTER TABLE workout_logs ADD COLUMN started_at INTEGER;

@@ -190,6 +190,12 @@ def main():
 
     nachthartslag_tests(gf)
     slaapfasen_tests(gf)
+
+    print("\nhartslag van de hele dag")
+    assert gf.dagreeks_metingen({"heartRateValues": [[1000, 60], [2000, None], [3000, 0], "x", [4000, 128]]}) \
+        == [[1000, 60], [4000, 128]]
+    assert gf.dagreeks_metingen(None) == [] and gf.dagreeks_metingen({"heartRateValues": None}) == []
+    print("  ok  gaten vallen weg, tijdstippen blijven")
     print("\nAlle Garmin-tests geslaagd.")
 
 

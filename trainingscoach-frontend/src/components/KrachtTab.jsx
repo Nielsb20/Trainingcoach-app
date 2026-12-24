@@ -5,7 +5,7 @@ import RestTimer, { startRest } from "./shared/RestTimer";
 import CollapsibleCard from "./shared/CollapsibleCard";
 import HartslagBand from "./HartslagBand";
 import * as api from "../api/client";
-import { todayStr, formatDateNL } from "../lib/calculations";
+import { todayStr, toDateStr, formatDateNL } from "../lib/calculations";
 import { bewaarKracht, krachtBezig, minutenVan, startKracht, wisKracht } from "../lib/krachtsessie";
 import { heeftOpname, rondOpnameAf } from "../lib/hartslagOpname";
 import { gewichtTekst, uid, defaultTimeOfDay, timeOfDayLabel } from "../lib/uiHelpers";
@@ -207,6 +207,8 @@ export default function KrachtTab({ schema, workoutLogs, addWorkoutLog, goToSche
       id: uid(), date, timeOfDay, dayId: day.id, dayName: day.name, exercises, notes,
       rpe: rpe ? Number(rpe) : null,
       durationMin: durationMin ? Number(durationMin) : null,
+      // Alleen als de klok over deze dag gaat: hiermee zoekt de server de hartslag op.
+      startedAt: bezig && toDateStr(new Date(bezig.startedAt)) === date ? bezig.startedAt : null,
     };
     // De training staat dan al; mislukt de hartslag, dan bewaart de band hem voor
     // een nieuwe poging en zegt hij dat zelf.

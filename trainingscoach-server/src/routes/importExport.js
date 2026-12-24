@@ -84,7 +84,7 @@ router.post("/import", (req, res) => {
     }
 
     const insertWorkout = db.prepare(
-      "INSERT INTO workout_logs (id, date, time_of_day, day_id, day_name, notes, rpe, duration_min) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+      "INSERT INTO workout_logs (id, date, time_of_day, day_id, day_name, notes, rpe, duration_min, started_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
     );
     const insertWorkoutExercise = db.prepare(
       "INSERT INTO workout_log_exercises (id, workout_log_id, name, sort_order) VALUES (?, ?, ?, ?)"
@@ -92,7 +92,7 @@ router.post("/import", (req, res) => {
     const insertWorkoutSet = db.prepare("INSERT INTO workout_log_sets (exercise_id, weight, reps, sort_order) VALUES (?, ?, ?, ?)");
     (data.workoutLogs || []).forEach((l) => {
       insertWorkout.run(l.id, l.date, l.timeOfDay || null, l.dayId || null, l.dayName || null, l.notes || null,
-        l.rpe ?? null, l.durationMin ?? null);
+        l.rpe ?? null, l.durationMin ?? null, l.startedAt ?? null);
       (l.exercises || []).forEach((ex, exIdx) => {
         // Derived from the log, not from ex.exerciseId: that id belongs to the
         // schema and repeats across sessions, which would collide here.
