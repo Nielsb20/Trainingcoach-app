@@ -3,6 +3,7 @@ import { render, screen, fireEvent, act } from "@testing-library/react";
 
 import ErgRit from "../components/ErgRit";
 import { Trainer, parseIndoorBikeData, parseCrank, cadenceBetween, bluetoothSupport } from "../lib/trainer";
+import { parseButtons } from "../lib/zwiftClick";
 import { ErgRide, toSegments, storeRide, storedRide } from "../lib/ergRide";
 import * as api from "../api/client";
 import { installFakeTrainer } from "./fakeTrainer";
@@ -236,6 +237,65 @@ describe("Ritscherm", () => {
     expect(rit.samples.length).toBeGreaterThan(85);
     expect(onSaved).toHaveBeenCalled();
     expect(storedRide()).toBeNull();
+  });
+
+  it("laat zich bedienen met de rechter Zwift Click", async () => {
+    const sim = installFakeTrainer();
+    render(<ErgRit plan={plan} ftp={250} onClose={vi.fn()} onSaved={vi.fn()} />);
+    await klik(/Verbind je trainer/);
+    await klik(/Zwift Click koppelen/);
+    const druk = async (bit) => { await act(async () => { sim.click.press(bit); await vi.advanceTimersByTimeAsync(10); }); };
+
+    await druk(0x10); // A start de rit
+    sim.pedalling = true;
+    await rij(sim, 10);
+    await druk(0x40); // Y: volgend blok
+    await druk(0x1000); // + : één stap, ook al herhaalt de knop zich
+    await rij(sim, 1);
+    expect(sim.target).toBe(263);
+    await druk(0x2000); // de andere gepubliceerde bit voor dezelfde knop
+    await druk(0x20);
+    await druk(0x20);
+    await druk(0x20); // B: drie stappen terug
+    await rij(sim, 1);
+    expect(sim.target).toBe(238);
+    await druk(0x10); // A: pauze
+    expect(screen.getByRole("button", { name: /Verder/ })).toBeInTheDocument();
+
+    await klik(/Stop/);
+    await druk(0x10); // op het eindscherm doen de knoppen niets
+    expect(screen.getByRole("button", { name: /Verder rijden/ })).toBeInTheDocument();
+  });
+
+  it("houdt de Click wakker en verbindt hem na een herstart opnieuw", async () => {
+    const sim = installFakeTrainer();
+    const { unmount } = render(<ErgRit ftp={250} onClose={vi.fn()} onSaved={vi.fn()} />);
+    await klik(/Verbind je trainer/);
+    await klik(/Zwift Click koppelen/);
+    await act(async () => { await vi.advanceTimersByTimeAsync(55000); });
+    expect(sim.click.log).toContainEqual([0x18]);
+    expect(sim.click.connects).toBe(2);
+    await act(async () => { sim.click.press(0x1000); });
+    expect(screen.getByText("155 W")).toBeInTheDocument(); // 60% van FTP, plus 5
+    unmount();
+    await vi.advanceTimersByTimeAsync(120000);
+    expect(sim.click.connects).toBe(2);
+  });
+
+  it("zegt het als je de vergrendelde linker Click koos", async () => {
+    const sim = installFakeTrainer();
+    sim.click.locked = true;
+    render(<ErgRit ftp={250} onClose={vi.fn()} onSaved={vi.fn()} />);
+    await klik(/Zwift Click koppelen/);
+    expect(screen.getByText(/linker Click/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Zwift Click koppelen/ })).toBeInTheDocument();
+  });
+
+  it("leest ook de eerste Click, met plus en min op één knop", () => {
+    expect(parseButtons(view(0x37, 0x08, 0, 0x10, 1))).toEqual(["plus"]);
+    expect(parseButtons(view(0x37, 0x08, 1, 0x10, 0))).toEqual(["min"]);
+    expect(parseButtons(view(0x37, 0x08, 1, 0x10, 1))).toEqual([]);
+    expect(parseButtons(view(0x19, 0x10, 0x5d))).toBeNull(); // batterijstand
   });
 
   it("houdt de rit vast als opslaan mislukt", async () => {

@@ -97,6 +97,9 @@ en is de training afgevinkt. Hij gaat niet naar Strava.
 - **Adres:** browsers geven bluetooth alleen vrij op https of localhost. Open je de app op
   `http://<ip-van-je-pi>:3001`, zet dat adres dan eenmalig in
   `chrome://flags/#unsafely-treat-insecure-origin-as-secure`. De app legt het uit.
+- **Zwift Click als afstandsbediening:** + zwaarder, B (of −) lichter, A pauze, Y volgend
+  blok. Van de Click V2 werkt alleen de rechter; de linker praat pas nadat Zwift hem heeft
+  ontgrendeld. Zwift documenteert dit niet, dus een firmware-update kan het breken.
 - **Eén baas tegelijk:** sluit ROUVY, Zwift en andere apps die de trainer besturen.
 
 ## Je schema laten ontwerpen

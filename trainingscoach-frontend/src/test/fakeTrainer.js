@@ -90,9 +90,56 @@ export function installFakeTrainer(target = window, { cadenceIn = "ftms" } = {})
   };
   sim.targets = () => log.filter((b) => b[0] === 0x05).map((b) => b[1] | (b[2] << 8));
 
+  /* The Zwift Click: a second device, chosen when the page asks for it by name. */
+  const pod = new EventTarget();
+  sim.click = { log: [], connects: 0, locked: false };
+  let podChars;
+  const buildPod = () => {
+    const events = characteristic();
+    const replies = characteristic();
+    const commands = characteristic({
+      writeValueWithoutResponse: async (value) => {
+        sim.click.log.push([...value]);
+        if (value[0] === 0x52) replies.emit(sim.click.locked ? [0xff, 0x05, 0x00] : [...value, 2, 3]);
+        if (value[0] === 0x18) sim.click.drop();
+      },
+    });
+    podChars = { 2: events, 3: commands, 4: replies };
+  };
+  pod.name = "Zwift Click";
+  pod.gatt = {
+    connected: false,
+    connect: async () => {
+      buildPod();
+      pod.gatt.connected = true;
+      sim.click.connects += 1;
+      return { getPrimaryService: async (uuid) => {
+        if (uuid !== 0xfc82) throw new Error("No Services found.");
+        return { getCharacteristic: async (c) => podChars[Number(c.slice(7, 8))] };
+      } };
+    },
+    disconnect: () => sim.click.drop(),
+  };
+  sim.click.drop = () => {
+    if (!pod.gatt.connected) return;
+    pod.gatt.connected = false;
+    pod.dispatchEvent(new Event("gattserverdisconnected"));
+  };
+  /** Presses and releases: every bit is 1 except the button's own. */
+  sim.click.press = (bit) => {
+    const frame = (map) => {
+      const out = [0x23, 0x08];
+      for (let v = map >>> 0; ; v = Math.floor(v / 128)) { if (v < 128) { out.push(v); break; } out.push((v % 128) | 0x80); }
+      return [...out, 0x12, 0x02, 0x0a, 0x00];
+    };
+    podChars[2].emit(frame(~bit));
+    podChars[2].emit(frame(~bit)); // the real one repeats while held
+    podChars[2].emit(frame(0xffffffff));
+  };
+
   Object.defineProperty(target.navigator, "bluetooth", {
     configurable: true,
-    value: { requestDevice: async (options) => { sim.requested = options; return device; } },
+    value: { requestDevice: async (options) => (options.filters.some((f) => /Zwift/.test(f.namePrefix)) ? pod : device) },
   });
   return sim;
 }

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Bluetooth, HeartPulse, Loader2, Minus, Pause, Play, Plus, SkipForward, Square, X } from "lucide-react";
+import { Bluetooth, HeartPulse, Loader2, Minus, Pause, Play, Plus, Gamepad2, SkipForward, Square, X } from "lucide-react";
 import * as api from "../api/client";
 import { Trainer, bluetoothSupport, connectHeartRate } from "../lib/trainer";
+import { connectClick } from "../lib/zwiftClick";
 import { ErgRide, toSegments, averagePower, storeRide, clearStoredRide } from "../lib/ergRide";
 import { todayStr } from "../lib/calculations";
 import { uid, defaultTimeOfDay } from "../lib/uiHelpers";
@@ -43,10 +44,12 @@ export default function ErgRit({ plan = null, ftp, onClose, onSaved }) {
   const [verbinding, setVerbinding] = useState("geen");
   const [melding, setMelding] = useState("");
   const [hartslag, setHartslag] = useState(null); // naam van de gekoppelde band
+  const [knoppen, setKnoppen] = useState(false); // Zwift Click gekoppeld
   const [stoppen, setStoppen] = useState(false);
   const [bewaren, setBewaren] = useState(false);
   const trainer = useRef(null);
   const band = useRef(null);
+  const click = useRef(null);
   const info = useRef(null);
   const afgerond = useRef(false);
   const support = bluetoothSupport();
@@ -84,6 +87,7 @@ export default function ErgRit({ plan = null, ftp, onClose, onSaved }) {
       clearInterval(id);
       trainer.current?.close();
       band.current?.stop();
+      click.current?.stop();
     };
   }, []);
 
@@ -144,6 +148,42 @@ export default function ErgRit({ plan = null, ftp, onClose, onSaved }) {
     } catch (err) {
       if (err.name !== "NotFoundError") setMelding(`Hartslagmeter: ${err.message}`);
     }
+  }
+
+  async function verbindKnoppen() {
+    setMelding("");
+    try {
+      click.current = await connectClick({
+        onPress: (knop) => opKnop.current(knop),
+        onLocked: () => {
+          setKnoppen(false);
+          setMelding("Dit is de linker Click, en die werkt alleen samen met Zwift. Koppel de rechter: die met A, B, Y, Z en de plus.");
+        },
+      });
+      setKnoppen(!click.current.stopped);
+    } catch (err) {
+      if (err.name !== "NotFoundError") setMelding(`Zwift Click: ${err.message}`);
+    }
+  }
+
+  // Via een ref, omdat de verbinding langer leeft dan één keer tekenen.
+  const opKnop = useRef(() => {});
+  opKnop.current = (knop) => {
+    if (stoppen || !trainer.current) return; // op het eindscherm start een duw per ongeluk niets
+    if (knop === "plus") pasAan(5);
+    if (knop === "min" || knop === "b") pasAan(-5);
+    if (knop === "a") wisselPauze();
+    if (knop === "y" && ride.startedAt !== null) slaOver();
+  };
+
+  function wisselPauze() {
+    if (ride.status === "klaar" || ride.status === "pauze") start();
+    else { ride.pause(); redraw((n) => n + 1); }
+  }
+
+  function slaOver() {
+    ride.skipBlock();
+    redraw((n) => n + 1);
   }
 
   function start() {
@@ -274,19 +314,31 @@ export default function ErgRit({ plan = null, ftp, onClose, onSaved }) {
         <>
           <div className="tc-actionbar tc-erg-actions">
             {(ride.status === "klaar" || ride.status === "pauze")
-              ? <button className="tc-btn tc-btn-cardio tc-btn-lg" onClick={start}><Play size={18} /> {bezig ? "Verder" : "Start"}</button>
-              : <button className="tc-btn tc-btn-ghost tc-btn-lg" onClick={() => { ride.pause(); redraw((n) => n + 1); }}><Pause size={18} /> Pauze</button>}
+              ? <button className="tc-btn tc-btn-cardio tc-btn-lg" onClick={wisselPauze}><Play size={18} /> {bezig ? "Verder" : "Start"}</button>
+              : <button className="tc-btn tc-btn-ghost tc-btn-lg" onClick={wisselPauze}><Pause size={18} /> Pauze</button>}
             <button className="tc-btn tc-btn-ghost tc-btn-lg" aria-label="Lichter" onClick={() => pasAan(-5)}><Minus size={18} /> 5{ride.segments ? "%" : " W"}</button>
             <button className="tc-btn tc-btn-ghost tc-btn-lg" aria-label="Zwaarder" onClick={() => pasAan(5)}><Plus size={18} /> 5{ride.segments ? "%" : " W"}</button>
-            {bezig && blok && <button className="tc-btn tc-btn-ghost tc-btn-lg" onClick={() => { ride.skipBlock(); redraw((n) => n + 1); }}><SkipForward size={18} /> Volgend blok</button>}
+            {bezig && blok && <button className="tc-btn tc-btn-ghost tc-btn-lg" onClick={slaOver}><SkipForward size={18} /> Volgend blok</button>}
             {bezig && <button className="tc-btn tc-btn-ghost tc-btn-lg" onClick={() => { ride.pause(); setStoppen(true); }}><Square size={16} /> Stop</button>}
           </div>
           <p className="tc-import-help">Verbonden met {trainer.current.name}{hartslag && ` en ${hartslag}`}.</p>
         </>
       )}
-      {!hartslag && (
-        <button className="tc-btn tc-btn-ghost tc-btn-sm" onClick={verbindHartslag}><HeartPulse size={14} /> Hartslagmeter koppelen</button>
+      {knoppen && (
+        <p className="tc-import-help">
+          Zwift Click: <strong>+</strong> zwaarder, <strong>B</strong> of <strong>−</strong> lichter, <strong>A</strong> pauze en verder{ride.segments && <>, <strong>Y</strong> volgend blok</>}.
+        </p>
       )}
+      <div className="tc-actionbar" style={{ gap: 8, flexWrap: "wrap" }}>
+        {!hartslag && (
+          <button className="tc-btn tc-btn-ghost tc-btn-sm" onClick={verbindHartslag}><HeartPulse size={14} /> Hartslagmeter koppelen</button>
+        )}
+        {!knoppen && (
+          <button className="tc-btn tc-btn-ghost tc-btn-sm" onClick={verbindKnoppen}
+            title="Druk eerst op een knop van de rechter Click, dan wordt hij wakker"><Gamepad2 size={14} /> Zwift Click koppelen</button>
+        )}
+      </div>
+      {!knoppen && <p className="tc-import-help">Zwift Click V2: druk eerst op een knop van de rechter, dan verschijnt hij in de lijst.</p>}
     </Venster>
   );
 }
