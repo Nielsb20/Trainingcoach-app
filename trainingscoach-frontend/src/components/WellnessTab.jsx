@@ -5,6 +5,7 @@ import CollapsibleCard from "./shared/CollapsibleCard";
 import HerstelTegels from "./shared/HerstelTegels";
 import * as api from "../api/client";
 import { todayStr, formatDateNL } from "../lib/calculations";
+import { komma } from "../lib/uiHelpers";
 import { herstelOverzicht } from "../lib/recovery";
 
 /**
@@ -17,7 +18,9 @@ const duurKort = (min) => (min ? `${Math.floor(min / 60)}u${String(min % 60).pad
 // Garmin levert de ademhaling als drijvende komma, en dan staat er
 // 12.299999999999999 in de kolom. Dat is geen extra nauwkeurigheid, alleen
 // binaire ruis — één decimaal is alles wat het apparaat echt meet.
-const eenDecimaal = (v) => (v === null || v === undefined ? "–" : (Math.round(v * 10) / 10).toFixed(1));
+const eenDecimaal = (v) => (v === null || v === undefined ? "–" : komma((Math.round(v * 10) / 10).toFixed(1)));
+
+const BRONNEN = { manual: "Zelf ingevuld", garmin: "Garmin" };
 
 export default function WellnessTab() {
   const [logs, setLogs] = useState([]);
@@ -142,7 +145,7 @@ export default function WellnessTab() {
                   {hasFasen && <td className="tc-mono">{duurKort(l.deepSleepMin)}</td>}
                   {hasFasen && <td className="tc-mono">{duurKort(l.remSleepMin)}</td>}
                   <td className="tc-mono">{l.sleepScore ?? "–"}</td>
-                  <td>{l.source}</td>
+                  <td>{BRONNEN[l.source] || l.source}</td>
                   <td><ConfirmDeleteButton onConfirm={() => handleDelete(l.date)} title="Deze dag verwijderen" /></td>
                 </tr>
               ))}
@@ -166,32 +169,32 @@ export default function WellnessTab() {
       <CollapsibleCard id="herstel-invoer" title="Dag toevoegen of bijwerken" subtitle="handmatig loggen">
         <div className="tc-form-row">
           <div>
-            <label className="tc-label">Datum</label>
-            <input className="tc-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <label className="tc-label" htmlFor="wellness-datum">Datum</label>
+            <input id="wellness-datum" className="tc-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
           <div>
-            <label className="tc-label">Rusthartslag (bpm)</label>
-            <input className="tc-input tc-mono" type="number" value={restingHr} onChange={(e) => setRestingHr(e.target.value)} placeholder="bv. 48" />
+            <label className="tc-label" htmlFor="wellness-rusthartslag-bpm">Rusthartslag (bpm)</label>
+            <input id="wellness-rusthartslag-bpm" className="tc-input tc-mono" type="number" value={restingHr} onChange={(e) => setRestingHr(e.target.value)} placeholder="bv. 48" />
           </div>
         </div>
         <div className="tc-form-row">
           <div>
-            <label className="tc-label">HRV (ms)</label>
-            <input className="tc-input tc-mono" type="number" value={hrvMs} onChange={(e) => setHrvMs(e.target.value)} placeholder="bv. 62" />
+            <label className="tc-label" htmlFor="wellness-hrv-ms">HRV (ms)</label>
+            <input id="wellness-hrv-ms" className="tc-input tc-mono" type="number" value={hrvMs} onChange={(e) => setHrvMs(e.target.value)} placeholder="bv. 62" />
           </div>
           <div>
-            <label className="tc-label">Slaap (uren)</label>
-            <input className="tc-input tc-mono" type="number" step="0.25" value={sleepHours} onChange={(e) => setSleepHours(e.target.value)} placeholder="bv. 7.5" />
+            <label className="tc-label" htmlFor="wellness-slaap-uren">Slaap (uren)</label>
+            <input id="wellness-slaap-uren" className="tc-input tc-mono" type="number" step="0.25" value={sleepHours} onChange={(e) => setSleepHours(e.target.value)} placeholder="bv. 7.5" />
           </div>
         </div>
         <div className="tc-form-row">
           <div>
-            <label className="tc-label">Slaapscore (0–100, optioneel)</label>
-            <input className="tc-input tc-mono" type="number" value={sleepScore} onChange={(e) => setSleepScore(e.target.value)} placeholder="bv. 82" />
+            <label className="tc-label" htmlFor="wellness-slaapscore-optioneel">Slaapscore (0–100, optioneel)</label>
+            <input id="wellness-slaapscore-optioneel" className="tc-input tc-mono" type="number" value={sleepScore} onChange={(e) => setSleepScore(e.target.value)} placeholder="bv. 82" />
           </div>
         </div>
-        <label className="tc-label">Notities</label>
-        <textarea className="tc-input tc-textarea" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="bv. slecht geslapen, verkoudheid" />
+        <label className="tc-label" htmlFor="wellness-notities">Notities</label>
+        <textarea id="wellness-notities" className="tc-input tc-textarea" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="bv. slecht geslapen, verkoudheid" />
         <p className="tc-import-help">
           Alleen ingevulde velden worden opgeslagen — bestaande waarden voor dezelfde dag blijven staan.
           Zo kun je een automatisch opgehaalde dag aanvullen zonder iets kwijt te raken.

@@ -3,6 +3,7 @@ import { Send, Loader2, Trash2, CalendarPlus } from "lucide-react";
 import { askCoach as apiAskCoach, createPlanFromCoach } from "../api/client";
 import CollapsibleCard from "./shared/CollapsibleCard";
 import SchemaCoachPanel from "./SchemaCoachPanel";
+import { komma } from "../lib/uiHelpers";
 import {
   todayStr, daysUntil, computeHrZones, computeTrainingLoadSeries,
   computeCardioHistorySummary, computeStrengthHistorySummary, computeWeeklyStrengthLoad,
@@ -49,8 +50,8 @@ export default function CoachTab({ schema, workoutLogs, cardioLogs, events, weig
     };
   }, [weightLogs]);
   const trainingLoadSeries = useMemo(
-    () => computeTrainingLoadSeries(cardioLogs, schema.profile?.ftp, hrZones),
-    [cardioLogs, schema.profile?.ftp, schema.profile?.maxHr, schema.profile?.restingHr]
+    () => computeTrainingLoadSeries(cardioLogs, schema.profile?.ftp, hrZones, schema.profile?.thresholdPaceSecPerKm ?? null),
+    [cardioLogs, schema.profile?.ftp, schema.profile?.maxHr, schema.profile?.restingHr, schema.profile?.thresholdPaceSecPerKm]
   );
   const currentLoad = trainingLoadSeries ? trainingLoadSeries[trainingLoadSeries.length - 1] : null;
   const loadWeekAgo = trainingLoadSeries && trainingLoadSeries.length > 7 ? trainingLoadSeries[trainingLoadSeries.length - 8] : null;
@@ -131,7 +132,7 @@ export default function CoachTab({ schema, workoutLogs, cardioLogs, events, weig
                 </span>
                 {strengthHistorySummary.voortgangPerOefeningSindsEersteLog.length > 0 && (
                   <p className="tc-history-detail">
-                    voortgang: {strengthHistorySummary.voortgangPerOefeningSindsEersteLog.map((p) => `${p.oefening} ${p.eersteLog}→${p.laatsteLog}kg`).join(" · ")}
+                    voortgang: {strengthHistorySummary.voortgangPerOefeningSindsEersteLog.map((p) => `${p.oefening} ${komma(p.eersteLog)} naar ${komma(p.laatsteLog)} kg`).join(" · ")}
                   </p>
                 )}
                 {strengthLoad && (
@@ -140,12 +141,12 @@ export default function CoachTab({ schema, workoutLogs, cardioLogs, events, weig
                       <>
                         belasting: {strengthLoad.thisWeek.sRpe ?? "–"} sRPE deze week
                         {strengthLoad.prevWeek ? ` · ${strengthLoad.prevWeek.sRpe ?? "–"} sRPE de week ervoor` : ""}
-                        {strengthLoad.unrated > 0 && ` · ${strengthLoad.unrated} sessie${strengthLoad.unrated === 1 ? "" : "s"} zonder duur/RPE tellen niet mee`}
+                        {strengthLoad.unrated > 0 && ` · ${strengthLoad.unrated} sessie${strengthLoad.unrated === 1 ? "" : "s"} zonder duur/RPE ${strengthLoad.unrated === 1 ? "telt" : "tellen"} niet mee`}
                       </>
                     ) : (
                       <>
                         belasting: nog niet te berekenen — vul bij het loggen duur én RPE in
-                        (of vul ze aan via het potlood in Geschiedenis → Kracht), dan weegt de coach je gymwerk mee.
+                        (of vul ze aan via het potlood in Voortgang → Kracht), dan weegt de coach je gymwerk mee.
                       </>
                     )}
                   </p>
@@ -159,15 +160,15 @@ export default function CoachTab({ schema, workoutLogs, cardioLogs, events, weig
                   {cardioHistorySummary.totaalAantalSessiesOoit} sessies · {cardioHistorySummary.periode}
                 </span>
                 <p className="tc-history-detail">
-                  laatste 4 weken: {cardioHistorySummary.laatste4Weken.km}km / {cardioHistorySummary.laatste4Weken.minuten}min
+                  laatste 4 weken: {komma(cardioHistorySummary.laatste4Weken.km)}km / {cardioHistorySummary.laatste4Weken.minuten}min
                   {cardioHistorySummary.laatste4Weken.gemHartslag ? ` · ${cardioHistorySummary.laatste4Weken.gemHartslag}${cardioHistorySummary.laatste4Weken.gemMaxHartslag ? `/${cardioHistorySummary.laatste4Weken.gemMaxHartslag}` : ""} bpm` : ""}
-                  {cardioHistorySummary.laatste4Weken.gemSnelheidKmu ? ` · ${cardioHistorySummary.laatste4Weken.gemSnelheidKmu} km/u` : ""}
+                  {cardioHistorySummary.laatste4Weken.gemSnelheidKmu ? ` · ${komma(cardioHistorySummary.laatste4Weken.gemSnelheidKmu)} km/u` : ""}
                   {cardioHistorySummary.laatste4Weken.gemVermogen ? ` · ${cardioHistorySummary.laatste4Weken.gemVermogen} W` : ""}
                   {cardioHistorySummary.laatste4Weken.hoogtemetersTotaal ? ` · ↑${cardioHistorySummary.laatste4Weken.hoogtemetersTotaal}m` : ""}
                   <br />
-                  4 weken daarvoor: {cardioHistorySummary.voorgaande4Weken.km}km / {cardioHistorySummary.voorgaande4Weken.minuten}min
+                  4 weken daarvoor: {komma(cardioHistorySummary.voorgaande4Weken.km)}km / {cardioHistorySummary.voorgaande4Weken.minuten}min
                   {cardioHistorySummary.voorgaande4Weken.gemHartslag ? ` · ${cardioHistorySummary.voorgaande4Weken.gemHartslag}${cardioHistorySummary.voorgaande4Weken.gemMaxHartslag ? `/${cardioHistorySummary.voorgaande4Weken.gemMaxHartslag}` : ""} bpm` : ""}
-                  {cardioHistorySummary.voorgaande4Weken.gemSnelheidKmu ? ` · ${cardioHistorySummary.voorgaande4Weken.gemSnelheidKmu} km/u` : ""}
+                  {cardioHistorySummary.voorgaande4Weken.gemSnelheidKmu ? ` · ${komma(cardioHistorySummary.voorgaande4Weken.gemSnelheidKmu)} km/u` : ""}
                   {cardioHistorySummary.voorgaande4Weken.gemVermogen ? ` · ${cardioHistorySummary.voorgaande4Weken.gemVermogen} W` : ""}
                   {cardioHistorySummary.voorgaande4Weken.hoogtemetersTotaal ? ` · ↑${cardioHistorySummary.voorgaande4Weken.hoogtemetersTotaal}m` : ""}
                 </p>
@@ -177,12 +178,12 @@ export default function CoachTab({ schema, workoutLogs, cardioLogs, events, weig
               <div>
                 <p className="tc-history-label">Trainingsbelasting</p>
                 <span className="tc-hint-badge tc-badge-event">
-                  CTL {currentLoad.ctl} · ATL {currentLoad.atl} · TSB {currentLoad.tsb > 0 ? "+" : ""}{currentLoad.tsb}
+                  CTL {komma(currentLoad.ctl)} · ATL {komma(currentLoad.atl)} · TSB {currentLoad.tsb > 0 ? "+" : ""}{komma(currentLoad.tsb)}
                 </span>
                 <p className="tc-history-detail">
                   fitness · vermoeidheid · vorm, {schema.profile?.ftp ? "op basis van vermogen/FTP" : "geschat op basis van hartslag"}
                   <br />
-                  alleen cardio — zie Geschiedenis → Belasting voor de grafiek
+                  alleen cardio — zie Voortgang → Belasting voor de grafiek
                 </p>
               </div>
             )}

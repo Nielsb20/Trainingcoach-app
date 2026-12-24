@@ -157,30 +157,30 @@ function EventFields({ values, onChange }) {
     <>
       <div className="tc-form-row">
         <div>
-          <label className="tc-label">Naam evenement</label>
-          <input className="tc-input" value={values.name} onChange={(e) => onChange({ name: e.target.value })}
+          <label className="tc-label" htmlFor="events-naam-evenement">Naam evenement</label>
+          <input id="events-naam-evenement" className="tc-input" value={values.name} onChange={(e) => onChange({ name: e.target.value })}
             placeholder="bv. Marathon Rotterdam" />
         </div>
         <div>
-          <label className="tc-label">Datum</label>
-          <input className="tc-input" type="date" value={values.date} onChange={(e) => onChange({ date: e.target.value })} />
+          <label className="tc-label" htmlFor="events-datum">Datum</label>
+          <input id="events-datum" className="tc-input" type="date" value={values.date} onChange={(e) => onChange({ date: e.target.value })} />
         </div>
       </div>
       <div className="tc-form-row">
         <div>
-          <label className="tc-label">Type</label>
-          <select className="tc-input" value={values.type} onChange={(e) => onChange({ type: e.target.value })}>
+          <label className="tc-label" htmlFor="events-type">Type</label>
+          <select id="events-type" className="tc-input" value={values.type} onChange={(e) => onChange({ type: e.target.value })}>
             {EVENT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
           </select>
         </div>
         <div>
-          <label className="tc-label">Doel (optioneel)</label>
-          <input className="tc-input" value={values.target} onChange={(e) => onChange({ target: e.target.value })}
+          <label className="tc-label" htmlFor="events-doel-optioneel">Doel (optioneel)</label>
+          <input id="events-doel-optioneel" className="tc-input" value={values.target} onChange={(e) => onChange({ target: e.target.value })}
             placeholder="bv. sub 1:45 of PR op deadlift" />
         </div>
       </div>
-      <label className="tc-label">Notities</label>
-      <textarea className="tc-input tc-textarea" value={values.notes} onChange={(e) => onChange({ notes: e.target.value })}
+      <label className="tc-label" htmlFor="events-notities">Notities</label>
+      <textarea id="events-notities" className="tc-input tc-textarea" value={values.notes} onChange={(e) => onChange({ notes: e.target.value })}
         placeholder="Parcours, hoogtemeters, aandachtspunten — de coach leest dit mee bij het plannen" />
     </>
   );

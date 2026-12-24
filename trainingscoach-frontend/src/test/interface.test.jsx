@@ -556,6 +556,64 @@ describe("Navigatie", () => {
   });
 });
 
+describe("Laden en verversen", () => {
+  const gegevens = {
+    schema: { days: [{ id: "d1", name: "Dag A", exercises: [] }], cardioDays: [], profile: {} },
+    workoutLogs: [], cardioLogs: [], weightLogs: [], events: [], coachHistory: [],
+  };
+  beforeEach(() => {
+    vi.spyOn(api, "getPlannedSessions").mockResolvedValue({ plans: [] });
+    vi.spyOn(api, "getPlannedRange").mockResolvedValue({ plans: [], krachttrainingen: [], evenementen: [] });
+    vi.spyOn(api, "getWellnessLogs").mockResolvedValue([]);
+    vi.spyOn(api, "getBackups").mockResolvedValue({ backups: [], laatste: null });
+    vi.spyOn(api, "getGoals").mockResolvedValue({});
+    vi.spyOn(api, "getAutomation").mockResolvedValue({});
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("bewaart geen leeg schema als het laden mislukte", async () => {
+    vi.spyOn(api, "loadAll").mockRejectedValueOnce(new Error("geen verbinding")).mockResolvedValue(gegevens);
+    const bewaar = vi.spyOn(api, "saveSchema").mockResolvedValue({});
+    render(<App />);
+    await screen.findByText(/geen verbinding/);
+
+    fireEvent.click(screen.getByRole("button", { name: "Instellingen" }));
+    fireEvent.click(await screen.findByRole("button", { name: /trainingsdag toevoegen/i }));
+    await new Promise((r) => setTimeout(r, 900));
+    expect(bewaar).not.toHaveBeenCalled();
+
+    // Opnieuw proberen haalt het echte schema en de melding verdwijnt.
+    fireEvent.click(screen.getAllByRole("button", { name: "Opnieuw proberen" })[0]); // die in de melding bovenaan
+    expect(await screen.findByDisplayValue("Dag A")).toBeInTheDocument();
+    expect(screen.queryByText(/geen verbinding/)).toBeNull();
+  });
+
+  it("bewaart een net getypte wijziging voordat hij ververst", async () => {
+    const laad = vi.spyOn(api, "loadAll").mockResolvedValue(gegevens);
+    const bewaar = vi.spyOn(api, "saveSchema").mockResolvedValue({});
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Instellingen" }));
+    fireEvent.change(await screen.findByDisplayValue("Dag A"), { target: { value: "Benen" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ververs gegevens" }));
+    await waitFor(() => expect(laad).toHaveBeenCalledTimes(2));
+    expect(bewaar.mock.calls[0][0].days[0].name).toBe("Benen");
+    expect(bewaar.mock.invocationCallOrder[0]).toBeLessThan(laad.mock.invocationCallOrder[1]);
+  });
+
+  it("haalt alles opnieuw op als je na een tijdje terugkomt", async () => {
+    const laad = vi.spyOn(api, "loadAll").mockResolvedValue(gegevens);
+    render(<App />);
+    await screen.findByRole("button", { name: "Vandaag" });
+    fireEvent(document, new Event("visibilitychange"));
+    expect(laad).toHaveBeenCalledTimes(1);
+
+    const nu = Date.now();
+    vi.spyOn(Date, "now").mockReturnValue(nu + 6 * 60 * 1000);
+    fireEvent(document, new Event("visibilitychange"));
+    await waitFor(() => expect(laad).toHaveBeenCalledTimes(2));
+  });
+});
+
 describe("Doorklikken vanaf Vandaag", () => {
   const morgen = new Date(Date.now() + 864e5 * 10).toISOString().slice(0, 10);
   beforeEach(() => {
@@ -595,7 +653,7 @@ describe("Hersteltabel", () => {
     ]);
     render(<WellnessTab />);
 
-    expect(await screen.findByText("12.3")).toBeInTheDocument();
+    expect(await screen.findByText("12,3")).toBeInTheDocument();
     expect(screen.queryByText(/12\.2999/)).not.toBeInTheDocument();
   });
 

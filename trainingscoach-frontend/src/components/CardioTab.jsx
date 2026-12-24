@@ -372,12 +372,12 @@ export default function CardioTab({ cardioLogs, addCardioLog, addCardioLogsBulk,
       >
         <div className="tc-form-row">
           <div>
-            <label className="tc-label">Datum</label>
-            <input className="tc-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <label className="tc-label" htmlFor="cardio-datum">Datum</label>
+            <input id="cardio-datum" className="tc-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
           <div>
-            <label className="tc-label">Type</label>
-            <select className="tc-input" value={type} onChange={(e) => setType(e.target.value)}>
+            <label className="tc-label" htmlFor="cardio-type">Type</label>
+            <select id="cardio-type" className="tc-input" value={type} onChange={(e) => setType(e.target.value)}>
               {CARDIO_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
           </div>
@@ -390,16 +390,16 @@ export default function CardioTab({ cardioLogs, addCardioLog, addCardioLogsBulk,
           <div className="tc-form-row">
             {subTypesFor(type).length > 0 && (
               <div>
-                <label className="tc-label">Fiets (optioneel)</label>
-                <select className="tc-input" value={subType} onChange={(e) => setSubType(e.target.value)}>
+                <label className="tc-label" htmlFor="cardio-fiets-optioneel">Fiets (optioneel)</label>
+                <select id="cardio-fiets-optioneel" className="tc-input" value={subType} onChange={(e) => setSubType(e.target.value)}>
                   <option value="">Niet opgegeven</option>
                   {subTypesFor(type).map((s) => <option key={s.id} value={s.id}>{s.naam}</option>)}
                 </select>
               </div>
             )}
             <div>
-              <label className="tc-label">Ondergrond (optioneel)</label>
-              <select className="tc-input" value={surface} onChange={(e) => setSurface(e.target.value)}>
+              <label className="tc-label" htmlFor="cardio-ondergrond-optioneel">Ondergrond (optioneel)</label>
+              <select id="cardio-ondergrond-optioneel" className="tc-input" value={surface} onChange={(e) => setSurface(e.target.value)}>
                 <option value="">Niet opgegeven</option>
                 {surfacesFor(type).map((s) => <option key={s.id} value={s.id}>{s.naam}</option>)}
               </select>
@@ -412,58 +412,58 @@ export default function CardioTab({ cardioLogs, addCardioLog, addCardioLogsBulk,
 
         <div className="tc-form-row">
           <div>
-            <label className="tc-label">Duur (minuten)</label>
-            <input className="tc-input tc-mono" type="number" value={duration} onChange={(e) => setDuration(e.target.value)} placeholder="bv. 45" />
+            <label className="tc-label" htmlFor="cardio-duur-minuten">Duur (minuten)</label>
+            <input id="cardio-duur-minuten" className="tc-input tc-mono" type="number" value={duration} onChange={(e) => setDuration(e.target.value)} placeholder="bv. 45" />
           </div>
           <div>
-            <label className="tc-label">Afstand (km)</label>
-            <input className="tc-input tc-mono" type="number" step="0.01" value={distance} onChange={(e) => setDistance(e.target.value)} placeholder="bv. 8.2" />
-          </div>
-        </div>
-        <div className="tc-form-row">
-          <div>
-            <label className="tc-label">Gem. hartslag (bpm)</label>
-            <input className="tc-input tc-mono" type="number" value={avgHr} onChange={(e) => setAvgHr(e.target.value)} placeholder="bv. 152" />
-          </div>
-          <div>
-            <label className="tc-label">Max. hartslag (bpm)</label>
-            <input className="tc-input tc-mono" type="number" value={maxHr} onChange={(e) => setMaxHr(e.target.value)} placeholder="bv. 178" />
+            <label className="tc-label" htmlFor="cardio-afstand-km">Afstand (km)</label>
+            <input id="cardio-afstand-km" className="tc-input tc-mono" type="number" step="0.01" value={distance} onChange={(e) => setDistance(e.target.value)} placeholder="bv. 8.2" />
           </div>
         </div>
         <div className="tc-form-row">
           <div>
-            <label className="tc-label">Gem. tempo/snelheid</label>
-            <input className="tc-input tc-mono" value={pace} onChange={(e) => setPace(e.target.value)} placeholder="bv. 5:10 /km" />
+            <label className="tc-label" htmlFor="cardio-gem-hartslag-bpm">Gem. hartslag (bpm)</label>
+            <input id="cardio-gem-hartslag-bpm" className="tc-input tc-mono" type="number" value={avgHr} onChange={(e) => setAvgHr(e.target.value)} placeholder="bv. 152" />
           </div>
           <div>
-            <label className="tc-label">Gem. vermogen (watt)</label>
-            <input className="tc-input tc-mono" type="number" value={avgPower} onChange={(e) => setAvgPower(e.target.value)} placeholder="bv. 210" />
-          </div>
-        </div>
-        <div className="tc-form-row">
-          <div>
-            <label className="tc-label">Gewogen gem. vermogen / NP (watt)</label>
-            <input className="tc-input tc-mono" type="number" value={weightedAvgPower} onChange={(e) => setWeightedAvgPower(e.target.value)} placeholder="bv. 225" />
-          </div>
-          <div>
-            <label className="tc-label">Gem. cadans (spm/rpm)</label>
-            <input className="tc-input tc-mono" type="number" value={avgCadence} onChange={(e) => setAvgCadence(e.target.value)} placeholder="bv. 172" />
+            <label className="tc-label" htmlFor="cardio-max-hartslag-bpm">Max. hartslag (bpm)</label>
+            <input id="cardio-max-hartslag-bpm" className="tc-input tc-mono" type="number" value={maxHr} onChange={(e) => setMaxHr(e.target.value)} placeholder="bv. 178" />
           </div>
         </div>
         <div className="tc-form-row">
           <div>
-            <label className="tc-label">Hoogtemeters (m)</label>
-            <input className="tc-input tc-mono" type="number" value={elevationGain} onChange={(e) => setElevationGain(e.target.value)} placeholder="bv. 340" />
+            <label className="tc-label" htmlFor="cardio-gem-tempo-snelheid">Gem. tempo/snelheid</label>
+            <input id="cardio-gem-tempo-snelheid" className="tc-input tc-mono" value={pace} onChange={(e) => setPace(e.target.value)} placeholder="bv. 5:10 /km" />
+          </div>
+          <div>
+            <label className="tc-label" htmlFor="cardio-gem-vermogen-watt">Gem. vermogen (watt)</label>
+            <input id="cardio-gem-vermogen-watt" className="tc-input tc-mono" type="number" value={avgPower} onChange={(e) => setAvgPower(e.target.value)} placeholder="bv. 210" />
+          </div>
+        </div>
+        <div className="tc-form-row">
+          <div>
+            <label className="tc-label" htmlFor="cardio-gewogen-gem-vermogen-np-watt">Gewogen gem. vermogen / NP (watt)</label>
+            <input id="cardio-gewogen-gem-vermogen-np-watt" className="tc-input tc-mono" type="number" value={weightedAvgPower} onChange={(e) => setWeightedAvgPower(e.target.value)} placeholder="bv. 225" />
+          </div>
+          <div>
+            <label className="tc-label" htmlFor="cardio-gem-cadans-spm-rpm">Gem. cadans (spm/rpm)</label>
+            <input id="cardio-gem-cadans-spm-rpm" className="tc-input tc-mono" type="number" value={avgCadence} onChange={(e) => setAvgCadence(e.target.value)} placeholder="bv. 172" />
+          </div>
+        </div>
+        <div className="tc-form-row">
+          <div>
+            <label className="tc-label" htmlFor="cardio-hoogtemeters-m">Hoogtemeters (m)</label>
+            <input id="cardio-hoogtemeters-m" className="tc-input tc-mono" type="number" value={elevationGain} onChange={(e) => setElevationGain(e.target.value)} placeholder="bv. 340" />
           </div>
         </div>
         <p className="tc-import-help" style={{ marginTop: -4 }}>
           Gemiddelde snelheid (km/u) wordt automatisch berekend uit afstand en duur — dat hoef je niet apart in te vullen.
         </p>
-        <label className="tc-label">Calorieën</label>
-        <input className="tc-input tc-mono" type="number" value={calories} onChange={(e) => setCalories(e.target.value)} placeholder="optioneel" />
+        <label className="tc-label" htmlFor="cardio-calorie-n">Calorieën</label>
+        <input id="cardio-calorie-n" className="tc-input tc-mono" type="number" value={calories} onChange={(e) => setCalories(e.target.value)} placeholder="optioneel" />
 
-        <label className="tc-label">Notities (bv. plaknotitie uit Strava/Garmin)</label>
-        <textarea className="tc-input tc-textarea" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Route, gevoel, weersomstandigheden, hartslagzones..." />
+        <label className="tc-label" htmlFor="cardio-notities-bv-plaknotitie-uit-strava-garmin">Notities (bv. plaknotitie uit Strava/Garmin)</label>
+        <textarea id="cardio-notities-bv-plaknotitie-uit-strava-garmin" className="tc-input tc-textarea" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Route, gevoel, weersomstandigheden, hartslagzones..." />
 
         <div className="tc-actionbar">
           <button className="tc-btn tc-btn-cardio" onClick={handleSubmit}>Cardiosessie opslaan</button>

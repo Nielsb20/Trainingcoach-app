@@ -687,7 +687,8 @@ export default function SchemaTab({ schema, setSchema, onRestored, goToCoach }) 
             <p>
               Dit overschrijft je huidige gegevens met de back-up: {(pendingImport.schema?.days || []).length} trainingsdagen,{" "}
               {(pendingImport.workoutLogs || []).length} krachtlogs, {(pendingImport.cardioLogs || []).length} cardiologs,{" "}
-              {(pendingImport.events || []).length} evenementen. Weet je het zeker?
+              {(pendingImport.events || []).length} evenementen{pendingImport.tabellen ? `, ${(pendingImport.tabellen.planned_sessions || []).length} geplande trainingen` : ""}.
+              Wat er nu staat wordt eerst apart bewaard op de server. Weet je het zeker?
             </p>
             <div className="tc-actionbar">
               <button className="tc-btn tc-btn-strength" onClick={confirmRestore} disabled={restoring}>
