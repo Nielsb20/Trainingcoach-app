@@ -3,7 +3,7 @@
 const express = require("express");
 const { db } = require("../db/db");
 const { validateWorkoutEntry } = require("../lib/validate");
-const { hartslagPerTraining } = require("../lib/krachtHartslag");
+const { bewaarOpname, hartslagPerTraining } = require("../lib/krachtHartslag");
 
 const router = express.Router();
 
@@ -87,6 +87,16 @@ function serializeWorkoutLog(row) {
 router.get("/", (req, res) => {
   const rows = db.prepare("SELECT * FROM workout_logs ORDER BY date DESC, created_at DESC").all();
   res.json(serializeWorkoutLogs(rows));
+});
+
+// POST /api/workout-logs/hartslag  { id, date, timeOfDay, workoutLogId?, metingen: [[sec, bpm]] }
+router.post("/hartslag", (req, res) => {
+  try {
+    bewaarOpname(req.body || {});
+    res.status(201).json({ ok: true });
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.status ? err.message : `Kon de hartslag niet opslaan: ${err.message}` });
+  }
 });
 
 // POST /api/workout-logs
@@ -202,6 +212,7 @@ router.delete("/:id", (req, res) => {
   const remove = db.transaction(() => {
     db.prepare("UPDATE planned_sessions SET completed_cardio_log_id = NULL, status = 'gepland' WHERE completed_cardio_log_id = ?")
       .run(req.params.id);
+    db.prepare("DELETE FROM kracht_opnames WHERE workout_log_id = ?").run(req.params.id);
     db.prepare("DELETE FROM workout_logs WHERE id = ?").run(req.params.id); // cascades to exercises/sets
   });
   remove();

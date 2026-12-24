@@ -206,7 +206,7 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
               </table>
               <p className="tc-import-help">
                 Klik op het potlood om een gelogde training te bekijken of te corrigeren.
-                Neem je de training ook op met een horloge of band als krachttraining, dan komt de hartslag er via Strava bij.
+                Koppel je bij het loggen een hartslagband, dan zie je daar ook het verloop van je hartslag.
               </p>
               </div>
               </div>

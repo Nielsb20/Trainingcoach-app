@@ -116,6 +116,8 @@ export const getSessionDetail = (id) => request(`/sessions/${id}`);
 export const getSessionFeedback = (id, force = false) =>
   request(`/sessions/${id}/feedback`, { method: "POST", body: JSON.stringify({ force }) });
 
+export const saveKrachtHartslag = (opname) => request("/workout-logs/hartslag", { method: "POST", body: JSON.stringify(opname) });
+
 /* ------------------------------- automation ----------------------------- */
 
 export const getAutomation = () => request("/automation");

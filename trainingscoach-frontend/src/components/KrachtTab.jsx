@@ -3,9 +3,11 @@ import { Plus, X, MessageCircle, Check, Play, Square } from "lucide-react";
 import TimeOfDayPicker from "./shared/TimeOfDayPicker";
 import RestTimer, { startRest } from "./shared/RestTimer";
 import CollapsibleCard from "./shared/CollapsibleCard";
+import HartslagBand from "./HartslagBand";
 import * as api from "../api/client";
 import { todayStr, formatDateNL } from "../lib/calculations";
 import { bewaarKracht, krachtBezig, minutenVan, startKracht, wisKracht } from "../lib/krachtsessie";
+import { heeftOpname, rondOpnameAf } from "../lib/hartslagOpname";
 import { gewichtTekst, uid, defaultTimeOfDay, timeOfDayLabel } from "../lib/uiHelpers";
 
 const naamSleutel = (s) => String(s || "").trim().toLowerCase();
@@ -206,7 +208,11 @@ export default function KrachtTab({ schema, workoutLogs, addWorkoutLog, goToSche
       rpe: rpe ? Number(rpe) : null,
       durationMin: durationMin ? Number(durationMin) : null,
     };
-    const ok = await addWorkoutLog(entry);
+    // De training staat dan al; mislukt de hartslag, dan bewaart de band hem voor
+    // een nieuwe poging en zegt hij dat zelf.
+    const hartslag = () => heeftOpname()
+      && rondOpnameAf({ workoutLogId: entry.id, van: bezig?.startedAt, tot: bezig?.stoppedAt }).catch(() => {});
+    const ok = await addWorkoutLog(entry, hartslag);
     if (ok) {
       wisKracht();
       setBezig(null);
@@ -272,6 +278,8 @@ export default function KrachtTab({ schema, workoutLogs, addWorkoutLog, goToSche
           <button className="tc-btn tc-btn-ghost tc-btn-sm" onClick={() => { wisKracht(); setBezig(null); }}>Klok weghalen</button>
         </div>
       )}
+
+      <HartslagBand traint={!!bezig} />
 
       {/* Het advies van de coach voor deze dag, bovenaan: met welk gewicht je
           begint is precies wat je kwijt bent op het moment dat je het nodig hebt. */}

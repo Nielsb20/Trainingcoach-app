@@ -148,7 +148,7 @@ export default function WorkoutLogEditor({ log, schema, onSave, onClose }) {
             <h3 className="tc-section-title">Hartslag</h3>
             <p className="tc-import-help">
               Gemiddeld {log.hartslag.gemiddeld}{log.hartslag.max ? `, hoogste ${log.hartslag.max}` : ""} slagen per minuut
-              {log.hartslag.duurMin ? `, over ${log.hartslag.duurMin} minuten` : ""}. Opgenomen met je horloge of band, via Strava.
+              {log.hartslag.duurMin ? `, over ${log.hartslag.duurMin} minuten` : ""}. Opgenomen met je hartslagband.
             </p>
             {log.hartslag.verloop?.length > 1 && (
               <div className="tc-chart-wrap">

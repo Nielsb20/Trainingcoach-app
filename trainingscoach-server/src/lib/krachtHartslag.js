@@ -1,86 +1,80 @@
 "use strict";
 
 /**
- * krachtHartslag.js — de hartslag die een horloge of band tijdens
- * krachttraining opnam, bij de training die je in de app logde.
+ * krachtHartslag.js — de hartslag van een band of horloge bij krachttraining.
  *
- * De opname komt via Strava binnen en het loggen gebeurt op de telefoon; welke
- * van de twee er het eerst is ligt niet vast. Daarom bewaren we de opname los
- * en wordt pas bij het lezen gekeken bij welke training hij hoort. Zo klopt het
- * ook nog als je daarna de datum van een training verbetert.
+ * De app leest de band zelf uit over bluetooth. Neem je op met hetzelfde
+ * apparaat waarop je logt, dan hoort de opname meteen bij die training. Staat
+ * er een laptop naast het rek en log je op je telefoon, dan weten die twee niet
+ * van elkaar; dan wordt bij het lezen op dag, moment en duur gekeken.
  */
 const { db } = require("../db/db");
+const { buildProfile } = require("./strava");
 
-function momentVan(iso) {
-  const uur = Number(String(iso || "").slice(11, 13));
-  if (!String(iso || "").includes("T")) return null;
-  return uur < 12 ? "ochtend" : uur < 18 ? "middag" : "avond";
+// Een paar tellen verbinding is geen training.
+const MINIMAAL_SECONDEN = 60;
+
+function fout(tekst) {
+  return Object.assign(new Error(tekst), { status: 400 });
 }
 
-/** Bewaart een krachtactiviteit van Strava, ook zonder hartslag: dan is hij in elk geval bekeken. */
-function bewaarOpname(activity, profiel) {
-  const start = activity.start_date_local || activity.start_date || "";
-  const seconden = activity.elapsed_time || activity.moving_time;
-  const verloop = (profiel || [])
+/** @param metingen [[seconden vanaf het begin, bpm], ...] */
+function bewaarOpname({ id, date, timeOfDay, workoutLogId, metingen }) {
+  if (!id || !/^\d{4}-\d{2}-\d{2}$/.test(date || "")) throw fout("De opname heeft geen geldige datum.");
+  const schoon = (Array.isArray(metingen) ? metingen : [])
+    .filter((m) => Array.isArray(m) && Number.isFinite(m[0]) && m[0] >= 0 && m[1] >= 30 && m[1] <= 230)
+    .sort((a, b) => a[0] - b[0]);
+  const duur = schoon.length ? schoon.at(-1)[0] - schoon[0][0] : 0;
+  if (duur < MINIMAAL_SECONDEN) throw fout("De opname is korter dan een minuut.");
+
+  const begin = schoon[0][0];
+  const hr = schoon.map((m) => m[1]);
+  const verloop = buildProfile({ time: { data: schoon.map((m) => m[0] - begin) }, heartrate: { data: hr } })
     .filter((p) => p.gemHartslag !== null)
     .map((p) => ({ tMin: p.tMin, gemHartslag: p.gemHartslag }));
   db.prepare(
     `INSERT OR REPLACE INTO kracht_opnames
-       (strava_activity_id, date, time_of_day, duration_min, avg_hr, max_hr, calories, verloop_json)
+       (id, workout_log_id, date, time_of_day, duration_min, avg_hr, max_hr, verloop_json)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
-    activity.id,
-    start.slice(0, 10),
-    momentVan(start),
-    seconden ? Math.round(seconden / 60) : null,
-    activity.average_heartrate ? Math.round(activity.average_heartrate) : null,
-    activity.max_heartrate ? Math.round(activity.max_heartrate) : null,
-    activity.calories ? Math.round(activity.calories) : null,
-    verloop.length ? JSON.stringify(verloop) : null
+    String(id), workoutLogId || null, date, timeOfDay || null, Math.round(duur / 60),
+    Math.round(hr.reduce((a, b) => a + b, 0) / hr.length), Math.round(Math.max(...hr)), JSON.stringify(verloop)
   );
 }
-
-const isBekeken = (id) => !!db.prepare("SELECT 1 FROM kracht_opnames WHERE strava_activity_id = ?").get(id);
-const verwijderOpname = (id) => db.prepare("DELETE FROM kracht_opnames WHERE strava_activity_id = ?").run(id);
 
 /**
  * Per training de opname die erbij hoort: Map van training-id naar hartslag.
  *
- * Meestal is er één van elk op een dag. Zijn er meer, dan gaat hetzelfde moment
- * voor en daarna de duur die het best past. Elke opname hoort bij één training.
+ * Een vaste koppeling gaat voor. Voor de rest geldt: hetzelfde moment van de
+ * dag, en daarna de duur die het best past. Elke opname hoort bij één training.
  */
 function hartslagPerTraining() {
-  const opnames = db.prepare("SELECT * FROM kracht_opnames WHERE avg_hr IS NOT NULL").all();
   const uit = new Map();
+  const opnames = db.prepare("SELECT * FROM kracht_opnames").all();
   if (!opnames.length) return uit;
 
-  const perDag = new Map();
-  opnames.forEach((o) => perDag.set(o.date, [...(perDag.get(o.date) || []), o]));
+  const los = new Map();
+  opnames.filter((o) => !o.workout_log_id).forEach((o) => los.set(o.date, [...(los.get(o.date) || []), o]));
   const trainingen = db.prepare("SELECT id, date, time_of_day, duration_min FROM workout_logs").all();
 
-  const paren = trainingen.flatMap((t) =>
-    (perDag.get(t.date) || []).map((o) => ({
+  const paren = trainingen.flatMap((t) => [
+    ...opnames.filter((o) => o.workout_log_id === t.id).map((o) => ({ t, o, rang: -1, verschil: 0 })),
+    ...(los.get(t.date) || []).map((o) => ({
       t, o,
-      anderMoment: t.time_of_day && o.time_of_day && t.time_of_day !== o.time_of_day ? 1 : 0,
-      // Zonder gelogde duur is de langste opname de training en niet de opwarming.
-      verschil: t.duration_min ? Math.abs(t.duration_min - (o.duration_min || 0)) : -(o.duration_min || 0),
-    }))
-  );
-  paren.sort((a, b) => a.anderMoment - b.anderMoment || a.verschil - b.verschil);
+      rang: t.time_of_day && o.time_of_day && t.time_of_day !== o.time_of_day ? 1 : 0,
+      // Zonder gelogde duur is de langste opname de training en niet een losse poging.
+      verschil: t.duration_min ? Math.abs(t.duration_min - o.duration_min) : -o.duration_min,
+    })),
+  ]);
+  paren.sort((a, b) => a.rang - b.rang || a.verschil - b.verschil);
 
   const gebruikt = new Set();
   paren.forEach(({ t, o }) => {
-    if (uit.has(t.id) || gebruikt.has(o.strava_activity_id)) return;
-    gebruikt.add(o.strava_activity_id);
-    uit.set(t.id, {
-      gemiddeld: o.avg_hr,
-      max: o.max_hr,
-      duurMin: o.duration_min,
-      calorieen: o.calories,
-      verloop: o.verloop_json ? JSON.parse(o.verloop_json) : null,
-    });
+    if (uit.has(t.id) || gebruikt.has(o.id)) return;
+    gebruikt.add(o.id);
+    uit.set(t.id, { gemiddeld: o.avg_hr, max: o.max_hr, duurMin: o.duration_min, verloop: JSON.parse(o.verloop_json) });
   });
   return uit;
 }
 
-module.exports = { bewaarOpname, isBekeken, verwijderOpname, hartslagPerTraining };
+module.exports = { bewaarOpname, hartslagPerTraining };
