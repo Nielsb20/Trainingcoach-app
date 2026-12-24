@@ -366,15 +366,39 @@ function LaatsteRit({ rit, onOpen }) {
   );
 }
 
+const PERIODES = [
+  [7, "laatste 7 dagen"], [14, "laatste 14 dagen"], [28, "laatste 28 dagen"], [90, "laatste 90 dagen"], [365, "laatste jaar"],
+];
+const PERIODE_KEY = "tc-sport-periode";
+
+/** De gekozen periode, ook na opnieuw openen. Zonder opslag gewoon 28 dagen. */
+function bewaardePeriode() {
+  try {
+    const dagen = Number(localStorage.getItem(PERIODE_KEY));
+    return PERIODES.some(([d]) => d === dagen) ? dagen : 28;
+  } catch { return 28; }
+}
+
 function PerSport({ cardioLogs, workoutLogs, vandaag, evenement }) {
-  const sporten = useMemo(() => perSport(cardioLogs, workoutLogs, vandaag), [cardioLogs, workoutLogs, vandaag]);
+  const [dagen, setDagen] = useState(bewaardePeriode);
+  const sporten = useMemo(() => perSport(cardioLogs, workoutLogs, vandaag, dagen), [cardioLogs, workoutLogs, vandaag, dagen]);
   const totaal = sporten.reduce((s, x) => s + x.aantal, 0);
-  const langste = langsteRit(cardioLogs, vandaag);
+  const langste = langsteRit(cardioLogs, vandaag, dagen);
   const doel = afstandVan(evenement);
   const omtrek = 2 * Math.PI * 40;
   let begin = 0;
+  function kies(e) {
+    const gekozen = Number(e.target.value);
+    setDagen(gekozen);
+    try { localStorage.setItem(PERIODE_KEY, String(gekozen)); } catch { /* geen opslag */ }
+  }
+  const keuze = (
+    <select className="tc-tile-chip tc-tile-keuze" aria-label="Periode" value={dagen} onChange={kies}>
+      {PERIODES.map(([d, naam]) => <option key={d} value={d}>{naam}</option>)}
+    </select>
+  );
   return (
-    <Tegel kleur="navy" titel="Trainingen per sport" rechts="laatste 28 dagen" className="tc-tile-groei">
+    <Tegel kleur="navy" titel="Trainingen per sport" rechts={keuze} className="tc-tile-groei">
       <div className="tc-sport">
         <div className="tc-ring">
           <svg viewBox="0 0 100 100" aria-hidden="true">

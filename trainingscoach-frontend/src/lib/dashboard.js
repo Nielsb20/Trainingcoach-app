@@ -84,7 +84,7 @@ export function belastingPerDag(reeks, dagen) {
 }
 
 /**
- * Trainingen per sport over de laatste 28 dagen.
+ * Trainingen per sport over de laatste `dagen` dagen, vandaag meegeteld.
  * Bij kracht is de duur optioneel: minuten is null als hij nergens is ingevuld.
  */
 export function perSport(cardioLogs, workoutLogs, vandaag, dagen = 28) {
@@ -110,7 +110,7 @@ export function perSport(cardioLogs, workoutLogs, vandaag, dagen = 28) {
   return [...sporten.values()].sort((a, b) => b.aantal - a.aantal || a.sport.localeCompare(b.sport));
 }
 
-/** De langste rit in kilometers van de laatste 28 dagen, of 0. */
+/** De langste rit in kilometers van de laatste `dagen` dagen, of 0. */
 export function langsteRit(cardioLogs, vandaag, dagen = 28) {
   const vanaf = plusDagen(vandaag, 1 - dagen);
   return cardioLogs.filter((c) => isRit(c) && c.date >= vanaf).reduce((m, c) => Math.max(m, c.distance_km || 0), 0);

@@ -119,4 +119,16 @@ describe("De startpagina", () => {
     expect(fn.onStravaImported).toHaveBeenCalled();
     expect(screen.getByText(/2 nieuw/)).toBeInTheDocument();
   });
+
+  it("telt trainingen per sport over de gekozen periode en onthoudt die", async () => {
+    const cardioLogs = [rit("a", "2026-12-23", 16), rit("b", "2026-12-10", 40)];
+    await toon({ cardioLogs });
+    const tegel = screen.getByRole("region", { name: "Trainingen per sport" });
+    expect(tegel).toHaveTextContent("2trainingen");
+    fireEvent.change(screen.getByRole("combobox", { name: "Periode" }), { target: { value: "7" } });
+    expect(tegel).toHaveTextContent("1training");
+    expect(tegel).toHaveTextContent("16,0 km");
+    expect(localStorage.getItem("tc-sport-periode")).toBe("7");
+    localStorage.removeItem("tc-sport-periode");
+  });
 });

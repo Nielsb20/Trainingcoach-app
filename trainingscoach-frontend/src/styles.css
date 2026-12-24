@@ -746,6 +746,10 @@ button.tc-tile:hover { filter:brightness(1.08); }
 .tc-tile-head { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:26px; }
 .tc-tile-title { font-weight:600; font-size:15px; }
 .tc-tile-chip { font-size:12px; font-weight:500; padding:4px 10px; border-radius:13px; background:rgba(255,255,255,.16); white-space:nowrap; }
+.tc-tile-keuze { border:none; color:#fff; font-family:inherit; cursor:pointer; min-height:30px; }
+.tc-tile-keuze:hover { background:rgba(255,255,255,.24); }
+.tc-tile-keuze:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+.tc-tile-keuze option { background:#141d3a; color:#fff; }
 .tc-tile-groot { display:block; font-size:42px; line-height:1; font-weight:600; letter-spacing:-0.03em; }
 .tc-tile-groot small { font-size:18px; margin-left:5px; letter-spacing:0; }
 .tc-tile-tekst { display:block; font-size:13.5px; line-height:1.45; }
