@@ -138,6 +138,7 @@ router.post("/trainerrit", (req, res) => {
   const { buildTrainerRide } = require("../lib/trainerRide");
   const { insertSession } = require("./strava");
   const { TRAINER_SOURCE } = require("../lib/strava");
+  const { keepForUpload } = require("../lib/stravaUpload");
   const opgeslagen = (id) => db.prepare("SELECT * FROM cardio_logs WHERE id = ?").get(id);
 
   try {
@@ -147,6 +148,7 @@ router.post("/trainerrit", (req, res) => {
 
     db.transaction(() => {
       insertSession(session, TRAINER_SOURCE);
+      keepForUpload(session.id, { samples: req.body.samples, startedAt: req.body.startedAt, calories: session.calories });
       // Rechtstreeks koppelen aan de training die je startte. Koppelen op datum
       // gaat mis zodra je die van morgen vandaag al rijdt.
       if (req.body.planId) {
@@ -239,6 +241,7 @@ router.delete("/:id", (req, res) => {
     db.prepare("UPDATE planned_sessions SET completed_cardio_log_id = NULL, status = 'gepland' WHERE completed_cardio_log_id = ?")
       .run(req.params.id);
     db.prepare("DELETE FROM cardio_logs WHERE id = ?").run(req.params.id);
+    db.prepare("UPDATE strava_uploads SET tcx_gz = NULL WHERE cardio_log_id = ?").run(req.params.id);
   });
   remove();
   refreshCompletions();

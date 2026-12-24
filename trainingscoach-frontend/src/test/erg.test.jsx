@@ -322,6 +322,45 @@ describe("Ritscherm", () => {
     expect(parseButtons(view(0x19, 0x10, 0x5d))).toBeNull(); // batterijstand
   });
 
+  const rijEnStop = async (props) => {
+    const sim = installFakeTrainer();
+    vi.spyOn(api, "saveTrainerRide").mockResolvedValue({ id: "x" });
+    render(<ErgRit ftp={250} onClose={vi.fn()} {...props} />);
+    await klik(/Verbind je trainer/);
+    await klik(/^Start$/);
+    sim.pedalling = true;
+    await rij(sim, 70);
+    await klik(/Stop/);
+  };
+
+  it("stuurt de rit na het opslaan naar Strava, en verliest hem niet als dat mislukt", async () => {
+    vi.spyOn(api, "getStravaStatus").mockResolvedValue({ connected: true, canUpload: true });
+    const upload = vi.spyOn(api, "uploadToStrava").mockRejectedValue(new Error("Strava ligt eruit."));
+    const onSaved = vi.fn();
+    await rijEnStop({ onSaved });
+    await klik(/Rit opslaan/);
+    expect(api.saveTrainerRide.mock.calls.at(-1)[0].startedAt).toBeGreaterThan(0);
+    expect(upload).toHaveBeenCalledWith("x");
+    expect(screen.getByText(/De rit is opgeslagen/)).toBeInTheDocument();
+    expect(screen.getByText(/Strava ligt eruit/)).toBeInTheDocument();
+    expect(storedRide()).toBeNull();
+    await klik(/Klaar/);
+    expect(onSaved).toHaveBeenCalledWith({ id: "x" });
+  });
+
+  it("stuurt niets naar Strava als je het vinkje weghaalt, en onthoudt dat", async () => {
+    vi.spyOn(api, "getStravaStatus").mockResolvedValue({ connected: true, canUpload: true });
+    const upload = vi.spyOn(api, "uploadToStrava").mockClear();
+    const onSaved = vi.fn();
+    await rijEnStop({ onSaved });
+    fireEvent.click(screen.getByLabelText("Ook naar Strava sturen"));
+    await klik(/Rit opslaan/);
+    expect(onSaved).toHaveBeenCalled();
+    expect(upload).not.toHaveBeenCalled();
+    expect(localStorage.getItem("tc-rit-naar-strava")).toBe("nee");
+    localStorage.removeItem("tc-rit-naar-strava");
+  });
+
   it("houdt de rit vast als opslaan mislukt", async () => {
     const sim = installFakeTrainer();
     vi.spyOn(api, "saveTrainerRide").mockRejectedValue(new Error("server plat"));
@@ -395,6 +434,20 @@ describe("Indoor training", () => {
     installFakeTrainer();
     render(<ErgRit ftp={250} onClose={vi.fn()} onSaved={vi.fn()} />);
     expect(screen.getAllByText("155 W").length).toBe(2);
+  });
+
+  it("laat een rit die nog niet op Strava staat alsnog versturen", async () => {
+    const status = vi.spyOn(api, "getStravaStatus").mockResolvedValue({ connected: true, canUpload: true });
+    const lijst = vi.spyOn(api, "getStravaUploads").mockResolvedValue({ ritten: [{ id: "r1", date: "2026-12-23", naam: "Duurrit gisteren", minuten: 60 }] });
+    const upload = vi.spyOn(api, "uploadToStrava").mockResolvedValue({ activityId: 900 });
+    await toon(async () => ({ plans: [] }));
+    expect(screen.getByText(/Duurrit gisteren/)).toBeInTheDocument();
+    lijst.mockResolvedValue({ ritten: [] });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Naar Strava" })); });
+    expect(upload).toHaveBeenCalledWith("r1");
+    expect(screen.getByText("De rit staat op Strava.")).toBeInTheDocument();
+    status.mockRestore();
+    lijst.mockRestore();
   });
 
   it("heeft standaardtrainingen waarvan elk blok te rijden is", () => {

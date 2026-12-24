@@ -24,12 +24,12 @@ function getStoredTokens() {
   return db.prepare("SELECT * FROM strava_tokens WHERE id = 1").get();
 }
 
-function saveTokens({ access_token, refresh_token, expires_at, athlete }) {
+function saveTokens({ access_token, refresh_token, expires_at, athlete, scope }) {
   const existing = getStoredTokens();
   db.prepare(
     `UPDATE strava_tokens
      SET access_token = ?, refresh_token = ?, expires_at = ?,
-         athlete_id = ?, athlete_name = ?, connected_at = ?
+         athlete_id = ?, athlete_name = ?, connected_at = ?, scope = ?
      WHERE id = 1`
   ).run(
     access_token,
@@ -37,7 +37,8 @@ function saveTokens({ access_token, refresh_token, expires_at, athlete }) {
     expires_at,
     athlete?.id ?? existing?.athlete_id ?? null,
     athlete ? `${athlete.firstname || ""} ${athlete.lastname || ""}`.trim() : existing?.athlete_name ?? null,
-    existing?.connected_at || new Date().toISOString()
+    existing?.connected_at || new Date().toISOString(),
+    scope ?? existing?.scope ?? null
   );
 }
 
@@ -61,13 +62,16 @@ function connectionStatus() {
     athleteName: t.athlete_name,
     athleteId: t.athlete_id,
     connectedAt: t.connected_at,
+    // Een koppeling van vóór het uploaden mist dit recht, en bij het koppelen
+    // kun je het uitvinken.
+    canUpload: String(t.scope || "").includes("activity:write"),
     accessTokenExpiresAt: t.expires_at,
   };
 }
 
 function disconnect() {
   db.prepare(
-    "UPDATE strava_tokens SET access_token = NULL, refresh_token = NULL, expires_at = NULL, athlete_id = NULL, athlete_name = NULL, connected_at = NULL WHERE id = 1"
+    "UPDATE strava_tokens SET access_token = NULL, refresh_token = NULL, expires_at = NULL, athlete_id = NULL, athlete_name = NULL, connected_at = NULL, scope = NULL WHERE id = 1"
   ).run();
 }
 
@@ -89,13 +93,14 @@ function buildAuthorizeUrl(redirectUri) {
     response_type: "code",
     approval_prompt: "auto",
     // activity:read_all also covers activities the athlete marked private.
-    scope: "read,activity:read_all",
+    // activity:write is for sending rides from the smart trainer.
+    scope: "read,activity:read_all,activity:write",
   });
   return `${STRAVA_OAUTH}/authorize?${params.toString()}`;
 }
 
 /** One-time exchange of the ?code= from the OAuth redirect for real tokens. */
-async function exchangeCodeForTokens(code) {
+async function exchangeCodeForTokens(code, scope) {
   const { clientId, clientSecret } = requireCredentials();
   const res = await fetch(`${STRAVA_OAUTH}/token`, {
     method: "POST",
@@ -109,7 +114,8 @@ async function exchangeCodeForTokens(code) {
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data?.message || `Strava tokenuitwisseling mislukt (${res.status})`);
-  saveTokens(data);
+  // What was granted, not what was asked: the athlete can untick permissions.
+  saveTokens({ ...data, scope: scope || data.scope || "" });
   return data;
 }
 
@@ -583,6 +589,21 @@ function withinTolerance(a, b, fraction) {
 /** De bron van ritten die in de app zelf op de slimme trainer zijn gereden. */
 const TRAINER_SOURCE = "trainer";
 
+/** De trainerrit die wij zelf als deze activiteit naar Strava stuurden, of null. */
+function findUploadedRide(activity) {
+  // Ook op upload_id en external_id: de webhook kan er eerder zijn dan het
+  // antwoord op onze upload, en dan kennen we het activiteitnummer nog niet.
+  const externalId = String(activity.external_id || "").replace(/\.tcx(\.gz)?$/, "");
+  return (
+    db
+      .prepare(
+        `SELECT c.* FROM strava_uploads u JOIN cardio_logs c ON c.id = u.cardio_log_id
+         WHERE u.activity_id = ? OR u.upload_id = ? OR u.cardio_log_id = ?`
+      )
+      .get(activity.id, String(activity.upload_id || ""), externalId) || null
+  );
+}
+
 /**
  * De trainerrit die dezelfde training is als deze Strava-activiteit, of null.
  *
@@ -670,6 +691,7 @@ module.exports = {
   ANALYSIS_VERSION,
   findExistingSimilarSession,
   findTrainerRide,
+  findUploadedRide,
   TRAINER_SOURCE,
   withinTolerance,
 };

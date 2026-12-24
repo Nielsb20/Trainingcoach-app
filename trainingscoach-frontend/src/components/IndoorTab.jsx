@@ -72,12 +72,65 @@ export default function IndoorTab({ ftp, cardioLogs, onStart }) {
         </Training>
       ))}
 
+      <NaarStrava cardioLogs={cardioLogs} />
+
       <h2 className="tc-day-name tc-indoor-kop">Standaardtrainingen</h2>
       {STANDAARD_TRAININGEN.map((t) => (
         <Training key={t.naam} naam={t.naam} uitleg={t.uitleg} structuur={t.structuur} ftp={ftp}
           onStart={() => onStart({ type: t.naam, structuur: t.structuur })} />
       ))}
     </div>
+  );
+}
+
+/** Ritten die nog niet op Strava staan. Leeg, en dus onzichtbaar, zolang alles goed gaat. */
+function NaarStrava({ cardioLogs }) {
+  const [status, setStatus] = useState(null);
+  const [ritten, setRitten] = useState([]);
+  const [bezig, setBezig] = useState(null);
+  const [melding, setMelding] = useState("");
+
+  const laad = useCallback(async () => {
+    try {
+      const [s, u] = await Promise.all([api.getStravaStatus(), api.getStravaUploads()]);
+      setStatus(s);
+      setRitten(u.ritten);
+    } catch { /* bijzaak op dit scherm: dan staat het blok er niet */ }
+  }, []);
+  useEffect(() => { laad(); }, [laad, cardioLogs]);
+
+  async function stuur(id) {
+    setBezig(id);
+    setMelding("");
+    try {
+      const { activityId } = await api.uploadToStrava(id);
+      setMelding(activityId ? "De rit staat op Strava." : "Strava is de rit nog aan het verwerken. Kijk over een minuut nog eens.");
+    } catch (err) {
+      setMelding(`Naar Strava sturen is niet gelukt: ${err.message}`);
+    }
+    setBezig(null);
+    laad();
+  }
+
+  if (!status?.connected || (!ritten.length && !melding)) return null;
+  return (
+    <section className="tc-card" aria-label="Nog niet op Strava">
+      <h2 className="tc-day-name">Nog niet op Strava</h2>
+      {melding && <p className="tc-import-help" role="status">{melding}</p>}
+      {!status.canUpload && (
+        <p className="tc-import-help">Uploaden vraagt een extra toestemming. <a href="/api/strava/authorize">Verbind Strava opnieuw</a>.</p>
+      )}
+      {ritten.map((r) => (
+        <div className="tc-actionbar tc-indoor-rit" key={r.id}>
+          <span>{r.naam || "Rit"} <span className="tc-today-meta">{formatDateNL(r.date)} · {Math.round(r.minuten)} min</span></span>
+          {status.canUpload && (
+            <button className="tc-btn tc-btn-ghost tc-btn-sm" disabled={bezig !== null} onClick={() => stuur(r.id)}>
+              {bezig === r.id && <Loader2 size={14} className="tc-spin" />} Naar Strava
+            </button>
+          )}
+        </div>
+      ))}
+    </section>
   );
 }
 

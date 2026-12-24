@@ -8,6 +8,7 @@ import BlokkenGrafiek from "./shared/BlokkenGrafiek";
 import { todayStr } from "../lib/calculations";
 import { uid, defaultTimeOfDay } from "../lib/uiHelpers";
 
+const STRAVA_KEY = "tc-rit-naar-strava";
 const STORE_EVERY = 10; // seconds of riding between rescue copies
 
 const clock = (seconds) => {
@@ -39,6 +40,11 @@ export default function ErgRit({ plan = null, ftp, onClose, onSaved }) {
   const [knoppen, setKnoppen] = useState(false); // Zwift Click gekoppeld
   const [stoppen, setStoppen] = useState(false);
   const [bewaren, setBewaren] = useState(false);
+  const [strava, setStrava] = useState(null); // de koppeling, zodra die bekend is
+  const [naarStrava, setNaarStrava] = useState(() => {
+    try { return localStorage.getItem(STRAVA_KEY) !== "nee"; } catch { return true; }
+  });
+  const [opgeslagen, setOpgeslagen] = useState(null); // { sessie, bezig, activityId, fout }
   const trainer = useRef(null);
   const band = useRef(null);
   const click = useRef(null);
@@ -52,6 +58,7 @@ export default function ErgRit({ plan = null, ftp, onClose, onSaved }) {
   function payload() {
     return {
       ...info.current,
+      startedAt: ride.startedAt,
       totalSeconds: Math.round((Date.now() - ride.startedAt) / 1000),
       samples: ride.samples,
     };
@@ -106,11 +113,16 @@ export default function ErgRit({ plan = null, ftp, onClose, onSaved }) {
   }, [bezig]);
 
   useEffect(() => {
-    if (!bezig) return;
+    // Zonder antwoord geen vinkje; de rit zelf opslaan gaat gewoon door.
+    if (stoppen) api.getStravaStatus().then(setStrava, () => {});
+  }, [stoppen]);
+
+  useEffect(() => {
+    if (!bezig || opgeslagen) return;
     const waarschuw = (e) => { e.preventDefault(); e.returnValue = ""; };
     window.addEventListener("beforeunload", waarschuw);
     return () => window.removeEventListener("beforeunload", waarschuw);
-  }, [bezig]);
+  }, [bezig, opgeslagen]);
 
   async function verbind() {
     setMelding("");
@@ -201,7 +213,16 @@ export default function ErgRit({ plan = null, ftp, onClose, onSaved }) {
       const sessie = await api.saveTrainerRide(rit);
       afgerond.current = true;
       clearStoredRide();
-      await onSaved(sessie);
+      if (!strava?.canUpload || !naarStrava) return await onSaved(sessie);
+      // De rit is hier al veilig. De upload krijgt daarom een eigen scherm en
+      // kan het opslaan niet meer laten mislukken.
+      setOpgeslagen({ sessie, bezig: true });
+      try {
+        const { activityId } = await api.uploadToStrava(sessie.id);
+        setOpgeslagen({ sessie, activityId });
+      } catch (err) {
+        setOpgeslagen({ sessie, fout: err.message });
+      }
     } catch (err) {
       setMelding(`Opslaan mislukt: ${err.message} De rit staat nog op dit apparaat; probeer het opnieuw.`);
       setBewaren(false);
@@ -230,6 +251,23 @@ export default function ErgRit({ plan = null, ftp, onClose, onSaved }) {
     );
   }
 
+  if (opgeslagen) {
+    return (
+      <Venster naam={naam}>
+        <p role="status">
+          De rit is opgeslagen.{" "}
+          {opgeslagen.bezig && <><Loader2 size={14} className="tc-spin" /> Hij gaat nu naar Strava…</>}
+          {opgeslagen.activityId && <>Hij staat ook op Strava: <a href={`https://www.strava.com/activities/${opgeslagen.activityId}`} target="_blank" rel="noreferrer">bekijk hem daar</a>.</>}
+          {!opgeslagen.bezig && !opgeslagen.activityId && !opgeslagen.fout && "Strava is hem nog aan het verwerken."}
+        </p>
+        {opgeslagen.fout && <p className="tc-warning-box">Naar Strava sturen is niet gelukt: {opgeslagen.fout} Onder Indoor training kun je het opnieuw proberen.</p>}
+        <div className="tc-actionbar tc-erg-actions">
+          <button className="tc-btn tc-btn-cardio tc-btn-lg" onClick={() => onSaved(opgeslagen.sessie)}>Klaar</button>
+        </div>
+      </Venster>
+    );
+  }
+
   if (stoppen) {
     const kort = ride.ridden < 60;
     return (
@@ -240,6 +278,15 @@ export default function ErgRit({ plan = null, ftp, onClose, onSaved }) {
         </div>
         {kort && <p className="tc-import-help">Korter dan een minuut, dus er valt niets op te slaan.</p>}
         {melding && <p className="tc-warning-box">{melding}</p>}
+        {!kort && strava?.canUpload && (
+          <label className="tc-erg-strava">
+            <input type="checkbox" checked={naarStrava} disabled={bewaren} onChange={(e) => {
+              setNaarStrava(e.target.checked);
+              try { localStorage.setItem(STRAVA_KEY, e.target.checked ? "ja" : "nee"); } catch { /* geen opslag */ }
+            }} />
+            Ook naar Strava sturen
+          </label>
+        )}
         <div className="tc-actionbar tc-erg-actions">
           {!kort && (
             <button className="tc-btn tc-btn-cardio tc-btn-lg" disabled={bewaren} onClick={opslaan}>

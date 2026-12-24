@@ -759,3 +759,5 @@ button.tc-today-row { cursor:pointer; }
 .tc-indoor-vrij { flex-wrap:wrap; align-items:center; gap:10px; }
 .tc-indoor-watt { font-size:24px; min-width:92px; text-align:center; }
 .tc-erg-profile-klein { height:44px; }
+.tc-indoor-rit { justify-content:space-between; align-items:center; }
+.tc-erg-strava { display:flex; align-items:center; gap:8px; min-height:44px; }

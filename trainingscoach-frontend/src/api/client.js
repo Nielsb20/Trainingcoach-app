@@ -192,6 +192,9 @@ export const disconnectStrava = () => request("/strava/disconnect", { method: "P
 export const getStravaBackfillStatus = () => request("/strava/backfill-status");
 export const backfillStrava = (limit = 25) =>
   request("/strava/backfill", { method: "POST", body: JSON.stringify({ limit }) });
+/** Trainerritten die nog niet op Strava staan. */
+export const getStravaUploads = () => request("/strava/uploads");
+export const uploadToStrava = (id) => request(`/strava/uploads/${encodeURIComponent(id)}`, { method: "POST" });
 /** Zegt het sporttype uit Strava iets over de fiets of over de ondergrond? */
 export const getStravaSportTypeMeaning = () => request("/strava/sporttype-betekenis");
 export const setStravaSportTypeMeaning = (betekenis) =>

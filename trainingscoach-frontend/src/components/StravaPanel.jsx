@@ -144,6 +144,15 @@ export default function StravaPanel({ onImported }) {
             "Nu synchroniseren" haal je de laatste 20 activiteiten handmatig op — handig om bij te
             werken of de koppeling te testen.
           </p>
+          {!status.canUpload && (
+            <div className="tc-warning-box">
+              <strong>Ritten van je trainer kunnen nog niet naar Strava.</strong> Daar is een extra toestemming
+              voor nodig. Verbind één keer opnieuw en laat het vinkje voor uploaden aan staan.
+              <div className="tc-actionbar">
+                <a className="tc-btn tc-btn-cardio" href="/api/strava/authorize">Opnieuw verbinden</a>
+              </div>
+            </div>
+          )}
           {backfill?.verouderd > 0 && (
             <div className="tc-warning-box">
               <strong>{backfill.verouderd} activiteiten missen gegevens.</strong> Ze zijn geïmporteerd voordat
