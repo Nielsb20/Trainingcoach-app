@@ -11,6 +11,7 @@ import EventsTab from "../components/EventsTab";
 import SchemaTab from "../components/SchemaTab";
 import WellnessTab from "../components/WellnessTab";
 import PlannerTab from "../components/PlannerTab";
+import GeschiedenisTab from "../components/GeschiedenisTab";
 import CardioTab from "../components/CardioTab";
 import App from "../App";
 import { herstelOverzicht } from "../lib/recovery";
@@ -675,6 +676,19 @@ describe("Blokplan in de planner", () => {
     vi.spyOn(api, "getBlokplan").mockResolvedValue(null);
     render(<PlannerTab onOpenSession={() => {}} />);
     expect(await screen.findByRole("button", { name: /Maak een blokplan/ })).toBeInTheDocument();
+  });
+});
+
+describe("Krachtbelasting per week", () => {
+  it("laat een week zonder training niet weg", () => {
+    const d = new Date();
+    d.setDate(d.getDate() - 21);
+    const datum = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    render(<GeschiedenisTab schema={{ days: [], cardioDays: [], profile: {} }} cardioLogs={[]} weightLogs={[]}
+      workoutLogs={[{ id: "w1", date: datum, durationMin: 71, rpe: 10, exercises: [] }]} sub="belasting" onSubChange={() => {}} />);
+    expect(screen.getByText("Deze week").parentElement).toHaveTextContent("0sRPE tot nu toe");
+    expect(screen.getByText("Vorige week").parentElement).toHaveTextContent("0sRPE");
+    expect(screen.queryByText("Verschil")).not.toBeInTheDocument();
   });
 });
 

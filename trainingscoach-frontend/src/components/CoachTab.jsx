@@ -23,11 +23,11 @@ export default function CoachTab({ schema, workoutLogs, cardioLogs, events, weig
   const strengthLoad = useMemo(() => {
     const weekly = computeWeeklyStrengthLoad(workoutLogs, 12);
     if (!weekly) return null;
-    const rated = weekly.filter((w) => w.sRpe !== null);
+    const unrated = workoutLogs.filter((l) => !l.rpe || !l.durationMin).length;
     return {
-      thisWeek: rated.length ? rated[rated.length - 1] : null,
-      prevWeek: rated.length > 1 ? rated[rated.length - 2] : null,
-      unrated: workoutLogs.filter((l) => !l.rpe || !l.durationMin).length,
+      thisWeek: unrated < workoutLogs.length ? weekly.at(-1) : null,
+      prevWeek: weekly.at(-2) || null,
+      unrated,
     };
   }, [workoutLogs]);
   const hrZones = schema.profile?.maxHr ? computeHrZones(schema.profile.maxHr, schema.profile.restingHr) : null;
@@ -138,8 +138,8 @@ export default function CoachTab({ schema, workoutLogs, cardioLogs, events, weig
                   <p className="tc-history-detail">
                     {strengthLoad.thisWeek ? (
                       <>
-                        belasting: {strengthLoad.thisWeek.sRpe} sRPE deze week
-                        {strengthLoad.prevWeek ? ` · ${strengthLoad.prevWeek.sRpe} sRPE de week ervoor` : ""}
+                        belasting: {strengthLoad.thisWeek.sRpe ?? "–"} sRPE deze week
+                        {strengthLoad.prevWeek ? ` · ${strengthLoad.prevWeek.sRpe ?? "–"} sRPE de week ervoor` : ""}
                         {strengthLoad.unrated > 0 && ` · ${strengthLoad.unrated} sessie${strengthLoad.unrated === 1 ? "" : "s"} zonder duur/RPE tellen niet mee`}
                       </>
                     ) : (

@@ -112,11 +112,11 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
   // chart rather than a second line on the PMC — mixing the two units would
   // suggest a relationship the numbers don't have.
   const weeklyStrengthLoad = useMemo(() => computeWeeklyStrengthLoad(workoutLogs, 12), [workoutLogs]);
-  const strengthLoadWeeks = weeklyStrengthLoad?.filter((w) => w.sRpe !== null) || [];
-  const thisWeekSRpe = strengthLoadWeeks.length ? strengthLoadWeeks[strengthLoadWeeks.length - 1] : null;
-  const prevWeekSRpe = strengthLoadWeeks.length > 1 ? strengthLoadWeeks[strengthLoadWeeks.length - 2] : null;
+  const thisWeekSRpe = weeklyStrengthLoad?.at(-1) || null;
+  const prevWeekSRpe = weeklyStrengthLoad?.at(-2) || null;
+  // Nog niets gedaan deze week is geen daling van 100%, maar een week die loopt.
   const sRpeChangePct =
-    thisWeekSRpe && prevWeekSRpe && prevWeekSRpe.sRpe > 0
+    thisWeekSRpe?.sRpe > 0 && prevWeekSRpe?.sRpe > 0
       ? Math.round(((thisWeekSRpe.sRpe - prevWeekSRpe.sRpe) / prevWeekSRpe.sRpe) * 100)
       : null;
   // Sessions logged without RPE/duration are invisible in the load numbers;
@@ -369,7 +369,7 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
           <h2 className="tc-section-title">Kracht — weekbelasting (sRPE)</h2>
           {!weeklyStrengthLoad ? (
             <div className="tc-empty"><p>Nog geen krachttraining gelogd.</p></div>
-          ) : strengthLoadWeeks.length === 0 ? (
+          ) : unratedSessions === workoutLogs.length ? (
             <div className="tc-empty">
               <p>
                 Je hebt {workoutLogs.length} krachtsessie{workoutLogs.length === 1 ? "" : "s"} gelogd, maar zonder duur en RPE.
@@ -383,8 +383,8 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
                 zit bewust niet in CTL/ATL/TSB, omdat daar geen vermogensmeter voor is en de eenheden niet vergelijkbaar zijn.
               </p>
               <CijferTegels tegels={[
-                { kleur: "oranje", titel: "Deze week", waarde: thisWeekSRpe.sRpe, tekst: "sRPE" },
-                prevWeekSRpe && { kleur: "blauw", titel: "Vorige week", waarde: prevWeekSRpe.sRpe, tekst: "sRPE" },
+                { kleur: "oranje", titel: "Deze week", waarde: thisWeekSRpe.sRpe ?? "–", tekst: "sRPE tot nu toe" },
+                prevWeekSRpe && { kleur: "blauw", titel: "Vorige week", waarde: prevWeekSRpe.sRpe ?? "–", tekst: "sRPE" },
                 sRpeChangePct !== null && { kleur: sRpeChangePct > 30 ? "rood" : "teal", titel: "Verschil",
                   waarde: `${sRpeChangePct > 0 ? "+" : ""}${sRpeChangePct}`, eenheid: "%", tekst: "met vorige week" },
               ]} />
