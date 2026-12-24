@@ -42,6 +42,7 @@ function TabLoading() {
   );
 }
 
+const VERVERS_NA_MS = 5 * 60 * 1000;
 const EMPTY_SCHEMA = { days: [], cardioDays: [], profile: {} };
 
 export default function App() {
@@ -77,9 +78,31 @@ export default function App() {
   // aren't firing a request on every keystroke.
   const schemaFirstLoad = useRef(true);
   const schemaSaveTimer = useRef(null);
+  // Pas waar als het schema echt van de server kwam. Zonder die grens bewaarde
+  // een wijziging na een mislukte start het lege beginschema, over je eigen heen.
+  const schemaGeladen = useRef(false);
+  const schemaNogOpslaan = useRef(null);
+  const laatstGeladen = useRef(0);
+
+  async function bewaarSchemaNu() {
+    clearTimeout(schemaSaveTimer.current);
+    const wacht = schemaNogOpslaan.current;
+    if (!wacht) return;
+    schemaNogOpslaan.current = null;
+    try {
+      await api.saveSchema(wacht);
+    } catch (err) {
+      schemaNogOpslaan.current = schemaNogOpslaan.current || wacht;
+      throw new Error("schema opslaan mislukt: " + err.message);
+    }
+  }
 
   async function loadAll() {
+    await bewaarSchemaNu(); // anders haalt verversen een net getypte wijziging weg
     const data = await api.loadAll();
+    setLoadError("");
+    schemaGeladen.current = true;
+    laatstGeladen.current = Date.now();
     schemaFirstLoad.current = true; // don't echo the freshly-loaded schema straight back
     setSchema({
       days: data.schema.days || [],
@@ -115,17 +138,37 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!loaded) return;
+    if (!loaded || !schemaGeladen.current) return;
     if (schemaFirstLoad.current) {
       schemaFirstLoad.current = false;
       return;
     }
-    if (schemaSaveTimer.current) clearTimeout(schemaSaveTimer.current);
+    schemaNogOpslaan.current = schema;
     schemaSaveTimer.current = setTimeout(() => {
-      api.saveSchema(schema).catch((err) => setActionError("Schema opslaan mislukt: " + err.message));
+      bewaarSchemaNu().catch((err) => setActionError(err.message));
     }, 700);
     return () => clearTimeout(schemaSaveTimer.current);
   }, [schema, loaded]);
+
+  // Laat je de app openstaan, dan stond er de volgende ochtend nog het beeld van
+  // gisteren. Kom je na een tijdje terug, dan haalt hij alles stil opnieuw op.
+  // Niet tijdens een rit: dan telt elke seconde en verandert er toch niets.
+  useEffect(() => {
+    function terug() {
+      if (document.visibilityState !== "visible" || rit) return;
+      if (Date.now() - laatstGeladen.current < VERVERS_NA_MS) return;
+      loadAll().catch(() => {}); // geen verbinding: het oude beeld blijft staan
+    }
+    document.addEventListener("visibilitychange", terug);
+    return () => document.removeEventListener("visibilitychange", terug);
+  }, [rit]);
+
+  // Na een teruggezette back-up of een overgenomen voorstel geldt wat er op de
+  // server staat, en niet een wijziging die hier nog in de wacht stond.
+  function laadNieuwSchema() {
+    schemaNogOpslaan.current = null;
+    return loadAll();
+  }
 
   async function handleRefresh() {
     setRefreshing(true);
@@ -340,8 +383,9 @@ export default function App() {
         {loadError && (
           <div className="tc-savebanner">
             <span>
-              ⚠️ Kon geen verbinding maken met de server ({loadError}). Draait de backend? Controleer <code>npm start</code> in de server-map.
+              ⚠️ Kon geen verbinding maken met de server ({loadError}). Hieronder staat daarom nog niets van jezelf.
             </span>
+            <button className="tc-btn tc-btn-ghost tc-btn-sm" onClick={handleRefresh} disabled={refreshing}>Opnieuw proberen</button>
           </div>
         )}
         {actionError && (
@@ -434,7 +478,7 @@ export default function App() {
             coachHistory={coachHistory}
             onCoachAnswered={onCoachAnswered}
             deleteCoachEntry={deleteCoachEntry}
-            onSchemaReplaced={loadAll}
+            onSchemaReplaced={laadNieuwSchema}
           />
         )}
         {tab === "instellingen" && (
@@ -450,7 +494,7 @@ export default function App() {
             </div>
             <div className="tc-embedded">
               {settingsPage === "schema" && (
-                <SchemaTab schema={schema} setSchema={setSchema} onRestored={loadAll} goToCoach={() => setTab("coach")} />
+                <SchemaTab schema={schema} setSchema={setSchema} onRestored={laadNieuwSchema} goToCoach={() => setTab("coach")} />
               )}
               {settingsPage === "evenementen" && (
                 <EventsTab events={events} addEvent={addEvent} updateEvent={updateEvent} deleteEvent={deleteEvent} />

@@ -4,6 +4,7 @@ import { CARDIO_TYPES, TIME_OF_DAY } from "../lib/constants";
 import { WEEKDAYS, todayStr, formatDateNL, computeHrZones, computePowerZones, computePaceZones, formatPace } from "../lib/calculations";
 import { uid } from "../lib/uiHelpers";
 import * as api from "../api/client";
+import SlotPanel from "./SlotPanel";
 import AutomationPanel from "./AutomationPanel";
 import CollapsibleCard from "./shared/CollapsibleCard";
 
@@ -632,6 +633,11 @@ export default function SchemaTab({ schema, setSchema, onRestored, goToCoach }) 
       </section>
 
       <section>
+      <h2 className="tc-section-title">Beveiliging</h2>
+      <SlotPanel />
+      </section>
+
+      <section>
       <h2 className="tc-section-title">Back-up</h2>
       <p className="tc-sub">
         De server maakt elke nacht automatisch een kopie. Hieronder kun je daarnaast zelf een bestand
@@ -687,7 +693,8 @@ export default function SchemaTab({ schema, setSchema, onRestored, goToCoach }) 
             <p>
               Dit overschrijft je huidige gegevens met de back-up: {(pendingImport.schema?.days || []).length} trainingsdagen,{" "}
               {(pendingImport.workoutLogs || []).length} krachtlogs, {(pendingImport.cardioLogs || []).length} cardiologs,{" "}
-              {(pendingImport.events || []).length} evenementen. Weet je het zeker?
+              {(pendingImport.events || []).length} evenementen{pendingImport.tabellen ? `, ${(pendingImport.tabellen.planned_sessions || []).length} geplande trainingen` : ""}.
+              Wat er nu staat wordt eerst apart bewaard op de server. Weet je het zeker?
             </p>
             <div className="tc-actionbar">
               <button className="tc-btn tc-btn-strength" onClick={confirmRestore} disabled={restoring}>

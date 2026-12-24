@@ -5,7 +5,7 @@ import ConfirmDeleteButton from "./shared/ConfirmDeleteButton";
 import CollapsibleCard from "./shared/CollapsibleCard";
 import CijferTegels from "./shared/CijferTegels";
 import { todayStr, formatDateNL } from "../lib/calculations";
-import { uid } from "../lib/uiHelpers";
+import { komma, uid } from "../lib/uiHelpers";
 import { AS, KLEUR, RASTER, TOOLTIP } from "../lib/kleuren";
 
 export default function WeightTab({ weightLogs, addWeightLog, deleteWeightLog }) {
@@ -55,9 +55,9 @@ export default function WeightTab({ weightLogs, addWeightLog, deleteWeightLog })
         <>
           {latest && (
             <CijferTegels tegels={[
-              { kleur: "paars", titel: "Laatste meting", waarde: latest.weight_kg, eenheid: "kg", tekst: formatDateNL(latest.date) },
+              { kleur: "paars", titel: "Laatste meting", waarde: komma(latest.weight_kg), eenheid: "kg", tekst: formatDateNL(latest.date) },
               latest.body_fat_pct != null && {
-                kleur: "blauw", titel: "Vetpercentage", waarde: (Math.round(latest.body_fat_pct * 10) / 10).toFixed(1), eenheid: "%",
+                kleur: "blauw", titel: "Vetpercentage", waarde: komma((Math.round(latest.body_fat_pct * 10) / 10).toFixed(1)), eenheid: "%",
               },
             ]} />
           )}
@@ -87,8 +87,8 @@ export default function WeightTab({ weightLogs, addWeightLog, deleteWeightLog })
               {zichtbaar.map((w) => (
                 <tr key={w.id}>
                   <td>{formatDateNL(w.date)}</td>
-                  <td className="tc-mono">{w.weight_kg} kg</td>
-                  <td className="tc-mono">{w.body_fat_pct != null ? `${(Math.round(w.body_fat_pct * 10) / 10).toFixed(1)}%` : "–"}</td>
+                  <td className="tc-mono">{komma(w.weight_kg)} kg</td>
+                  <td className="tc-mono">{w.body_fat_pct != null ? `${komma((Math.round(w.body_fat_pct * 10) / 10).toFixed(1))}%` : "–"}</td>
                   <td><ConfirmDeleteButton onConfirm={() => deleteWeightLog(w.id)} title="Deze meting verwijderen" /></td>
                 </tr>
               ))}
@@ -110,22 +110,22 @@ export default function WeightTab({ weightLogs, addWeightLog, deleteWeightLog })
       <CollapsibleCard id="gewicht-invoer" title="Meting toevoegen" subtitle="handmatig loggen">
         <div className="tc-form-row">
           <div>
-            <label className="tc-label">Datum</label>
-            <input className="tc-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <label className="tc-label" htmlFor="weight-datum">Datum</label>
+            <input id="weight-datum" className="tc-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
           <div>
-            <label className="tc-label">Gewicht (kg)</label>
-            <input className="tc-input tc-mono" type="number" step="0.1" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="bv. 74.5" />
+            <label className="tc-label" htmlFor="weight-gewicht-kg">Gewicht (kg)</label>
+            <input id="weight-gewicht-kg" className="tc-input tc-mono" type="number" step="0.1" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="bv. 74.5" />
           </div>
         </div>
         <div className="tc-form-row">
           <div>
-            <label className="tc-label">Vetpercentage (optioneel)</label>
-            <input className="tc-input tc-mono" type="number" step="0.1" value={bodyFat} onChange={(e) => setBodyFat(e.target.value)} placeholder="bv. 16.2" />
+            <label className="tc-label" htmlFor="weight-vetpercentage-optioneel">Vetpercentage (optioneel)</label>
+            <input id="weight-vetpercentage-optioneel" className="tc-input tc-mono" type="number" step="0.1" value={bodyFat} onChange={(e) => setBodyFat(e.target.value)} placeholder="bv. 16.2" />
           </div>
         </div>
-        <label className="tc-label">Notities</label>
-        <textarea className="tc-input tc-textarea" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="optioneel" />
+        <label className="tc-label" htmlFor="weight-notities">Notities</label>
+        <textarea id="weight-notities" className="tc-input tc-textarea" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="optioneel" />
         <div className="tc-actionbar">
           <button className="tc-btn tc-btn-event" onClick={handleSubmit}>
             <Plus size={15} /> Gewicht opslaan

@@ -11,8 +11,11 @@ import EventsTab from "../components/EventsTab";
 import SchemaTab from "../components/SchemaTab";
 import WellnessTab from "../components/WellnessTab";
 import PlannerTab from "../components/PlannerTab";
+import GeschiedenisTab from "../components/GeschiedenisTab";
 import CardioTab from "../components/CardioTab";
 import App from "../App";
+import Slot from "../components/Slot";
+import SlotPanel from "../components/SlotPanel";
 import { herstelOverzicht } from "../lib/recovery";
 import { NAV } from "../lib/constants";
 import * as api from "../api/client";
@@ -555,6 +558,116 @@ describe("Navigatie", () => {
   });
 });
 
+describe("Laden en verversen", () => {
+  const gegevens = {
+    schema: { days: [{ id: "d1", name: "Dag A", exercises: [] }], cardioDays: [], profile: {} },
+    workoutLogs: [], cardioLogs: [], weightLogs: [], events: [], coachHistory: [],
+  };
+  beforeEach(() => {
+    vi.spyOn(api, "getPlannedSessions").mockResolvedValue({ plans: [] });
+    vi.spyOn(api, "getPlannedRange").mockResolvedValue({ plans: [], krachttrainingen: [], evenementen: [] });
+    vi.spyOn(api, "getWellnessLogs").mockResolvedValue([]);
+    vi.spyOn(api, "getBackups").mockResolvedValue({ backups: [], laatste: null });
+    vi.spyOn(api, "getGoals").mockResolvedValue({});
+    vi.spyOn(api, "getAutomation").mockResolvedValue({});
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("bewaart geen leeg schema als het laden mislukte", async () => {
+    vi.spyOn(api, "loadAll").mockRejectedValueOnce(new Error("geen verbinding")).mockResolvedValue(gegevens);
+    const bewaar = vi.spyOn(api, "saveSchema").mockResolvedValue({});
+    render(<App />);
+    await screen.findByText(/geen verbinding/);
+
+    fireEvent.click(screen.getByRole("button", { name: "Instellingen" }));
+    fireEvent.click(await screen.findByRole("button", { name: /trainingsdag toevoegen/i }));
+    await new Promise((r) => setTimeout(r, 900));
+    expect(bewaar).not.toHaveBeenCalled();
+
+    // Opnieuw proberen haalt het echte schema en de melding verdwijnt.
+    fireEvent.click(screen.getAllByRole("button", { name: "Opnieuw proberen" })[0]); // die in de melding bovenaan
+    expect(await screen.findByDisplayValue("Dag A")).toBeInTheDocument();
+    expect(screen.queryByText(/geen verbinding/)).toBeNull();
+  });
+
+  it("bewaart een net getypte wijziging voordat hij ververst", async () => {
+    const laad = vi.spyOn(api, "loadAll").mockResolvedValue(gegevens);
+    const bewaar = vi.spyOn(api, "saveSchema").mockResolvedValue({});
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Instellingen" }));
+    fireEvent.change(await screen.findByDisplayValue("Dag A"), { target: { value: "Benen" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ververs gegevens" }));
+    await waitFor(() => expect(laad).toHaveBeenCalledTimes(2));
+    expect(bewaar.mock.calls[0][0].days[0].name).toBe("Benen");
+    expect(bewaar.mock.invocationCallOrder[0]).toBeLessThan(laad.mock.invocationCallOrder[1]);
+  });
+
+  it("haalt alles opnieuw op als je na een tijdje terugkomt", async () => {
+    const laad = vi.spyOn(api, "loadAll").mockResolvedValue(gegevens);
+    render(<App />);
+    await screen.findByRole("button", { name: "Vandaag" });
+    fireEvent(document, new Event("visibilitychange"));
+    expect(laad).toHaveBeenCalledTimes(1);
+
+    const nu = Date.now();
+    vi.spyOn(Date, "now").mockReturnValue(nu + 6 * 60 * 1000);
+    fireEvent(document, new Event("visibilitychange"));
+    await waitFor(() => expect(laad).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe("Cardio per sport", () => {
+  it("laat één sport zien als je die kiest", () => {
+    const rit = (id, type, distance_km) => ({ id, type, distance_km, duration_min: 60, date: "2026-12-0" + id });
+    render(<GeschiedenisTab schema={{ days: [], cardioDays: [], profile: {} }} workoutLogs={[]} weightLogs={[]}
+      cardioLogs={[rit("1", "Fietsen", 40), rit("2", "Wandelen", 5), rit("3", "Fietsen (Herstel)", 25)]} sub="cardio" />);
+    expect(screen.getByText("5 km")).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("combobox", { name: "Sport" }), { target: { value: "Fietsen" } });
+    expect(screen.queryByText("5 km")).toBeNull();
+    expect(screen.getByText("40 km")).toBeInTheDocument();
+    expect(screen.getByText("25 km")).toBeInTheDocument();
+  });
+});
+
+describe("Slot", () => {
+  it("laadt de app pas na het wachtwoord", async () => {
+    vi.spyOn(api, "getSlot").mockResolvedValue({ ingesteld: true, open: false });
+    const open = vi.spyOn(api, "openSlot").mockRejectedValueOnce(new Error("Dat wachtwoord klopt niet.")).mockResolvedValue({});
+    render(<Slot><p>de app</p></Slot>);
+    fireEvent.change(await screen.findByLabelText("Wachtwoord"), { target: { value: "geheim-genoeg" } });
+    expect(screen.queryByText("de app")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Openen" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("klopt niet");
+    fireEvent.click(screen.getByRole("button", { name: "Openen" }));
+    expect(await screen.findByText("de app")).toBeInTheDocument();
+    expect(open).toHaveBeenLastCalledWith("geheim-genoeg");
+  });
+
+  it("houdt de app in leven als hij onderweg op slot gaat", async () => {
+    vi.spyOn(api, "getSlot").mockResolvedValue({ ingesteld: true, open: true });
+    render(<Slot><p>de app</p></Slot>);
+    await screen.findByText("de app");
+    fireEvent(window, new Event(api.OP_SLOT));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByText("de app")).toBeInTheDocument();
+  });
+
+  it("stelt geen wachtwoord in met een tikfout erin", async () => {
+    localStorage.setItem("tc-open-schema-slot", "1");
+    vi.spyOn(api, "getSlot").mockResolvedValue({ ingesteld: false, open: true });
+    const zet = vi.spyOn(api, "setSlot").mockResolvedValue({ ingesteld: true });
+    render(<SlotPanel />);
+    fireEvent.change(await screen.findByLabelText(/Nieuw wachtwoord/), { target: { value: "fietsen-op-zondag" } });
+    fireEvent.change(screen.getByLabelText("Nog een keer"), { target: { value: "fietsen-op-zondah" } });
+    fireEvent.click(screen.getByRole("button", { name: "Wachtwoord instellen" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("niet gelijk");
+    expect(zet).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Nog een keer"), { target: { value: "fietsen-op-zondag" } });
+    fireEvent.click(screen.getByRole("button", { name: "Wachtwoord instellen" }));
+    expect(await screen.findByRole("button", { name: "Wachtwoord wijzigen" })).toBeInTheDocument();
+  });
+});
+
 describe("Doorklikken vanaf Vandaag", () => {
   const morgen = new Date(Date.now() + 864e5 * 10).toISOString().slice(0, 10);
   beforeEach(() => {
@@ -594,7 +707,7 @@ describe("Hersteltabel", () => {
     ]);
     render(<WellnessTab />);
 
-    expect(await screen.findByText("12.3")).toBeInTheDocument();
+    expect(await screen.findByText("12,3")).toBeInTheDocument();
     expect(screen.queryByText(/12\.2999/)).not.toBeInTheDocument();
   });
 
@@ -675,6 +788,19 @@ describe("Blokplan in de planner", () => {
     vi.spyOn(api, "getBlokplan").mockResolvedValue(null);
     render(<PlannerTab onOpenSession={() => {}} />);
     expect(await screen.findByRole("button", { name: /Maak een blokplan/ })).toBeInTheDocument();
+  });
+});
+
+describe("Krachtbelasting per week", () => {
+  it("laat een week zonder training niet weg", () => {
+    const d = new Date();
+    d.setDate(d.getDate() - 21);
+    const datum = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    render(<GeschiedenisTab schema={{ days: [], cardioDays: [], profile: {} }} cardioLogs={[]} weightLogs={[]}
+      workoutLogs={[{ id: "w1", date: datum, durationMin: 71, rpe: 10, exercises: [] }]} sub="belasting" onSubChange={() => {}} />);
+    expect(screen.getByText("Deze week").parentElement).toHaveTextContent("0sRPE tot nu toe");
+    expect(screen.getByText("Vorige week").parentElement).toHaveTextContent("0sRPE");
+    expect(screen.queryByText("Verschil")).not.toBeInTheDocument();
   });
 });
 

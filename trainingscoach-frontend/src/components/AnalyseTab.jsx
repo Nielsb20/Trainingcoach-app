@@ -170,7 +170,7 @@ function PowerCurve() {
       {data.ftpSchatting && data.ingevuldeFtp && Math.abs(data.ftpSchatting.ftp - data.ingevuldeFtp) > 15 && (
         <div className="tc-warning-box">
           Je ingevulde FTP ({data.ingevuldeFtp} W) wijkt af van wat je vermogensdata suggereert
-          ({data.ftpSchatting.ftp} W). Overweeg de waarde bij Schema → Persoonlijk profiel bij te werken —
+          ({data.ftpSchatting.ftp} W). Overweeg de waarde bij Instellingen → Schema en profiel bij te werken —
           die voedt ook je vermogenszones en de TSS-berekening.
         </div>
       )}

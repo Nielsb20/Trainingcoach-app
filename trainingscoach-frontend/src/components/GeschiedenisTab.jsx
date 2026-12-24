@@ -3,19 +3,22 @@ import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, R
 import { TrendingUp, Search, Pencil, Loader2 } from "lucide-react";
 import ConfirmDeleteButton from "./shared/ConfirmDeleteButton";
 import { formatDateNL, computeAvgSpeedKmh, computeHrZones, computeTrainingLoadSeries, getWeightAtDate, computeSessionRpe, computeWeeklyStrengthLoad, subTypeLabel, surfaceLabel } from "../lib/calculations";
-import { timeOfDayLabel } from "../lib/uiHelpers";
+import { komma, timeOfDayLabel } from "../lib/uiHelpers";
 import CijferTegels from "./shared/CijferTegels";
 import WorkoutLogEditor from "./WorkoutLogEditor";
 import AnalyseTab from "./AnalyseTab";
 import WeightTab from "./WeightTab";
 import WellnessTab from "./WellnessTab";
 import * as api from "../api/client";
-import { AS, KLEUR, RASTER, TOOLTIP } from "../lib/kleuren";
+import { sportenIn, sportVan } from "../lib/dashboard";
+import { AS, kleurVan, KLEUR, RASTER, TOOLTIP } from "../lib/kleuren";
 
 const ONDERTITEL = {
   kracht: "per oefening", cardio: "al je sessies", belasting: "fitness en vermoeidheid",
   analyse: "zones en vermogen", gewicht: "je lichaam", herstel: "slaap en hartslag",
 };
+
+const korteDatum = (d) => new Date(d + "T00:00:00").toLocaleDateString("nl-NL", { day: "numeric", month: "short" });
 
 /**
  * Voortgang: alles waar je op terugkijkt, op één plek.
@@ -94,29 +97,39 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
       .sort((a, b) => (a.date > b.date ? 1 : -1));
   }, [workoutLogs, selectedEx]);
 
-  const cardioChartData = useMemo(() => {
-    return [...cardioLogs]
-      .sort((a, b) => (a.date > b.date ? 1 : -1))
-      .map((c) => ({ date: c.date, label: formatDateNL(c.date), distance: c.distance_km || 0, duration: c.duration_min || 0 }));
-  }, [cardioLogs]);
+  // Een wandeling van 5 km na een rit van 60 km leek in één lijn op een inzinking.
+  // Elke sport heeft daarom zijn eigen lijn, en je kunt er één uitkiezen.
+  const sporten = useMemo(() => sportenIn(cardioLogs), [cardioLogs]);
+  const [gekozenSport, setGekozenSport] = useState(null);
+  const sport = sporten.includes(gekozenSport) ? gekozenSport : null;
+  const zichtbareLogs = sport ? cardioLogs.filter((c) => sportVan(c.type) === sport) : cardioLogs;
+  // Zwemmen of een rit in ERG-modus heeft vaak geen afstand; dan zegt de duur meer.
+  const maat = zichtbareLogs.some((c) => c.distance_km) ? "distance_km" : "duration_min";
+  const cardioChartData = [...zichtbareLogs]
+    .filter((c) => c[maat])
+    .sort((a, b) => (a.date > b.date ? 1 : -1))
+    .map((c) => ({ label: formatDateNL(c.date), [sportVan(c.type)]: c[maat] }));
+  const lijnen = sporten.filter((s) => cardioChartData.some((d) => s in d));
 
   const hrZonesForTss = schema.profile?.maxHr ? computeHrZones(schema.profile.maxHr, schema.profile.restingHr) : null;
   const trainingLoadSeries = useMemo(
-    () => computeTrainingLoadSeries(cardioLogs, schema.profile?.ftp, hrZonesForTss),
-    [cardioLogs, schema.profile?.ftp, schema.profile?.maxHr, schema.profile?.restingHr]
+    () => computeTrainingLoadSeries(cardioLogs, schema.profile?.ftp, hrZonesForTss, schema.profile?.thresholdPaceSecPerKm ?? null),
+    [cardioLogs, schema.profile?.ftp, schema.profile?.maxHr, schema.profile?.restingHr, schema.profile?.thresholdPaceSecPerKm]
   );
   const latestLoad = trainingLoadSeries ? trainingLoadSeries[trainingLoadSeries.length - 1] : null;
-  const recentLoadSeries = trainingLoadSeries ? trainingLoadSeries.slice(-90) : null;
+  const recentLoadSeries = trainingLoadSeries
+    ? trainingLoadSeries.slice(-90).map((d) => ({ ...d, label: korteDatum(d.date) }))
+    : null;
 
   // Strength load lives on its own scale (sRPE, not TSS) and so gets its own
   // chart rather than a second line on the PMC — mixing the two units would
   // suggest a relationship the numbers don't have.
   const weeklyStrengthLoad = useMemo(() => computeWeeklyStrengthLoad(workoutLogs, 12), [workoutLogs]);
-  const strengthLoadWeeks = weeklyStrengthLoad?.filter((w) => w.sRpe !== null) || [];
-  const thisWeekSRpe = strengthLoadWeeks.length ? strengthLoadWeeks[strengthLoadWeeks.length - 1] : null;
-  const prevWeekSRpe = strengthLoadWeeks.length > 1 ? strengthLoadWeeks[strengthLoadWeeks.length - 2] : null;
+  const thisWeekSRpe = weeklyStrengthLoad?.at(-1) || null;
+  const prevWeekSRpe = weeklyStrengthLoad?.at(-2) || null;
+  // Nog niets gedaan deze week is geen daling van 100%, maar een week die loopt.
   const sRpeChangePct =
-    thisWeekSRpe && prevWeekSRpe && prevWeekSRpe.sRpe > 0
+    thisWeekSRpe?.sRpe > 0 && prevWeekSRpe?.sRpe > 0
       ? Math.round(((thisWeekSRpe.sRpe - prevWeekSRpe.sRpe) / prevWeekSRpe.sRpe) * 100)
       : null;
   // Sessions logged without RPE/duration are invisible in the load numbers;
@@ -173,7 +186,7 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
                       <tr key={l.id}>
                         <td>{formatDateNL(l.date)}</td>
                         <td>{l.timeOfDay ? timeOfDayLabel(l.timeOfDay) : "–"}</td>
-                        <td className="tc-mono">{ex.sets.map((s) => `${s.weight}×${s.reps}`).join(", ")}</td>
+                        <td className="tc-mono">{ex.sets.map((s) => `${komma(s.weight)}×${s.reps}`).join(", ")}</td>
                         <td className="tc-mono">{l.durationMin ? `${l.durationMin} min` : "–"}</td>
                         <td className="tc-mono">{l.rpe ?? "–"}</td>
                         <td className="tc-mono">{sRpe ?? "–"}</td>
@@ -205,14 +218,25 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
             <div className="tc-empty"><p>Nog geen cardiodata gelogd.</p></div>
           ) : (
             <>
+              {sporten.length > 1 && (
+                <select className="tc-input tc-select-inline" aria-label="Sport" value={sport || ""}
+                  onChange={(e) => setGekozenSport(e.target.value || null)}>
+                  <option value="">Alle sporten</option>
+                  {sporten.map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+              )}
               <div className="tc-chart-wrap">
                 <ResponsiveContainer width="100%" height={220}>
                   <LineChart data={cardioChartData} margin={{ top: 5, right: 40, left: 0, bottom: 0 }}>
                     <CartesianGrid stroke={RASTER} strokeDasharray="3 3" />
                     <XAxis dataKey="label" stroke={AS} fontSize={12} minTickGap={28} interval="preserveStartEnd" />
-                    <YAxis stroke={AS} fontSize={12} />
-                    <Tooltip contentStyle={TOOLTIP} />
-                    <Line type="monotone" dataKey="distance" stroke={KLEUR.teal} strokeWidth={2} dot={{ fill: KLEUR.teal, r: 3 }} name="Afstand (km)" />
+                    <YAxis stroke={AS} fontSize={12} width={64} unit={maat === "distance_km" ? " km" : " min"} />
+                    <Tooltip contentStyle={TOOLTIP} formatter={(waarde, naam) => [`${komma(waarde)} ${maat === "distance_km" ? "km" : "min"}`, naam]} />
+                    {lijnen.length > 1 && <Legend wrapperStyle={{ fontSize: 12 }} />}
+                    {lijnen.map((s) => (
+                      <Line key={s} type="monotone" dataKey={s} name={s} stroke={kleurVan(s)} strokeWidth={2}
+                        dot={{ fill: kleurVan(s), r: 3 }} connectNulls />
+                    ))}
                   </LineChart>
                 </ResponsiveContainer>
               </div>
@@ -220,7 +244,7 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
               <table className="tc-table">
                 <thead><tr><th>Datum</th><th>Moment</th><th>Type</th><th>Duur</th><th>Afstand</th><th>Gem./Max HR</th><th>Snelheid</th><th>Vermogen</th><th>Cadans</th><th>Hoogte</th><th></th><th></th></tr></thead>
                 <tbody>
-                  {cardioLogs.map((c) => (
+                  {zichtbareLogs.map((c) => (
                     <Fragment key={c.id}>
                       <tr>
                         <td>{formatDateNL(c.date)}</td>
@@ -240,16 +264,16 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
                           )}
                         </td>
                         <td className="tc-mono">
-                          {c.duration_min ? `${c.duration_min} min` : "–"}
-                          {c.total_duration_min && c.total_duration_min > c.duration_min ? ` (${c.total_duration_min})` : ""}
+                          {c.duration_min ? `${komma(c.duration_min)} min` : "–"}
+                          {c.total_duration_min && c.total_duration_min > c.duration_min ? ` (${komma(c.total_duration_min)})` : ""}
                         </td>
-                        <td className="tc-mono">{c.distance_km ? `${c.distance_km} km` : "–"}</td>
+                        <td className="tc-mono">{c.distance_km ? `${komma(c.distance_km)} km` : "–"}</td>
                         <td className="tc-mono">{c.avg_hr ? `${c.avg_hr}` : "–"}{c.max_hr ? ` / ${c.max_hr} bpm` : (c.avg_hr ? " bpm" : "")}</td>
-                        <td className="tc-mono">{computeAvgSpeedKmh(c.distance_km, c.duration_min) ? `${computeAvgSpeedKmh(c.distance_km, c.duration_min)} km/u` : "–"}</td>
+                        <td className="tc-mono">{computeAvgSpeedKmh(c.distance_km, c.duration_min) ? `${komma(computeAvgSpeedKmh(c.distance_km, c.duration_min))} km/u` : "–"}</td>
                         <td className="tc-mono">
                           {c.avg_power ? `${c.avg_power}` : "–"}{c.max_power ? ` / ${c.max_power} W` : (c.avg_power ? " W" : "")}
                           {c.weighted_avg_power ? ` (NP ${c.weighted_avg_power})` : ""}
-                          {c.avg_power && getWeightAtDate(weightLogs, c.date) ? ` · ${(c.avg_power / getWeightAtDate(weightLogs, c.date)).toFixed(1)} W/kg` : ""}
+                          {c.avg_power && getWeightAtDate(weightLogs, c.date) ? ` · ${komma((c.avg_power / getWeightAtDate(weightLogs, c.date)).toFixed(1))} W/kg` : ""}
                         </td>
                         <td className="tc-mono">{c.avg_cadence ? `${c.avg_cadence}` : "–"}{c.max_cadence ? ` / ${c.max_cadence}` : ""}</td>
                         <td className="tc-mono">{c.elevation_gain_m ? `↑${c.elevation_gain_m}m` : "–"}{c.elevation_loss_m ? ` ↓${c.elevation_loss_m}m` : ""}</td>
@@ -323,10 +347,10 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
       {sub === "belasting" && (
         <div className="tc-helften">
           <section>
-          <h2 className="tc-section-title">Cardio — Performance Management Chart</h2>
+          <h2 className="tc-section-title">Cardio: fitness, vermoeidheid en vorm</h2>
           {!schema.profile?.ftp && !schema.profile?.maxHr ? (
             <div className="tc-empty">
-              <p>Vul je FTP en/of max. hartslag in bij Schema → Persoonlijk profiel om trainingsbelasting (TSS/CTL/ATL) te berekenen.</p>
+              <p>Vul je FTP en/of max. hartslag in bij Instellingen → Schema en profiel om trainingsbelasting (TSS/CTL/ATL) te berekenen.</p>
             </div>
           ) : !trainingLoadSeries ? (
             <div className="tc-empty"><p>Nog geen cardiodata om belasting uit te berekenen.</p></div>
@@ -337,16 +361,16 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
               </p>
               {/* Zelfde kleuren als de lijnen eronder; onder de -10 wordt vorm rood. */}
               <CijferTegels tegels={[
-                { kleur: "paars", titel: "Fitness", waarde: latestLoad.ctl, tekst: "CTL" },
-                { kleur: "teal", titel: "Vermoeidheid", waarde: latestLoad.atl, tekst: "ATL" },
+                { kleur: "paars", titel: "Fitness", waarde: komma(latestLoad.ctl), tekst: "CTL" },
+                { kleur: "teal", titel: "Vermoeidheid", waarde: komma(latestLoad.atl), tekst: "ATL" },
                 { kleur: latestLoad.tsb < -10 ? "rood" : "oranje", titel: "Vorm",
-                  waarde: `${latestLoad.tsb > 0 ? "+" : ""}${latestLoad.tsb}`, tekst: "TSB" },
+                  waarde: `${latestLoad.tsb > 0 ? "+" : ""}${komma(latestLoad.tsb)}`, tekst: "TSB" },
               ]} />
               <div className="tc-chart-wrap">
                 <ResponsiveContainer width="100%" height={240}>
                   <LineChart data={recentLoadSeries} margin={{ top: 5, right: 40, left: 0, bottom: 0 }}>
                     <CartesianGrid stroke={RASTER} strokeDasharray="3 3" />
-                    <XAxis dataKey="label" stroke={AS} fontSize={11} interval={Math.max(1, Math.floor(recentLoadSeries.length / 8))} />
+                    <XAxis dataKey="label" stroke={AS} fontSize={11} minTickGap={28} interval="preserveStartEnd" />
                     <YAxis stroke={AS} fontSize={12} />
                     <Tooltip contentStyle={TOOLTIP} />
                     <Legend wrapperStyle={{ fontSize: 12 }} />
@@ -369,7 +393,7 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
           <h2 className="tc-section-title">Kracht — weekbelasting (sRPE)</h2>
           {!weeklyStrengthLoad ? (
             <div className="tc-empty"><p>Nog geen krachttraining gelogd.</p></div>
-          ) : strengthLoadWeeks.length === 0 ? (
+          ) : unratedSessions === workoutLogs.length ? (
             <div className="tc-empty">
               <p>
                 Je hebt {workoutLogs.length} krachtsessie{workoutLogs.length === 1 ? "" : "s"} gelogd, maar zonder duur en RPE.
@@ -383,8 +407,8 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
                 zit bewust niet in CTL/ATL/TSB, omdat daar geen vermogensmeter voor is en de eenheden niet vergelijkbaar zijn.
               </p>
               <CijferTegels tegels={[
-                { kleur: "oranje", titel: "Deze week", waarde: thisWeekSRpe.sRpe, tekst: "sRPE" },
-                prevWeekSRpe && { kleur: "blauw", titel: "Vorige week", waarde: prevWeekSRpe.sRpe, tekst: "sRPE" },
+                { kleur: "oranje", titel: "Deze week", waarde: thisWeekSRpe.sRpe ?? "–", tekst: "sRPE tot nu toe" },
+                prevWeekSRpe && { kleur: "blauw", titel: "Vorige week", waarde: prevWeekSRpe.sRpe ?? "–", tekst: "sRPE" },
                 sRpeChangePct !== null && { kleur: sRpeChangePct > 30 ? "rood" : "teal", titel: "Verschil",
                   waarde: `${sRpeChangePct > 0 ? "+" : ""}${sRpeChangePct}`, eenheid: "%", tekst: "met vorige week" },
               ]} />
@@ -409,7 +433,7 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
               <p className="tc-import-help">
                 Vuistregel: een stijging van meer dan ongeveer 30% ten opzichte van de week ervoor is een flinke sprong —
                 nuttig als je bewust opbouwt, maar reden om cardio die week wat rustiger te plannen.
-                {unratedSessions > 0 && ` ${unratedSessions} sessie${unratedSessions === 1 ? "" : "s"} zonder duur of RPE tellen hier niet in mee.`}
+                {unratedSessions > 0 && ` ${unratedSessions} sessie${unratedSessions === 1 ? "" : "s"} zonder duur of RPE ${unratedSessions === 1 ? "telt" : "tellen"} hier niet in mee.`}
               </p>
             </>
           )}

@@ -780,8 +780,12 @@ export function computeSessionRpe(log) {
  * Weeks in which sessions were logged without RPE/duration report sRPE null
  * but still count their sessions, so "trained but didn't rate it" stays
  * visible instead of looking like a rest week.
+ *
+ * The result runs up to and including the current calendar week. Weeks without
+ * any training are in it with sRPE 0: leaving them out made the last week you
+ * trained pass for "this week", however long ago that was.
  */
-export function computeWeeklyStrengthLoad(workoutLogs, weeks = 12) {
+export function computeWeeklyStrengthLoad(workoutLogs, weeks = 12, vandaag = todayStr()) {
   if (!workoutLogs || workoutLogs.length === 0) return null;
 
   const mondayOf = (dateStr) => {
@@ -806,16 +810,24 @@ export function computeWeeklyStrengthLoad(workoutLogs, weeks = 12) {
     }
   });
 
-  return Array.from(buckets.values())
-    .sort((a, b) => (a.weekStart < b.weekStart ? -1 : 1))
-    .slice(-weeks)
-    .map((b) => ({
-      weekStart: b.weekStart,
-      label: formatDateNL(b.weekStart),
+  if (buckets.size === 0) return null;
+  const firstWeek = Array.from(buckets.keys()).sort()[0];
+  const cursor = new Date(mondayOf(vandaag) + "T00:00:00");
+  const result = [];
+  while (result.length < weeks) {
+    const weekStart = toDateStr(cursor);
+    const b = buckets.get(weekStart) || { sRpe: 0, rated: 0, sessions: 0 };
+    result.unshift({
+      weekStart,
+      label: formatDateNL(weekStart),
       sessions: b.sessions,
       sessionsRated: b.rated,
-      sRpe: b.rated > 0 ? b.sRpe : null,
-    }));
+      sRpe: b.sessions > 0 && b.rated === 0 ? null : b.sRpe,
+    });
+    if (weekStart <= firstWeek) break;
+    cursor.setDate(cursor.getDate() - 7);
+  }
+  return result;
 }
 
 

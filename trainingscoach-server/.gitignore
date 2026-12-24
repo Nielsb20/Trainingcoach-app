@@ -9,3 +9,4 @@ __pycache__/
 scripts/garmin-venv/
 data-test/
 data-backup/
+data/app-sleutel

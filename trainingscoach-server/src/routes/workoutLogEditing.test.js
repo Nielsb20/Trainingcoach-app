@@ -90,7 +90,7 @@ const weekly = calc.computeWeeklyStrengthLoad([
   { date: "2026-06-08", rpe: 9, durationMin: 70 }, // ma, 630
   { date: "2026-06-09", rpe: null, durationMin: null }, // di, niet beoordeeld
   { date: "2026-06-14", rpe: 5, durationMin: 40 }, // zo -> hoort bij de week van 8 juni
-], 12);
+], 12, "2026-06-14");
 
 assert.strictEqual(weekly.length, 2, "vijf sessies verdeeld over precies twee weken");
 
@@ -106,6 +106,19 @@ assert.strictEqual(weekTwo.sessions, 3, "de zondag hoort bij deze week, niet bij
 assert.strictEqual(weekTwo.sessionsRated, 2);
 assert.strictEqual(weekTwo.sRpe, 830, "630 + 200; de onbeoordeelde sessie telt niet mee in sRPE");
 console.log("  ok  zondag valt in de maandag-week; onbeoordeelde sessie telt wel als sessie, niet in sRPE");
+
+console.log("\nweken zonder training tellen mee, tot en met deze week");
+const metGat = calc.computeWeeklyStrengthLoad([
+  { date: "2026-11-24", rpe: 6, durationMin: 60 },
+  { date: "2026-12-08", rpe: 7, durationMin: 60 },
+], 12, "2026-12-24");
+assert.deepStrictEqual(metGat.map((w) => [w.weekStart, w.sRpe]), [
+  ["2026-11-23", 360], ["2026-11-30", 0], ["2026-12-07", 420], ["2026-12-14", 0], ["2026-12-21", 0],
+]);
+const langGeleden = calc.computeWeeklyStrengthLoad([{ date: "2026-01-05", rpe: 6, durationMin: 60 }], 12, "2026-12-24");
+assert.strictEqual(langGeleden.length, 12);
+assert.strictEqual(langGeleden.at(-1).weekStart, "2026-12-21");
+console.log("  ok  twee weken niets gedaan staat er als 0, niet als de laatste trainingsweek");
 
 console.log("\neen week waarin niets is beoordeeld geeft null, niet 0");
 const onlyUnrated = calc.computeWeeklyStrengthLoad([{ date: daysAgo(0), rpe: null, durationMin: null }], 12);

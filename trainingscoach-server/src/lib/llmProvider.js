@@ -76,6 +76,9 @@ const COACH_RESPONSE_SCHEMA = {
         properties: {
           dag: { type: "STRING" },
           schemaDag: { type: "STRING" },
+          // Alleen waar als de client zelf om deze dag vroeg. Dan blijft de
+          // datum staan, ook als de schemadag een andere vaste weekdag heeft.
+          opVerzoek: { type: "BOOLEAN" },
           invulling: { type: "STRING" },
           // Dezelfde getallen als in de invulling, maar los: daarmee zet het
           // krachtloggen de gewichten klaar in plaats van dat je ze in de
@@ -94,7 +97,7 @@ const COACH_RESPONSE_SCHEMA = {
             },
           },
         },
-        required: ["dag", "schemaDag", "invulling", "oefeningen"],
+        required: ["dag", "schemaDag", "opVerzoek", "invulling", "oefeningen"],
       },
     },
     // De lange lijn, per week. Alleen gevuld als de coach het blokplan maakt

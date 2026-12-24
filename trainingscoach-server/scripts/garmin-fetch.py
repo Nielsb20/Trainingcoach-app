@@ -51,6 +51,22 @@ SERVER_URL = os.environ.get("TRAININGSCOACH_URL", "http://localhost:3001")
 TOKEN_DIR = os.path.expanduser("~/.garminconnect")
 ENV_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env")
 
+# De server zet deze sleutel klaar in zijn datamap zodra er een wachtwoord op de
+# app zit. Zo werkt dit script door zonder dat het wachtwoord in een bestand staat.
+SLEUTEL_FILE = os.path.join(os.path.dirname(ENV_FILE), "data", "app-sleutel")
+
+
+def app_sleutel():
+    """De sleutel voor scripts, of None als de app geen wachtwoord heeft."""
+    uit_omgeving = os.environ.get("TRAININGSCOACH_SLEUTEL")
+    if uit_omgeving:
+        return uit_omgeving.strip()
+    try:
+        with open(SLEUTEL_FILE) as f:
+            return f.read().strip() or None
+    except OSError:
+        return None
+
 
 def load_env_file():
     """
@@ -630,10 +646,11 @@ def collect_weight(client, start, end):
 
 
 def post(path, payload):
+    sleutel = app_sleutel()
     req = urllib.request.Request(
         f"{SERVER_URL}{path}",
         data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", **({"X-App-Sleutel": sleutel} if sleutel else {})},
         method="POST",
     )
     try:
@@ -647,6 +664,10 @@ def post(path, payload):
             detail = detail.get("details") or detail.get("error") or ""
         except Exception:
             detail = ""
+        if err.code == 401:
+            fail(f"de app zit op slot en de sleutel ontbreekt of klopt niet (HTTP 401 op {path}).",
+                 f"De sleutel hoort in {SLEUTEL_FILE} te staan. Staat hij ergens anders,\n"
+                 "        zet hem dan in de omgevingsvariabele TRAININGSCOACH_SLEUTEL.")
         fail(f"de server wees {path} af (HTTP {err.code}){': ' + detail if detail else ''}.",
              "De server draait dus wel. Controleer of hij de laatste versie draait:\n"
              "        cd ~/Trainingcoach-app && git pull && pm2 restart trainingscoach")

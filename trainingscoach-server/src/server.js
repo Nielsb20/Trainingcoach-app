@@ -16,8 +16,8 @@ const app = express();
  * CORS is off by default, and that is a security decision rather than an
  * oversight.
  *
- * This server has no authentication: anything that can reach it can read and
- * delete a full training history. `cors()` with no options answers every origin
+ * The password is optional, and without one anything that can reach this server
+ * can read and delete a full training history. `cors()` with no options answers every origin
  * with `Access-Control-Allow-Origin: *`, which means any web page you happen to
  * visit while on the same network could read that history straight out of your
  * browser.
@@ -40,6 +40,13 @@ if (corsOrigin) {
   console.log(`[cors] toegestaan vanaf: ${corsOrigin}`);
 }
 
+// Vóór het inlezen van de inhoud: wie niet binnen mag hoeft ook geen 250 MB te
+// kunnen sturen.
+app.use("/api", require("./lib/slot").bewaker);
+
+// Een back-up bevat elke rit met zijn verloop en groeit dus door. Boven de tien
+// megabyte weigerde de server hem, precies op de dag dat je hem nodig hebt.
+app.use("/api/import", express.json({ limit: "250mb" }));
 app.use(express.json({ limit: "10mb" })); // GPX-derived profiles + bulk imports can be sizeable
 
 const { router: schemaRoutes } = require("./routes/schema");
@@ -58,6 +65,7 @@ const sessionDetailRoutes = require("./routes/sessionDetail");
 const scheduler = require("./lib/scheduler");
 const { router: stravaRoutes } = require("./routes/strava");
 
+app.use("/api/slot", require("./routes/slot"));
 app.use("/api/schema", schemaRoutes);
 app.use("/api/workout-logs", workoutLogRoutes);
 app.use("/api/cardio-logs", cardioLogRoutes);

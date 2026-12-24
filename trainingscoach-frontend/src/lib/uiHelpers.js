@@ -25,3 +25,6 @@ export function timeOfDayLabel(id) {
   const map = { ochtend: "Ochtend", middag: "Middag", avond: "Avond" };
   return map[id] || null;
 }
+
+/** Een getal zoals we het in het Nederlands schrijven: 33,7 in plaats van 33.7. */
+export const komma = (n) => String(n).replace(".", ",");
