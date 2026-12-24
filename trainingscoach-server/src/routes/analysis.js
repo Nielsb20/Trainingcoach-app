@@ -51,8 +51,8 @@ router.get("/zones", (req, res) => {
       available: false,
       reason:
         metric === "power"
-          ? "Vul je FTP in bij Schema → Persoonlijk profiel om vermogenszones te berekenen."
-          : "Vul je max. hartslag in bij Schema → Persoonlijk profiel om hartslagzones te berekenen.",
+          ? "Vul je FTP in bij Instellingen → Schema en profiel om vermogenszones te berekenen."
+          : "Vul je max. hartslag in bij Instellingen → Schema en profiel om hartslagzones te berekenen.",
       zones: null,
       weken: [],
     });

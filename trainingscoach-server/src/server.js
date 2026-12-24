@@ -40,6 +40,9 @@ if (corsOrigin) {
   console.log(`[cors] toegestaan vanaf: ${corsOrigin}`);
 }
 
+// Een back-up bevat elke rit met zijn verloop en groeit dus door. Boven de tien
+// megabyte weigerde de server hem, precies op de dag dat je hem nodig hebt.
+app.use("/api/import", express.json({ limit: "250mb" }));
 app.use(express.json({ limit: "10mb" })); // GPX-derived profiles + bulk imports can be sizeable
 
 const { router: schemaRoutes } = require("./routes/schema");

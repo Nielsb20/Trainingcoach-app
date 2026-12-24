@@ -171,6 +171,9 @@ async function importActivity(activityId, { source = "strava", force = false } =
   let replaced = null;
   if (existing) {
     db.prepare("DELETE FROM cardio_logs WHERE id = ?").run(existing.id);
+    // De geplande training die ermee was afgevinkt gaat mee naar de nieuwe rij.
+    db.prepare("UPDATE planned_sessions SET completed_cardio_log_id = ? WHERE completed_cardio_log_id = ?")
+      .run(session.id, existing.id);
     replaced = existing.id;
   }
 
@@ -208,6 +211,8 @@ router.post("/webhook", (req, res) => {
 
   if (event.aspect_type === "delete") {
     const logId = `strava-${activityId}`;
+    db.prepare("UPDATE planned_sessions SET completed_cardio_log_id = NULL, status = 'gepland' WHERE completed_cardio_log_id = ?")
+      .run(logId);
     db.prepare("DELETE FROM cardio_logs WHERE id = ?").run(logId);
     db.prepare("DELETE FROM strava_imported_activities WHERE strava_activity_id = ?").run(activityId);
     console.log(`[strava] activiteit ${activityId} verwijderd`);

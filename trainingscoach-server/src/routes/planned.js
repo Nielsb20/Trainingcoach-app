@@ -496,7 +496,8 @@ router.get("/", (req, res) => {
  * same conflict handling, same respect for locked sessions, no second code
  * path that could drift out of step.
  */
-function createProposalsFromCoachEntry(coachEntryId) {
+// In één transactie: gaat het halverwege mis, dan staan de vorige voorstellen er nog.
+const createProposalsFromCoachEntry = db.transaction((coachEntryId) => {
   const entry = db.prepare("SELECT * FROM coach_history WHERE id = ?").get(coachEntryId);
   if (!entry) throw new Error("Coachantwoord niet gevonden.");
   if (!entry.cardio_voorstel_json) return { created: [], skipped: [], waarschuwingen: [], nieuw: 0, wijzigingen: 0, cardio: 0, kracht: 0 };
@@ -508,6 +509,10 @@ function createProposalsFromCoachEntry(coachEntryId) {
     ...cardioProposals.map((p) => ({ ...p, discipline: "cardio", label: p.type })),
     ...strengthProposals.map((p) => ({ ...p, discipline: "kracht", label: p.schemaDag })),
   ];
+
+  // Een antwoord zonder voorstellen vervangt niets. Een automatische ronde die
+  // "laat maar staan" zegt, gooide anders weg wat je nog moest bekijken.
+  if (proposals.length === 0) return { created: [], skipped: [], waarschuwingen: [], nieuw: 0, wijzigingen: 0, cardio: 0, kracht: 0 };
 
   // Older proposals you never acted on are superseded by this newer advice.
   // Accepted plans, history and explicit declines are left alone.
@@ -533,6 +538,8 @@ function createProposalsFromCoachEntry(coachEntryId) {
   const existingOnDate = db.prepare(
     "SELECT * FROM planned_sessions WHERE date = ? AND status = 'gepland' AND discipline = ?"
   );
+
+  const bestaat = db.prepare("SELECT 1 FROM planned_sessions WHERE id = ?");
 
   const created = [];
   const skipped = [];
@@ -594,6 +601,12 @@ function createProposalsFromCoachEntry(coachEntryId) {
     }
 
     const id = `plan-${coachEntryId}-${i}`;
+    // Hetzelfde antwoord nog eens in de planning zetten: wat je al hebt
+    // aangenomen, afgewezen of gedaan blijft zoals het is.
+    if (bestaat.get(id)) {
+      skipped.push({ dag: p.dag, datum: date, reden: "dit voorstel heb je al behandeld" });
+      return;
+    }
     // Modeluitvoer, dus allebei door de poort: een ondersoort die niet bestaat
     // wordt weggelaten, en een blokkenstructuur die niet klopt eveneens. Beter
     // geen label en geen bestand dan een verzonnen label en een bestand dat
@@ -635,7 +648,7 @@ function createProposalsFromCoachEntry(coachEntryId) {
     cardio: created.filter((c) => c.discipline === "cardio").length,
     kracht: created.filter((c) => c.discipline === "kracht").length,
   };
-}
+});
 
 router.post("/from-coach", (req, res) => {
   try {
@@ -828,7 +841,7 @@ router.post("/from-schema", (req, res) => {
 
   if (strengthDays.length === 0 && cardioDays.length === 0) {
     return res.status(400).json({
-      error: "Er staan nog geen vaste dagen in je schema. Vink bij Schema per trainingsdag de weekdag(en) aan.",
+      error: "Er staan nog geen vaste dagen in je schema. Vink bij Instellingen → Schema en profiel per trainingsdag de weekdag(en) aan.",
     });
   }
 

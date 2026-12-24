@@ -36,7 +36,15 @@ router.get("/backups", (req, res) => {
 // the original Claude-artifact prototype's "Exporteer alles (JSON)" export)
 router.post("/import", (req, res) => {
   const data = req.body;
-  const { router: schemaRouter } = require("./schema"); // ensures module is loaded
+  const { herstelRuweTabellen, writeVoorHerstel } = require("../lib/backup");
+  const { repairOrphanedCompletions } = require("../db/db");
+
+  // Terugzetten begint met alles leeggooien. Een verkeerd bestand, of een
+  // verzoek zonder inhoud, wiste daardoor je hele geschiedenis en meldde dan
+  // dat het gelukt was.
+  if (!data?.schema || !Array.isArray(data.schema.days) || !Array.isArray(data.workoutLogs) || !Array.isArray(data.cardioLogs)) {
+    return res.status(400).json({ error: "Dit is geen back-up van deze app. Er is niets veranderd." });
+  }
 
   const restore = db.transaction(() => {
     db.exec("DELETE FROM workout_log_sets; DELETE FROM workout_log_exercises; DELETE FROM workout_logs;");
@@ -71,6 +79,9 @@ router.post("/import", (req, res) => {
       s.profile?.ftp ?? null,
       s.profile?.thresholdPaceSecPerKm ?? null
     );
+    if (s.profile?.stravaSportTypeMeans) {
+      db.prepare("UPDATE profile SET strava_sport_type_means = ? WHERE id = 1").run(s.profile.stravaSportTypeMeans);
+    }
 
     const insertWorkout = db.prepare(
       "INSERT INTO workout_logs (id, date, time_of_day, day_id, day_name, notes, rpe, duration_min) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
@@ -96,6 +107,7 @@ router.post("/import", (req, res) => {
       "avg_hr", "max_hr", "avg_power", "max_power", "weighted_avg_power", "avg_cadence", "max_cadence",
       "elevation_gain_m", "elevation_loss_m", "pace", "calories", "notes", "profile_json", "source",
       "sub_type", "surface", "hr_histogram_json", "power_histogram_json", "power_curve_json",
+      "gear_id", "gear_name", "route_polyline",
     ];
     const insertCardio = db.prepare(`INSERT INTO cardio_logs (${cardioCols.join(", ")}) VALUES (${cardioCols.map(() => "?").join(", ")})`);
     (data.cardioLogs || []).forEach((c) => {
@@ -105,7 +117,8 @@ router.post("/import", (req, res) => {
         c.avg_cadence ?? null, c.max_cadence ?? null, c.elevation_gain_m ?? null, c.elevation_loss_m ?? null,
         c.pace ?? null, c.calories ?? null, c.notes ?? null, c.profile ? JSON.stringify(c.profile) : null, c.source || "import",
         c.subType ?? null, c.surface ?? null,
-        c.hr_histogram_json ?? null, c.power_histogram_json ?? null, c.power_curve_json ?? null
+        c.hr_histogram_json ?? null, c.power_histogram_json ?? null, c.power_curve_json ?? null,
+        c.gear_id ?? null, c.gear_name ?? null, c.route_polyline ?? null
       );
     });
 
@@ -152,7 +165,7 @@ router.post("/import", (req, res) => {
     (data.schemaProposals || []).forEach((p) => insertProposal.run(...proposalCols.map((c) => p[c] ?? null)));
 
     const insertCoach = db.prepare(
-      "INSERT INTO coach_history (id, date, question, analyse, tips_json, waarschuwing, cardio_voorstel_json, raw_feedback) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+      "INSERT INTO coach_history (id, date, question, analyse, tips_json, waarschuwing, cardio_voorstel_json, raw_feedback, kracht_voorstel_json, trigger_type, trigger_reason, blokplan_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
     );
     (data.coachHistory || []).forEach((c) =>
       insertCoach.run(
@@ -160,14 +173,21 @@ router.post("/import", (req, res) => {
         c.tips ? JSON.stringify(c.tips) : (c.tips_json ?? null),
         c.waarschuwing ?? null,
         c.cardioVoorstel ? JSON.stringify(c.cardioVoorstel) : (c.cardio_voorstel_json ?? null),
-        c.feedback ?? c.rawFeedback ?? c.raw_feedback ?? null
+        c.feedback ?? c.rawFeedback ?? c.raw_feedback ?? null,
+        c.kracht_voorstel_json ?? null, c.trigger_type ?? "handmatig", c.trigger_reason ?? null, c.blokplan_json ?? null
       )
     );
+
+    // Planning, herstel en Strava-koppelingen. Een back-up van vóór deze versie
+    // heeft ze niet; dan blijft staan wat er staat.
+    herstelRuweTabellen(data.tabellen);
   });
 
   try {
+    const vorigeStand = writeVoorHerstel();
     restore();
-    res.json({ ok: true });
+    repairOrphanedCompletions();
+    res.json({ ok: true, vorigeStand });
   } catch (err) {
     res.status(500).json({ error: "Kon back-up niet herstellen", details: err.message });
   }

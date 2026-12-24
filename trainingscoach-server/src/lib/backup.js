@@ -30,6 +30,47 @@ const KEEP_BACKUPS = Number(process.env.BACKUP_KEEP_DAYS) || 30;
 const BACKUP_AFTER_HOUR = 3;
 
 const FILENAME_PREFIX = "trainingscoach-backup-";
+const VOOR_HERSTEL_PREFIX = "trainingscoach-voor-herstel-";
+
+/**
+ * Tabellen die rij voor rij meegaan, met de kolommen zoals ze zijn. Een nieuwe
+ * kolom komt zo vanzelf in de back-up. De Strava-sleutels staan er bewust niet
+ * bij: dit bestand download je en bewaar je ergens, en opnieuw koppelen kost
+ * één klik.
+ */
+const RUWE_TABELLEN = [
+  "planned_sessions", "wellness_logs", "coach_automation", "session_feedback",
+  "strava_gear", "strava_imported_activities", "strava_uploads",
+];
+
+/** Het bestand voor Strava is binair; in JSON gaat het als base64. */
+function ruweTabellen() {
+  return Object.fromEntries(
+    RUWE_TABELLEN.map((tabel) => [
+      tabel,
+      db.prepare(`SELECT * FROM ${tabel}`).all().map((rij) =>
+        Object.fromEntries(
+          Object.entries(rij).map(([k, v]) => [k, Buffer.isBuffer(v) ? { base64: v.toString("base64") } : v])
+        )
+      ),
+    ])
+  );
+}
+
+/** Zet de ruwe tabellen terug die in de back-up staan; de rest blijft zoals hij is. */
+function herstelRuweTabellen(tabellen = {}) {
+  RUWE_TABELLEN.filter((tabel) => Array.isArray(tabellen[tabel])).forEach((tabel) => {
+    const bekend = new Set(db.prepare(`PRAGMA table_info(${tabel})`).all().map((k) => k.name));
+    db.prepare(`DELETE FROM ${tabel}`).run();
+    tabellen[tabel].forEach((rij) => {
+      // Alleen kolommen die hier bestaan: de namen komen uit een bestand.
+      const kolommen = Object.keys(rij).filter((k) => bekend.has(k));
+      db.prepare(
+        `INSERT INTO ${tabel} (${kolommen.join(", ")}) VALUES (${kolommen.map(() => "?").join(", ")})`
+      ).run(...kolommen.map((k) => (rij[k]?.base64 !== undefined ? Buffer.from(rij[k].base64, "base64") : rij[k])));
+    });
+  });
+}
 
 /**
  * Builds the full backup payload.
@@ -58,10 +99,14 @@ function buildBackup() {
       hr_histogram_json: row.hr_histogram_json,
       power_histogram_json: row.power_histogram_json,
       power_curve_json: row.power_curve_json,
+      gear_id: row.gear_id,
+      gear_name: row.gear_name,
+      route_polyline: row.route_polyline,
     })),
     events: db.prepare("SELECT * FROM events ORDER BY date ASC").all().map(serializeEvent),
     weightLogs: db.prepare("SELECT * FROM weight_logs ORDER BY date ASC").all().map(serializeWeightLog),
     coachHistory: db.prepare("SELECT * FROM coach_history ORDER BY date DESC").all(),
+    tabellen: ruweTabellen(),
     exportedAt: new Date().toISOString(),
   };
 }
@@ -91,19 +136,40 @@ function pruneBackups(keep = KEEP_BACKUPS) {
 }
 
 /**
- * Writes today's snapshot. Overwrites an existing one for the same day, so a
- * restart cannot produce a second file for one date.
- *
  * Written to a temporary file and then renamed: a crash halfway through a
  * multi-megabyte write would otherwise leave truncated JSON behind, and a
  * backup that cannot be parsed is worse than an obviously missing one.
  */
-function writeBackup(dateStr = calc.todayStr()) {
+function schrijfSnapshot(target) {
   fs.mkdirSync(BACKUP_DIR, { recursive: true });
-  const target = backupPathFor(dateStr);
   const temp = `${target}.tmp`;
   fs.writeFileSync(temp, JSON.stringify(buildBackup()));
   fs.renameSync(temp, target);
+}
+
+/**
+ * Wat er stond vlak voor je een back-up terugzette, zodat ook dat ongedaan te
+ * maken is. Een eigen naam, dus de nachtelijke back-up overschrijft hem niet en
+ * ruimt hem niet op. Alleen de laatste vijf blijven staan.
+ */
+function writeVoorHerstel(now = new Date()) {
+  const naam = `${VOOR_HERSTEL_PREFIX}${now.toISOString().replace(/[:.]/g, "-")}.json`;
+  schrijfSnapshot(path.join(BACKUP_DIR, naam));
+  fs.readdirSync(BACKUP_DIR)
+    .filter((f) => f.startsWith(VOOR_HERSTEL_PREFIX) && f.endsWith(".json"))
+    .sort()
+    .slice(0, -5)
+    .forEach((f) => fs.unlinkSync(path.join(BACKUP_DIR, f)));
+  return naam;
+}
+
+/**
+ * Writes today's snapshot. Overwrites an existing one for the same day, so a
+ * restart cannot produce a second file for one date.
+ */
+function writeBackup(dateStr = calc.todayStr()) {
+  const target = backupPathFor(dateStr);
+  schrijfSnapshot(target);
   const removed = pruneBackups();
   return { file: path.basename(target), path: target, bytes: fs.statSync(target).size, removed };
 }
@@ -121,6 +187,8 @@ function isBackupDue(now = new Date()) {
 
 module.exports = {
   buildBackup,
+  herstelRuweTabellen,
+  writeVoorHerstel,
   writeBackup,
   listBackups,
   pruneBackups,
