@@ -239,6 +239,21 @@ describe("Ritscherm", () => {
     expect(storedRide()).toBeNull();
   });
 
+  it("toont en bewaart de hartslag van een band die aan de trainer hangt", async () => {
+    const sim = installFakeTrainer(window, { strap: true });
+    const opslaan = vi.spyOn(api, "saveTrainerRide").mockResolvedValue({ id: "x" });
+    render(<ErgRit ftp={250} onClose={vi.fn()} onSaved={vi.fn()} />);
+    await klik(/Verbind je trainer/);
+    await klik(/^Start$/);
+    sim.pedalling = true;
+    await rij(sim, 70);
+    expect(screen.getByText("141")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Hartslagmeter koppelen/ })).toBeNull();
+    await klik(/Stop/);
+    await klik(/Rit opslaan/);
+    expect(opslaan.mock.calls[0][0].samples.at(-1)[3]).toBe(141);
+  });
+
   it("laat zich bedienen met de rechter Zwift Click", async () => {
     const sim = installFakeTrainer();
     render(<ErgRit plan={plan} ftp={250} onClose={vi.fn()} onSaved={vi.fn()} />);

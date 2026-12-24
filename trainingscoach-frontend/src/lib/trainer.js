@@ -131,7 +131,7 @@ export class Trainer {
     this.device = await navigator.bluetooth.requestDevice({
       // By name as well, because not every firmware advertises the service.
       filters: [{ services: [FTMS] }, { namePrefix: "KICKR" }, { namePrefix: "Wahoo" }],
-      optionalServices: [FTMS, CYCLING_POWER],
+      optionalServices: [FTMS, CYCLING_POWER, HEART_RATE],
     });
     this.device.addEventListener("gattserverdisconnected", this.onDisconnect);
     this.onStatus("verbinden");
@@ -190,6 +190,19 @@ export class Trainer {
       await measurement.startNotifications();
     } catch {
       /* only a fallback for cadence */
+    }
+
+    // A strap paired with the trainer itself is passed on. Some put it in the
+    // bike data above, others offer it as a heart rate service of their own.
+    try {
+      const strap = await (await server.getPrimaryService(HEART_RATE)).getCharacteristic(HEART_RATE_MEASUREMENT);
+      strap.addEventListener("characteristicvaluechanged", (e) => {
+        const hr = parseHeartRate(e.target.value);
+        if (hr) this.onData({ hr });
+      });
+      await strap.startNotifications();
+    } catch {
+      /* no strap behind this trainer */
     }
 
     const control = await service.getCharacteristic(CONTROL_POINT);

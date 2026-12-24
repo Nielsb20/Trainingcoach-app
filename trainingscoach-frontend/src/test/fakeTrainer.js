@@ -5,7 +5,7 @@
  * commands that overlap raise the error Chrome would. Self-contained, so it can
  * also be injected into a real browser as a string.
  */
-export function installFakeTrainer(target = window, { cadenceIn = "ftms" } = {}) {
+export function installFakeTrainer(target = window, { cadenceIn = "ftms", strap = false } = {}) {
   const log = [];
   const sim = { log, target: null, control: false, pedalling: false, silent: false, unreachable: false };
 
@@ -24,6 +24,7 @@ export function installFakeTrainer(target = window, { cadenceIn = "ftms" } = {})
     const data = characteristic();
     const crank = characteristic();
     const status = characteristic();
+    const heart = characteristic();
     const range = characteristic({ readValue: async () => new DataView(new Uint8Array([0, 0, 0x08, 0x07, 1, 0]).buffer) });
     const control = characteristic({
       writeValueWithResponse: async (value) => {
@@ -45,6 +46,7 @@ export function installFakeTrainer(target = window, { cadenceIn = "ftms" } = {})
     return {
       0x1826: { 0x2ad2: data, 0x2ad9: control, 0x2ada: status, 0x2ad8: range },
       0x1818: { 0x2a63: crank },
+      ...(strap && { 0x180d: { 0x2a37: heart } }),
     };
   };
 
@@ -78,6 +80,7 @@ export function installFakeTrainer(target = window, { cadenceIn = "ftms" } = {})
     services[0x1826][0x2ad2].emit(cadenceIn === "ftms"
       ? [0x44, 0, 0xb8, 0x0b, (rpm * 2) & 0xff, (rpm * 2) >> 8, ...w]
       : [0x40, 0, 0xb8, 0x0b, ...w]);
+    if (strap) services[0x180d][0x2a37].emit([0, 141]);
     if (sim.pedalling) { revs = (revs + 3) & 0xffff; ticks = (ticks + 2048) & 0xffff; }
     services[0x1818][0x2a63].emit([0x20, 0, ...w, revs & 0xff, revs >> 8, ticks & 0xff, ticks >> 8]);
   };

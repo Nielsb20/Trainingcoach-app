@@ -330,7 +330,7 @@ export default function ErgRit({ plan = null, ftp, onClose, onSaved }) {
         </p>
       )}
       <div className="tc-actionbar" style={{ gap: 8, flexWrap: "wrap" }}>
-        {!hartslag && (
+        {!hartslag && ride.current("hr", now) === null && (
           <button className="tc-btn tc-btn-ghost tc-btn-sm" onClick={verbindHartslag}><HeartPulse size={14} /> Hartslagmeter koppelen</button>
         )}
         {!knoppen && (
