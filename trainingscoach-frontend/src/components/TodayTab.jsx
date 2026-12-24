@@ -3,6 +3,7 @@ import { Bike, Check, ChevronRight, Dumbbell, Loader2, Minus, Moon, RefreshCw, S
 import * as api from "../api/client";
 import { herstelOverzicht } from "../lib/recovery";
 import { krachtBezig } from "../lib/krachtsessie";
+import { kleurVan } from "../lib/kleuren";
 import { todayStr, formatDateNL, daysUntil, computeHrZones, computeTrainingLoadSeries, baseSportOf } from "../lib/calculations";
 import {
   afstandVan, belastingPerDag, dagenRust, dagenTussen, duur, fietsweken, getal, laatsteRit, langsteRit, langsteSinds,
@@ -364,11 +365,6 @@ function LaatsteRit({ rit, onOpen }) {
     </Tegel>
   );
 }
-
-// De kleur hoort bij de sport, niet bij de plaats in de lijst: zo blijft
-// fietsen oranje, ook in een maand waarin je vooral kracht deed.
-const SPORTKLEUR = { Fietsen: "#d98a1f", Kracht: "#9a7bea", Wandelen: "#1fa595", Hardlopen: "#4b86e8", Zwemmen: "#d0559a" };
-const kleurVan = (sport) => SPORTKLEUR[sport] || "#8b97b5";
 
 function PerSport({ cardioLogs, workoutLogs, vandaag, evenement }) {
   const sporten = useMemo(() => perSport(cardioLogs, workoutLogs, vandaag), [cardioLogs, workoutLogs, vandaag]);

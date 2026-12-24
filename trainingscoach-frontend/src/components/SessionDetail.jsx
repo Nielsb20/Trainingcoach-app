@@ -5,9 +5,9 @@ import {
 } from "recharts";
 import { X, Loader2, MessageCircle, TrendingDown, Flag, RefreshCw } from "lucide-react";
 import * as api from "../api/client";
+import { AS, KLEUR, RASTER, TOOLTIP } from "../lib/kleuren";
 import { formatDateNL, subTypesFor, surfacesFor } from "../lib/calculations";
 
-const ZONE_COLORS = ["#4FA8A0", "#5B8FBF", "#8C86C9", "#C97A3F", "#B85C5C", "#8C4A4A", "#6B3A3A"];
 
 const formatDuration = (min) => {
   if (!min) return "–";
@@ -228,14 +228,14 @@ export default function SessionDetail({ sessionId, onClose }) {
             <div className="tc-chart-wrap">
               <ResponsiveContainer width="100%" height={220}>
                 <LineChart data={sessie.profile}>
-                  <CartesianGrid stroke="#2E363D" strokeDasharray="3 3" />
-                  <XAxis dataKey="tMin" stroke="#8B949B" fontSize={11} unit="m" />
-                  <YAxis yAxisId="hr" stroke="#C97A3F" fontSize={12} domain={["auto", "auto"]} />
-                  <YAxis yAxisId="pw" orientation="right" stroke="#8C86C9" fontSize={12} domain={["auto", "auto"]} />
-                  <Tooltip contentStyle={{ background: "#1C2227", border: "1px solid #2E363D", color: "#E8E6E1" }} />
+                  <CartesianGrid stroke={RASTER} strokeDasharray="3 3" />
+                  <XAxis dataKey="tMin" stroke={AS} fontSize={11} unit="m" />
+                  <YAxis yAxisId="hr" stroke={KLEUR.oranje} fontSize={12} domain={["auto", "auto"]} />
+                  <YAxis yAxisId="pw" orientation="right" stroke={KLEUR.paars} fontSize={12} domain={["auto", "auto"]} />
+                  <Tooltip contentStyle={TOOLTIP} />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Line yAxisId="hr" type="monotone" dataKey="gemHartslag" stroke="#C97A3F" strokeWidth={2} dot={false} name="Hartslag" connectNulls />
-                  <Line yAxisId="pw" type="monotone" dataKey="gemVermogen" stroke="#8C86C9" strokeWidth={2} dot={false} name="Vermogen" connectNulls />
+                  <Line yAxisId="hr" type="monotone" dataKey="gemHartslag" stroke={KLEUR.oranje} strokeWidth={2} dot={false} name="Hartslag" connectNulls />
+                  <Line yAxisId="pw" type="monotone" dataKey="gemVermogen" stroke={KLEUR.paars} strokeWidth={2} dot={false} name="Vermogen" connectNulls />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -250,12 +250,12 @@ export default function SessionDetail({ sessionId, onClose }) {
               <div className="tc-chart-wrap">
                 <ResponsiveContainer width="100%" height={170}>
                   <BarChart data={zones.hartslag} layout="vertical">
-                    <CartesianGrid stroke="#2E363D" strokeDasharray="3 3" />
-                    <XAxis type="number" stroke="#8B949B" fontSize={11} unit="m" />
-                    <YAxis type="category" dataKey="naam" stroke="#8B949B" fontSize={11} width={95} />
-                    <Tooltip contentStyle={{ background: "#1C2227", border: "1px solid #2E363D", color: "#E8E6E1" }}
+                    <CartesianGrid stroke={RASTER} strokeDasharray="3 3" />
+                    <XAxis type="number" stroke={AS} fontSize={11} unit="m" />
+                    <YAxis type="category" dataKey="naam" stroke={AS} fontSize={11} width={95} />
+                    <Tooltip contentStyle={TOOLTIP}
                       formatter={(v) => [`${v} min`, "tijd"]} />
-                    <Bar dataKey="minuten" fill="#C97A3F" />
+                    <Bar dataKey="minuten" fill={KLEUR.oranje} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -346,11 +346,11 @@ export default function SessionDetail({ sessionId, onClose }) {
             <div className="tc-chart-wrap">
               <ResponsiveContainer width="100%" height={180}>
                 <LineChart data={vermogenscurve}>
-                  <CartesianGrid stroke="#2E363D" strokeDasharray="3 3" />
-                  <XAxis dataKey="label" stroke="#8B949B" fontSize={11} />
-                  <YAxis stroke="#8B949B" fontSize={12} unit="W" />
-                  <Tooltip contentStyle={{ background: "#1C2227", border: "1px solid #2E363D", color: "#E8E6E1" }} />
-                  <Line type="monotone" dataKey="watt" stroke="#8C86C9" strokeWidth={2} dot={{ r: 3 }} name="Watt" />
+                  <CartesianGrid stroke={RASTER} strokeDasharray="3 3" />
+                  <XAxis dataKey="label" stroke={AS} fontSize={11} />
+                  <YAxis stroke={AS} fontSize={12} unit="W" />
+                  <Tooltip contentStyle={TOOLTIP} />
+                  <Line type="monotone" dataKey="watt" stroke={KLEUR.paars} strokeWidth={2} dot={{ r: 3 }} name="Watt" />
                 </LineChart>
               </ResponsiveContainer>
             </div>

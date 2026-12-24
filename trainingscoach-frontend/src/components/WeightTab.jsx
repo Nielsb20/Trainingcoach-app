@@ -3,8 +3,10 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { Plus } from "lucide-react";
 import ConfirmDeleteButton from "./shared/ConfirmDeleteButton";
 import CollapsibleCard from "./shared/CollapsibleCard";
+import CijferTegels from "./shared/CijferTegels";
 import { todayStr, formatDateNL } from "../lib/calculations";
 import { uid } from "../lib/uiHelpers";
+import { AS, KLEUR, RASTER, TOOLTIP } from "../lib/kleuren";
 
 export default function WeightTab({ weightLogs, addWeightLog, deleteWeightLog }) {
   const [date, setDate] = useState(todayStr());
@@ -52,29 +54,33 @@ export default function WeightTab({ weightLogs, addWeightLog, deleteWeightLog })
       ) : (
         <>
           {latest && (
-            <div className="tc-chiprow">
-              <span className="tc-hint-badge tc-badge-event">Laatste log: {latest.weight_kg} kg ({formatDateNL(latest.date)})</span>
-              {latest.body_fat_pct != null && <span className="tc-hint-badge tc-badge-event">{(Math.round(latest.body_fat_pct * 10) / 10).toFixed(1)}% vet</span>}
-            </div>
+            <CijferTegels tegels={[
+              { kleur: "paars", titel: "Laatste meting", waarde: latest.weight_kg, eenheid: "kg", tekst: formatDateNL(latest.date) },
+              latest.body_fat_pct != null && {
+                kleur: "blauw", titel: "Vetpercentage", waarde: (Math.round(latest.body_fat_pct * 10) / 10).toFixed(1), eenheid: "%",
+              },
+            ]} />
           )}
+          <div className="tc-duo">
           <div className="tc-chart-wrap">
-            <ResponsiveContainer width="100%" height={220}>
+            <ResponsiveContainer width="100%" height={280}>
               <LineChart data={chartData}>
-                <CartesianGrid stroke="#2E363D" strokeDasharray="3 3" />
+                <CartesianGrid stroke={RASTER} strokeDasharray="3 3" />
                 {/* Zonder ondergrens voor de tussenruimte schreef recharts drie
                     maanden aan datums over elkaar heen. */}
-                <XAxis dataKey="label" stroke="#8B949B" fontSize={11} minTickGap={28} interval="preserveStartEnd" />
-                <YAxis yAxisId="gewicht" stroke="#8C86C9" fontSize={12} unit="kg" domain={["auto", "auto"]} />
-                {hasBodyFat && <YAxis yAxisId="vet" orientation="right" stroke="#7FA65C" fontSize={12} unit="%" domain={["auto", "auto"]} />}
-                <Tooltip contentStyle={{ background: "#1C2227", border: "1px solid #2E363D", color: "#E8E6E1" }} />
+                <XAxis dataKey="label" stroke={AS} fontSize={11} minTickGap={28} interval="preserveStartEnd" />
+                <YAxis yAxisId="gewicht" stroke={KLEUR.paars} fontSize={12} unit="kg" domain={["auto", "auto"]} />
+                {hasBodyFat && <YAxis yAxisId="vet" orientation="right" stroke={KLEUR.blauw} fontSize={12} unit="%" domain={["auto", "auto"]} />}
+                <Tooltip contentStyle={TOOLTIP} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Line yAxisId="gewicht" type="monotone" dataKey="gewicht" stroke="#8C86C9" strokeWidth={2} dot={{ fill: "#8C86C9", r: 3 }} name="Gewicht (kg)" connectNulls />
+                <Line yAxisId="gewicht" type="monotone" dataKey="gewicht" stroke={KLEUR.paars} strokeWidth={2} dot={{ fill: KLEUR.paars, r: 3 }} name="Gewicht (kg)" connectNulls />
                 {hasBodyFat && (
-                  <Line yAxisId="vet" type="monotone" dataKey="vetpercentage" stroke="#7FA65C" strokeWidth={2} dot={{ fill: "#7FA65C", r: 3 }} name="Vetpercentage (%)" connectNulls />
+                  <Line yAxisId="vet" type="monotone" dataKey="vetpercentage" stroke={KLEUR.blauw} strokeWidth={2} dot={{ fill: KLEUR.blauw, r: 3 }} name="Vetpercentage (%)" connectNulls />
                 )}
               </LineChart>
             </ResponsiveContainer>
           </div>
+          <div className="tc-tabel-tegel">
           <table className="tc-table">
             <thead><tr><th>Datum</th><th>Gewicht</th><th>Vet%</th><th></th></tr></thead>
             <tbody>
@@ -93,6 +99,8 @@ export default function WeightTab({ weightLogs, addWeightLog, deleteWeightLog })
               {alleRijen ? `Toon alleen de laatste ${RIJEN_INGEKLAPT}` : `Toon alle ${nieuwsteEerst.length} metingen`}
             </button>
           )}
+          </div>
+          </div>
         </>
       )}
 
