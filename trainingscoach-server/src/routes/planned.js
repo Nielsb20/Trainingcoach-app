@@ -555,8 +555,11 @@ function createProposalsFromCoachEntry(coachEntryId) {
     const genoemdeDag = mismatch ? opVasteWeekdag(coachDatum, [mismatch.genoemd]) : coachDatum;
     // Een krachtdag met een vaste weekdag gaat daarna naar die weekdag, wat de
     // coach ook schreef. De prompt vraagt dat al, maar het model hield zich er
-    // niet altijd aan; hier kan het niet meer misgaan.
-    const date = p.discipline === "kracht"
+    // niet altijd aan; hier kan het niet meer misgaan. Behalve als je zelf om
+    // die dag vroeg: dan is het een extra training en geen vergissing. Een
+    // automatische ronde heeft geen vraag, dus daar telt opVerzoek niet.
+    const opVerzoek = p.opVerzoek === true && !!entry.question;
+    const date = p.discipline === "kracht" && !opVerzoek
       ? opVasteWeekdag(genoemdeDag, vasteDagen.get(String(p.schemaDag || "").trim().toLowerCase()) || [])
       : genoemdeDag;
 

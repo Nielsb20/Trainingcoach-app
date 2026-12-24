@@ -75,4 +75,22 @@ assert.strictEqual(r2.created.find((c) => c.type === "Hardlopen").date, iso(za2)
 assert.ok(r2.waarschuwingen.some((w) => /weekdag is aangehouden/.test(w.melding)));
 console.log("  ok  'vrijdag' met de datum van zaterdag wordt vrijdag, ook bij cardio; een kloppende combinatie blijft staan");
 
+console.log("\nzelf om een andere dag gevraagd");
+const voorstel = JSON.stringify([{ dag: `zaterdag ${iso(za)}`, schemaDag: "Vrijdag", opVerzoek: true, invulling: "licht", oefeningen: [] }]);
+const zetNeer = db.prepare(
+  "INSERT INTO coach_history (id, date, question, cardio_voorstel_json, kracht_voorstel_json) VALUES (?, ?, ?, '[]', ?)"
+);
+// Op de vaste vrijdag staat al een krachttraining; die mag niet vervangen worden.
+db.prepare(
+  "INSERT INTO planned_sessions (id, date, type, description, status, discipline) VALUES ('vast', ?, 'Vrijdag', 'vol', 'gepland', 'kracht')"
+).run(iso(vr));
+zetNeer.run("c3", new Date().toISOString(), "Ik wil zaterdag een krachtblokje doen", voorstel);
+const r3 = createProposalsFromCoachEntry("c3");
+assert.strictEqual(r3.created[0].date, iso(za));
+assert.strictEqual(r3.created[0].soort, "nieuw");
+assert.strictEqual(r3.waarschuwingen.length, 0);
+zetNeer.run("c4", new Date().toISOString(), null, voorstel);
+assert.strictEqual(createProposalsFromCoachEntry("c4").created[0].date, iso(vr));
+console.log("  ok  de gevraagde dag blijft staan naast de vaste dag; zonder vraag geldt de vaste dag");
+
 console.log("\nalle tests geslaagd");
