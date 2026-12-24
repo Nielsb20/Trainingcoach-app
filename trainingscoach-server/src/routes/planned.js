@@ -557,8 +557,8 @@ function createProposalsFromCoachEntry(coachEntryId) {
     // coach ook schreef. De prompt vraagt dat al, maar het model hield zich er
     // niet altijd aan; hier kan het niet meer misgaan. Behalve als je zelf om
     // die dag vroeg: dan is het een extra training en geen vergissing. Een
-    // automatische ronde heeft geen vraag, dus daar telt opVerzoek niet.
-    const opVerzoek = p.opVerzoek === true && !!entry.question;
+    // automatische ronde stelt zijn vraag zelf, dus daar telt opVerzoek niet.
+    const opVerzoek = p.opVerzoek === true && !!entry.question && (entry.trigger_type || "handmatig") === "handmatig";
     const date = p.discipline === "kracht" && !opVerzoek
       ? opVasteWeekdag(genoemdeDag, vasteDagen.get(String(p.schemaDag || "").trim().toLowerCase()) || [])
       : genoemdeDag;

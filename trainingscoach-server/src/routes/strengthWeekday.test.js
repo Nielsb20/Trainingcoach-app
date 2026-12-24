@@ -89,8 +89,9 @@ const r3 = createProposalsFromCoachEntry("c3");
 assert.strictEqual(r3.created[0].date, iso(za));
 assert.strictEqual(r3.created[0].soort, "nieuw");
 assert.strictEqual(r3.waarschuwingen.length, 0);
-zetNeer.run("c4", new Date().toISOString(), null, voorstel);
+zetNeer.run("c4", new Date().toISOString(), "Maak de weekplanning", voorstel);
+db.prepare("UPDATE coach_history SET trigger_type = 'wekelijks' WHERE id = 'c4'").run();
 assert.strictEqual(createProposalsFromCoachEntry("c4").created[0].date, iso(vr));
-console.log("  ok  de gevraagde dag blijft staan naast de vaste dag; zonder vraag geldt de vaste dag");
+console.log("  ok  de gevraagde dag blijft staan naast de vaste dag; bij een automatische ronde geldt de vaste dag");
 
 console.log("\nalle tests geslaagd");
