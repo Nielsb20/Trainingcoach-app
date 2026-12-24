@@ -145,7 +145,49 @@ const COACH_RESPONSE_SCHEMA = {
   required: ["analyse", "tips", "cardioVoorstel", "krachtVoorstel"],
 };
 
+const STANDAARD_MODEL = { gemini: "gemini-3-flash-preview", anthropic: "claude-sonnet-4-6" };
+const SLEUTEL = { gemini: "GEMINI_API_KEY", anthropic: "ANTHROPIC_API_KEY" };
+
+/** De modelnaam zegt al bij wie hij hoort, dus dat hoeft niet apart bewaard. */
+function providerVan(model) {
+  if (/^claude-[\w.-]+$/.test(model || "")) return "anthropic";
+  if (/^gemini-[\w.-]+$/.test(model || "")) return "gemini";
+  return null;
+}
+
+/** Een coachinstelling uit de app, of null zonder database of kolom. */
+function instelling(kolom) {
+  try {
+    const { db } = require("../db/db");
+    return db.prepare("SELECT * FROM coach_automation WHERE id = 1").get()?.[kolom] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Het model dat in de app gekozen is. Hoort er geen sleutel meer bij, dan telt
+ * de keuze niet: een coach op het standaardmodel is beter dan geen coach.
+ */
+function gekozenModel() {
+  const model = instelling("model");
+  const provider = providerVan(model);
+  return provider && process.env[SLEUTEL[provider]] ? model : null;
+}
+
+function modelUitEnv(provider) {
+  return process.env[provider === "gemini" ? "GEMINI_MODEL" : "ANTHROPIC_MODEL"] || STANDAARD_MODEL[provider];
+}
+
 function resolveProvider() {
+  return providerVan(gekozenModel()) || providerUitEnv();
+}
+
+function huidigModel(provider) {
+  return gekozenModel() || modelUitEnv(provider);
+}
+
+function providerUitEnv() {
   const explicit = (process.env.LLM_PROVIDER || "").trim().toLowerCase();
   if (explicit) {
     if (!["anthropic", "gemini"].includes(explicit)) {
@@ -158,6 +200,14 @@ function resolveProvider() {
   throw new Error(
     "Geen API-sleutel gevonden. Zet GEMINI_API_KEY of ANTHROPIC_API_KEY in .env (zie .env.example)."
   );
+}
+
+/** Modellen verdwijnen na een tijd; zeg dan wat je eraan doet. */
+function foutmelding(response, data, model, naam) {
+  if (response.status === 404) {
+    return `Het model ${model} is niet (meer) beschikbaar. Kies een ander bij Instellingen › Model van de coach.`;
+  }
+  return data?.error?.message || `${naam} API gaf status ${response.status}`;
 }
 
 /* ------------------------------- Anthropic ------------------------------ */
@@ -221,20 +271,13 @@ function geldig(waarde) {
   return Number.isFinite(n) && n > 0 ? Math.min(n, MAX_INSTELBAAR) : null;
 }
 function uitvoerBudget(berekend) {
-  let uitApp = null;
-  try {
-    const { db } = require("../db/db");
-    uitApp = db.prepare("SELECT max_output_tokens FROM coach_automation WHERE id = 1").get()?.max_output_tokens;
-  } catch {
-    // Geen database of nog geen kolom: dan geldt .env of automatisch.
-  }
-  return geldig(uitApp) ?? geldig(process.env.COACH_MAX_OUTPUT_TOKENS) ?? berekend;
+  return geldig(instelling("max_output_tokens")) ?? geldig(process.env.COACH_MAX_OUTPUT_TOKENS) ?? berekend;
 }
 
 async function callAnthropic({ systemPrompt, userContent, maxTokens, responseSchema }) {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) throw new Error("ANTHROPIC_API_KEY ontbreekt in .env.");
-  const model = process.env.ANTHROPIC_MODEL || "claude-sonnet-4-6";
+  const model = huidigModel("anthropic");
 
   // De aanroepers kiezen hun `maxTokens` op het verhaal dat ze terugverwachten
   // — de analyse en de tips. Maar met een afgedwongen schema komt het hele
@@ -248,7 +291,10 @@ async function callAnthropic({ systemPrompt, userContent, maxTokens, responseSch
   // niets zolang het antwoord kort blijft. 4000 bleek te krap sinds de coach
   // per oefening ook sets en gewichten teruggeeft: een volle week liep ertegen
   // aan. Vandaar 8000 als ondergrens.
-  const outputBudget = uitvoerBudget(Math.max(maxTokens * 4, 8000));
+  //
+  // Modellen na de 4-reeks denken eerst na, en dat gaat van hetzelfde budget af.
+  const vastTeZetten = /^claude-[a-z]+-4(-|$)/.test(model);
+  const outputBudget = uitvoerBudget(vastTeZetten ? Math.max(maxTokens * 4, 8000) : Math.max(maxTokens * 8, 16000));
 
   const body = {
     model,
@@ -265,7 +311,15 @@ async function callAnthropic({ systemPrompt, userContent, maxTokens, responseSch
         input_schema: naarJsonSchema(responseSchema),
       },
     ];
-    body.tool_choice = { type: "tool", name: "antwoord" };
+    // Nieuwere modellen weigeren een vastgezette tool met een foutmelding. Daar
+    // vragen we het in de opdracht; komt het antwoord toch als tekst, dan leest
+    // de aanroeper dezelfde JSON daaruit.
+    if (vastTeZetten) {
+      body.tool_choice = { type: "tool", name: "antwoord" };
+    } else {
+      body.tool_choice = { type: "auto" };
+      body.system = `${systemPrompt} Lever je antwoord af door de tool "antwoord" precies één keer aan te roepen, zonder tekst eromheen.`;
+    }
   }
 
   const response = await fetch("https://api.anthropic.com/v1/messages", {
@@ -280,7 +334,11 @@ async function callAnthropic({ systemPrompt, userContent, maxTokens, responseSch
 
   const data = await response.json();
   if (!response.ok || !data.content) {
-    throw new Error(data?.error?.message || `Anthropic API gaf status ${response.status}`);
+    throw new Error(foutmelding(response, data, model, "Anthropic"));
+  }
+
+  if (data.stop_reason === "refusal") {
+    throw new Error(`${model} wilde deze vraag niet beantwoorden. Stel hem anders, of kies een ander model bij Instellingen › Model van de coach.`);
   }
 
   // Een afgekapt antwoord is erger dan geen antwoord: bij tool-use komt het
@@ -320,7 +378,7 @@ async function callGemini({ systemPrompt, userContent, maxTokens, responseSchema
   const outputBudget = uitvoerBudget(Math.max(maxTokens * 8, 8000));
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("GEMINI_API_KEY ontbreekt in .env.");
-  const model = process.env.GEMINI_MODEL || "gemini-3-flash-preview";
+  const model = huidigModel("gemini");
 
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
@@ -347,7 +405,7 @@ async function callGemini({ systemPrompt, userContent, maxTokens, responseSchema
 
   const data = await response.json();
   if (!response.ok) {
-    throw new Error(data?.error?.message || `Gemini API gaf status ${response.status}`);
+    throw new Error(foutmelding(response, data, model, "Gemini"));
   }
 
   const candidate = data?.candidates?.[0];
@@ -407,14 +465,67 @@ async function callCoachModel({
 function describeProvider() {
   try {
     const provider = resolveProvider();
-    const model =
-      provider === "gemini"
-        ? process.env.GEMINI_MODEL || "gemini-3-flash-preview"
-        : process.env.ANTHROPIC_MODEL || "claude-sonnet-4-6";
+    const model = huidigModel(provider);
     return { configured: true, provider, model };
   } catch (err) {
     return { configured: false, error: err.message };
   }
 }
 
-module.exports = { callCoachModel, describeProvider, resolveProvider, COACH_RESPONSE_SCHEMA, naarJsonSchema, uitvoerBudget };
+/* ---------------------------- beschikbare modellen --------------------------- */
+
+// Gemini zet ook modellen voor beeld, spraak en robots in de lijst.
+const GEEN_TEKSTMODEL = /image|tts|audio|live|embedding|robotics|computer|veo|imagen/i;
+
+async function haalLijst(url, headers) {
+  const response = await fetch(url, { headers, signal: AbortSignal.timeout(10000) });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data?.error?.message || `status ${response.status}`);
+  return data;
+}
+
+const LIJSTEN = {
+  anthropic: async () => {
+    const data = await haalLijst("https://api.anthropic.com/v1/models?limit=100", {
+      "x-api-key": process.env.ANTHROPIC_API_KEY,
+      "anthropic-version": "2023-06-01",
+    });
+    return (data.data || []).map((m) => ({ id: m.id, naam: m.display_name || m.id }));
+  },
+  gemini: async () => {
+    const data = await haalLijst("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000", {
+      "x-goog-api-key": process.env.GEMINI_API_KEY,
+    });
+    return (data.models || [])
+      .filter((m) => (m.supportedGenerationMethods || []).includes("generateContent"))
+      .map((m) => ({ id: String(m.name).replace(/^models\//, ""), naam: m.displayName || m.name }))
+      .filter((m) => !GEEN_TEKSTMODEL.test(m.id));
+  },
+};
+
+/**
+ * Welke modellen de sleutels in .env mogen gebruiken, opgevraagd bij de
+ * aanbieder zelf. Een lijst in de code zou bij elk nieuw model verouderen.
+ */
+async function beschikbareModellen() {
+  const modellen = [];
+  const fouten = [];
+  await Promise.all(
+    Object.keys(LIJSTEN).filter((p) => process.env[SLEUTEL[p]]).map(async (provider) => {
+      try {
+        const lijst = await LIJSTEN[provider]();
+        modellen.push(...lijst.filter((m) => providerVan(m.id) === provider).map((m) => ({ ...m, provider })));
+      } catch (err) {
+        fouten.push(`${provider === "gemini" ? "Google" : "Anthropic"}: ${err.message}`);
+      }
+    })
+  );
+  modellen.sort((a, b) => a.provider.localeCompare(b.provider)); // sort is stabiel: volgorde per aanbieder blijft
+  let standaard = null;
+  try {
+    standaard = modelUitEnv(providerUitEnv());
+  } catch { /* geen sleutel: dan is er ook geen standaard */ }
+  return { modellen, fouten, standaard, gekozen: gekozenModel() };
+}
+
+module.exports = { beschikbareModellen, providerVan, callCoachModel, describeProvider, resolveProvider, COACH_RESPONSE_SCHEMA, naarJsonSchema, uitvoerBudget };

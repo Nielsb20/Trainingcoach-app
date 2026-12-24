@@ -22,8 +22,8 @@ global.fetch = async () => ({
         analyse: "Je bent zwaar belast na de lange rit.",
         tips: ["Hydrateer goed"],
         waarschuwing: "TSB laag",
-        cardioVoorstel: [{ dag: "2026-08-05", type: "Fietsen", invulling: "herstelrit 45 min" }],
-        krachtVoorstel: [{ dag: "2026-08-04", schemaDag: "Dag A", invulling: "één set minder" }],
+        cardioVoorstel: [{ dag: naDinsdag(1), type: "Fietsen", invulling: "herstelrit 45 min" }],
+        krachtVoorstel: [{ dag: naDinsdag(0), schemaDag: "Dag A", invulling: "één set minder" }],
       })}] },
       finishReason: "STOP",
     }],
@@ -33,6 +33,14 @@ global.fetch = async () => ({
 const calc = require("./calculations");
 const scheduler = require("./scheduler");
 
+// Een dinsdag die nog moet komen: een sessie in het verleden is geen planning
+// meer en wordt terecht als gemist weggezet.
+function naDinsdag(dagen) {
+  const d = new Date(calc.todayStr() + "T00:00:00");
+  d.setDate(d.getDate() + 1 + ((8 - d.getDay()) % 7) + dagen);
+  return calc.toDateStr(d);
+}
+
 // A schema so the coach has something to plan against
 db.prepare("INSERT INTO schema_days (id,name,sort_order,weekdays) VALUES (?,?,?,?)").run("d1","Dag A",0,"Dinsdag");
 db.prepare("INSERT INTO schema_exercises (id,day_id,name,target_sets,target_reps,sort_order) VALUES (?,?,?,?,?,?)")
@@ -40,7 +48,7 @@ db.prepare("INSERT INTO schema_exercises (id,day_id,name,target_sets,target_reps
 
 // Something the athlete already committed to and locked — must survive untouched
 db.prepare("INSERT INTO planned_sessions (id,date,type,description,status,discipline,locked) VALUES (?,?,?,?,?,?,?)")
-  .run("vast", "2026-08-04", "Dag A", "mijn eigen clubtraining", "gepland", "kracht", 1);
+  .run("vast", naDinsdag(0), "Dag A", "mijn eigen clubtraining", "gepland", "kracht", 1);
 
 (async () => {
   console.log("automatische wekelijkse run");
@@ -63,7 +71,7 @@ db.prepare("INSERT INTO planned_sessions (id,date,type,description,status,discip
 
   const locked = db.prepare("SELECT * FROM planned_sessions WHERE id='vast'").get();
   assert.strictEqual(locked.description, "mijn eigen clubtraining", "vastgezette sessie moet ongewijzigd blijven");
-  const onLockedDay = proposals.filter((p) => p.date === "2026-08-04" && p.discipline === "kracht");
+  const onLockedDay = proposals.filter((p) => p.date === naDinsdag(0) && p.discipline === "kracht");
   assert.strictEqual(onLockedDay.length, 0, "voor een vastgezette dag mag niets voorgesteld worden");
   console.log("  ok  vastgezette dinsdag ongemoeid, geen voorstel voor die dag");
 

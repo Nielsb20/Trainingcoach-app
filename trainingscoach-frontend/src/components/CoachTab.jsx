@@ -291,11 +291,12 @@ function FeedbackCard({ entry, defaultOpen, onDelete }) {
       {entry.triggerReason && entry.triggerType !== "handmatig" && (
         <p className="tc-history-detail" style={{ marginTop: 8 }}>Aanleiding: {entry.triggerReason}</p>
       )}
+      {entry.model && <p className="tc-history-detail" style={{ marginTop: 8 }}>Model: {entry.model}</p>}
       {!hasStructuredContent && fallbackText && <p className="tc-feedback-text">{fallbackText}</p>}
       {!hasStructuredContent && !fallbackText && (
         <p className="tc-feedback-text tc-gpxbatch-error">
-          Dit antwoord kwam leeg terug van het model. Probeer het opnieuw, of controleer of het
-          ingestelde model in .env nog beschikbaar is.
+          Dit antwoord kwam leeg terug van het model. Probeer het opnieuw, of kies een ander
+          model bij Instellingen › Model van de coach.
         </p>
       )}
 

@@ -122,6 +122,9 @@ export const getAutomation = () => request("/automation");
 export const saveAutomation = (settings) => request("/automation", { method: "PUT", body: JSON.stringify(settings) });
 export const runAutomation = (type) => request("/automation/run", { method: "POST", body: JSON.stringify({ type }) });
 
+export const getCoachModellen = () => request("/coach/modellen");
+export const saveCoachModel = (model) => request("/coach/model", { method: "PUT", body: JSON.stringify({ model }) });
+
 /* -------------------------------- wellness ------------------------------ */
 
 export const getWellnessLogs = (days = 120) => request(`/wellness?days=${days}`);

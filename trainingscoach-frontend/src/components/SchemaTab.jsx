@@ -6,6 +6,7 @@ import { uid } from "../lib/uiHelpers";
 import * as api from "../api/client";
 import SlotPanel from "./SlotPanel";
 import AutomationPanel from "./AutomationPanel";
+import CoachModelPanel from "./CoachModelPanel";
 import CollapsibleCard from "./shared/CollapsibleCard";
 
 export default function SchemaTab({ schema, setSchema, onRestored, goToCoach }) {
@@ -628,6 +629,7 @@ export default function SchemaTab({ schema, setSchema, onRestored, goToCoach }) 
 
       <section>
       <h2 className="tc-section-title">Coach</h2>
+      <CoachModelPanel />
       <AutomationPanel />
 
       </section>

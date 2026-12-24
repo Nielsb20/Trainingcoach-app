@@ -208,7 +208,8 @@ export default function SchemaCoachPanel({ onSchemaReplaced }) {
         <p className="tc-import-help">
           Hoe concreter dit is, hoe gerichter het schema. De coach houdt zich aan de dagen en de tijd
           die je hier opgeeft, en aan je materiaal en beperkingen — dat is precies het verschil tussen
-          een schema voor jou en een schema uit een boekje.
+          een schema voor jou en een schema uit een boekje. Ook bij gewone vragen en de weekplanning
+          houdt hij rekening met wat hier staat, dus zet blessures er altijd bij.
         </p>
 
         <label className="tc-label">Je doel</label>
