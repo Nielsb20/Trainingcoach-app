@@ -3,7 +3,7 @@ import { Send, Loader2, Trash2, CalendarPlus } from "lucide-react";
 import { askCoach as apiAskCoach, createPlanFromCoach } from "../api/client";
 import CollapsibleCard from "./shared/CollapsibleCard";
 import SchemaCoachPanel from "./SchemaCoachPanel";
-import { komma } from "../lib/uiHelpers";
+import { gewichtTekst, komma } from "../lib/uiHelpers";
 import {
   todayStr, daysUntil, computeHrZones, computeTrainingLoadSeries,
   computeCardioHistorySummary, computeStrengthHistorySummary, computeWeeklyStrengthLoad,
@@ -226,7 +226,7 @@ export default function CoachTab({ schema, workoutLogs, cardioLogs, events, weig
 /** "Bench press 4×6 · 92,5 kg" — wat het loggen straks klaarzet. */
 function doelTekst(o) {
   const schema = o.sets && o.herhalingen ? ` ${o.sets}×${o.herhalingen}` : "";
-  const gewicht = o.gewichtKg !== null && o.gewichtKg !== undefined ? ` ${String(o.gewichtKg).replace(".", ",")} kg` : "";
+  const gewicht = o.gewichtKg !== null && o.gewichtKg !== undefined ? ` ${gewichtTekst(o.gewichtKg)}` : "";
   return `${o.naam}${schema}${gewicht}`;
 }
 

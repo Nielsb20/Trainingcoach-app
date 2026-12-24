@@ -6,7 +6,7 @@ import CollapsibleCard from "./shared/CollapsibleCard";
 import * as api from "../api/client";
 import { todayStr, formatDateNL } from "../lib/calculations";
 import { bewaarKracht, krachtBezig, minutenVan, startKracht, wisKracht } from "../lib/krachtsessie";
-import { uid, defaultTimeOfDay, timeOfDayLabel } from "../lib/uiHelpers";
+import { gewichtTekst, uid, defaultTimeOfDay, timeOfDayLabel } from "../lib/uiHelpers";
 
 const naamSleutel = (s) => String(s || "").trim().toLowerCase();
 const kg = (w) => String(w).replace(".", ",");
@@ -343,7 +343,7 @@ export default function KrachtTab({ schema, workoutLogs, addWorkoutLog, goToSche
                       <>
                         <strong>Coach:</strong>{" "}
                         {doel.sets && doel.herhalingen ? `${doel.sets} × ${doel.herhalingen}` : ""}
-                        {doel.gewichtKg != null ? ` op ${kg(doel.gewichtKg)} kg` : ""}
+                        {doel.gewichtKg != null ? ` op ${gewichtTekst(doel.gewichtKg)}` : ""}
                         {last ? ` · vorige keer ${last.sets.map((s) => `${kg(s.weight)}×${s.reps}`).join(", ")}` : ""}
                       </>
                     ) : (

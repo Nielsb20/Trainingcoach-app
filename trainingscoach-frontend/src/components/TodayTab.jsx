@@ -5,6 +5,7 @@ import { herstelOverzicht } from "../lib/recovery";
 import { krachtBezig } from "../lib/krachtsessie";
 import { kleurVan } from "../lib/kleuren";
 import { todayStr, formatDateNL, daysUntil, computeHrZones, computeTrainingLoadSeries, baseSportOf } from "../lib/calculations";
+import { gewichtTekst } from "../lib/uiHelpers";
 import {
   afstandVan, belastingPerDag, dagenRust, dagenTussen, duur, fietsweken, getal, laatsteRit, langsteRit, langsteSinds,
   maandagVan, perSport, plusDagen, routePunten, wanneer, weekritme,
@@ -150,7 +151,7 @@ function Kop({
             <div>
               <strong>{p.type}</strong>
               {p.description && <p>{p.description}</p>}
-              {doelen && <p>{doelen.map((d) => `${d.naam}${d.gewichtKg != null ? ` ${String(d.gewichtKg).replace(".", ",")} kg` : ""}`).join(" · ")}</p>}
+              {doelen && <p>{doelen.map((d) => `${d.naam}${d.gewichtKg != null ? ` ${gewichtTekst(d.gewichtKg)}` : ""}`).join(" · ")}</p>}
             </div>
             {kracht && <button className="tc-dash-knop" onClick={onStartStrength}>{krachtBezig() ? "Verder met je training" : "Start training"}</button>}
             {!kracht && p.structuur && baseSportOf(p.type) === "Fietsen" && (

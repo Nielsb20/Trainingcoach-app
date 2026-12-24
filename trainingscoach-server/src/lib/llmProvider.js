@@ -392,10 +392,11 @@ async function callCoachModel({
   userContent,
   maxTokens = 1000,
   responseSchema = COACH_RESPONSE_SCHEMA,
+  vervolg = false,
 }) {
   // Budgeted here rather than in the routes: this is the single point every
   // paid call passes through, so a future caller cannot forget to ask.
-  require("./coachBudget").claim();
+  require("./coachBudget").claim(new Date(), { vervolg });
 
   const provider = resolveProvider();
   if (provider === "gemini") return callGemini({ systemPrompt, userContent, maxTokens, responseSchema });
