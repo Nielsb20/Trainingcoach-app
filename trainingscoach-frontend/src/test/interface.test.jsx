@@ -10,6 +10,7 @@ import KrachtTab from "../components/KrachtTab";
 import EventsTab from "../components/EventsTab";
 import SchemaTab from "../components/SchemaTab";
 import WellnessTab from "../components/WellnessTab";
+import CoachModelPanel from "../components/CoachModelPanel";
 import PlannerTab from "../components/PlannerTab";
 import GeschiedenisTab from "../components/GeschiedenisTab";
 import CardioTab from "../components/CardioTab";
@@ -924,5 +925,27 @@ describe("Afvinken in de planner", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Fietsen op gedaan zetten" }));
     await waitFor(() => expect(update).toHaveBeenCalledWith("p1", "gedaan"));
+  });
+});
+
+describe("Model van de coach", () => {
+  it("bewaart de keuze en houdt een model dat niet meer in de lijst staat zichtbaar", async () => {
+    const gemini = { configured: true, provider: "gemini", model: "gemini-oud" };
+    vi.spyOn(api, "getCoachModellen").mockResolvedValue({
+      modellen: [{ id: "claude-sonnet-5-6", naam: "Claude Sonnet 5.6", provider: "anthropic" }],
+      fouten: [], standaard: "gemini-3-flash-preview", gekozen: "gemini-oud", inGebruik: gemini,
+    });
+    const bewaar = vi.spyOn(api, "saveCoachModel").mockResolvedValue({ ...gemini, model: "claude-sonnet-5-6" });
+    render(<CoachModelPanel />);
+    fireEvent.click(await screen.findByText("Model van de coach"));
+    const keuze = await screen.findByLabelText("Model");
+    expect(keuze).toHaveValue("gemini-oud");
+
+    fireEvent.change(keuze, { target: { value: "claude-sonnet-5-6" } });
+    await waitFor(() => expect(bewaar).toHaveBeenCalledWith("claude-sonnet-5-6"));
+    await waitFor(() => expect(keuze).toHaveValue("claude-sonnet-5-6"));
+
+    fireEvent.change(keuze, { target: { value: "" } });
+    await waitFor(() => expect(bewaar).toHaveBeenLastCalledWith(null));
   });
 });

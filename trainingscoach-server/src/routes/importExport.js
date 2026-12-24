@@ -165,7 +165,7 @@ router.post("/import", (req, res) => {
     (data.schemaProposals || []).forEach((p) => insertProposal.run(...proposalCols.map((c) => p[c] ?? null)));
 
     const insertCoach = db.prepare(
-      "INSERT INTO coach_history (id, date, question, analyse, tips_json, waarschuwing, cardio_voorstel_json, raw_feedback, kracht_voorstel_json, trigger_type, trigger_reason, blokplan_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+      "INSERT INTO coach_history (id, date, question, analyse, tips_json, waarschuwing, cardio_voorstel_json, raw_feedback, kracht_voorstel_json, trigger_type, trigger_reason, blokplan_json, model) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
     );
     (data.coachHistory || []).forEach((c) =>
       insertCoach.run(
@@ -174,7 +174,7 @@ router.post("/import", (req, res) => {
         c.waarschuwing ?? null,
         c.cardioVoorstel ? JSON.stringify(c.cardioVoorstel) : (c.cardio_voorstel_json ?? null),
         c.feedback ?? c.rawFeedback ?? c.raw_feedback ?? null,
-        c.kracht_voorstel_json ?? null, c.trigger_type ?? "handmatig", c.trigger_reason ?? null, c.blokplan_json ?? null
+        c.kracht_voorstel_json ?? null, c.trigger_type ?? "handmatig", c.trigger_reason ?? null, c.blokplan_json ?? null, c.model ?? null
       )
     );
 

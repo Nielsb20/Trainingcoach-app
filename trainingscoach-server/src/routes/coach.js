@@ -5,11 +5,12 @@ const { db } = require("../db/db");
 const { getFullSchema } = require("./schema");
 const { serializeWorkoutLogs } = require("./workoutLogs");
 const { serialize: serializeCardioLog } = require("./cardioLogs");
-const { getUpcomingPlan, getRecentDeclines, getRecentMoves, resolveDate } = require("./planned");
+const { getUpcomingPlan, getRecentDeclines, getRecentMoves, getPlanVersusGedaan, resolveDate } = require("./planned");
+const { getGoals } = require("./schemaProposal");
 const calc = require("../lib/calculations");
 const { buildCoachSystemPrompt } = require("../lib/coachPrompt");
-const { callCoachModel, describeProvider } = require("../lib/llmProvider");
-const { controleerKracht, zonderOnterechteNul } = require("../lib/coachControle");
+const { callCoachModel, describeProvider, beschikbareModellen } = require("../lib/llmProvider");
+const { controleerVoorstel, zonderOnterechteNul } = require("../lib/coachControle");
 const { normalizeBlokplan, huidigBlokplan } = require("../lib/blokplan");
 
 const router = express.Router();
@@ -85,6 +86,25 @@ function getRecentConversation(limit = CONVERSATION_TURNS) {
         ].slice(0, 8),
       };
     });
+}
+
+/** De doelen zoals de sporter ze invulde, zonder lege velden; null als er niets staat. */
+function doelenVoorCoach() {
+  const g = getGoals() || {};
+  const doelen = {
+    doel: g.goal,
+    nadruk: g.focus,
+    blessuresEnBeperkingen: g.limitations,
+    krachtdagenPerWeek: g.strengthDaysPerWeek,
+    cardiodagenPerWeek: g.cardioDaysPerWeek,
+    minutenPerKrachttraining: g.sessionMinutes,
+    beschikbareWeekdagen: g.availableWeekdays?.length ? g.availableWeekdays : null,
+    materiaal: g.equipment,
+    ervaring: g.experience,
+    overig: g.notes,
+  };
+  const ingevuld = Object.entries(doelen).filter(([, v]) => v !== null && v !== undefined && v !== "");
+  return ingevuld.length ? { ...Object.fromEntries(ingevuld), bijgewerktOp: g.updatedAt?.slice(0, 10) ?? null } : null;
 }
 
 function buildCoachPayload({ question = null } = {}) {
@@ -235,11 +255,13 @@ function buildCoachPayload({ question = null } = {}) {
       const datum = calc.toDateStr(d);
       return `${calc.weekdayNameForDate(datum).toLowerCase()} ${datum}`;
     }),
+    doelen: doelenVoorCoach(),
     eerderGesprek: getRecentConversation(),
     hartslagzones: hrZones ? hrZones.map((z) => ({ zone: z.zone, naam: z.naam, van: z.vanBpm, tot: z.totBpm })) : null,
     lichaamsgewicht: weightSummary,
     herstel,
     krachtcontext,
+    planVersusGedaan: getPlanVersusGedaan(21),
     huidigePlanning: getUpcomingPlan(14),
     // De afgesproken lange lijn; null als er nog geen is.
     blokplan: huidigBlokplan(db),
@@ -276,7 +298,7 @@ function buildCoachPayload({ question = null } = {}) {
     langetermijnSamenvattingKracht: strengthHistorySummary,
     langetermijnSamenvattingCardio: cardioHistorySummary,
     recenteKrachttrainingen: workoutLogs.slice(0, 8).map((l) => ({
-      datum: l.date, moment: l.timeOfDay ? timeOfDayLabel(l.timeOfDay) : null, dag: l.dayName, notities: l.notes,
+      datum: l.date, moment: l.timeOfDay ? timeOfDayLabel(l.timeOfDay) : null, dag: l.dayName, rpe: l.rpe ?? null, duur_min: l.durationMin ?? null, notities: l.notes,
       oefeningen: l.exercises.map((e) => ({ naam: e.name, sets: e.sets.map((s) => `${s.weight}kg x ${s.reps}`) })),
     })),
     recenteCardio: cardioLogs.slice(0, 8).map((c) => {
@@ -314,7 +336,7 @@ function leesAntwoord(rawText) {
 }
 
 /**
- * Leest het krachtvoorstel na en laat de coach het zo nodig één keer verbeteren.
+ * Leest het voorstel na en laat de coach het zo nodig één keer verbeteren.
  *
  * Eén keer en niet vaker: elke ronde is een betaalde aanroep. Wat er dan nog
  * niet klopt komt als waarschuwing bij het antwoord te staan.
@@ -325,7 +347,8 @@ async function metControle(antwoord, payload) {
     planning: payload.huidigePlanning,
     datumVan: (dag) => resolveDate(dag),
   };
-  const kijkNa = (a) => controleerKracht(Array.isArray(a.krachtVoorstel) ? a.krachtVoorstel : [], context);
+  const lijst = (v) => (Array.isArray(v) ? v : []);
+  const kijkNa = (a) => controleerVoorstel(lijst(a.krachtVoorstel), lijst(a.cardioVoorstel), context);
 
   let beste = antwoord;
   let punten = kijkNa(antwoord);
@@ -344,8 +367,9 @@ async function metControle(antwoord, payload) {
       vervolg: true,
     });
     const verbeterd = leesAntwoord(rawText);
-    // Alleen beter als de fout weg is én het voorstel er nog staat.
-    if (verbeterd?.analyse && verbeterd.krachtVoorstel?.length && kijkNa(verbeterd).length < punten.length) {
+    // Alleen beter als de fout weg is én wat er stond er nog staat.
+    const compleet = ["krachtVoorstel", "cardioVoorstel"].every((k) => !lijst(antwoord[k]).length || lijst(verbeterd?.[k]).length);
+    if (verbeterd?.analyse && compleet && kijkNa(verbeterd).length < punten.length) {
       beste = verbeterd;
       punten = kijkNa(verbeterd);
     }
@@ -353,11 +377,12 @@ async function metControle(antwoord, payload) {
     console.warn(`[coach] verbeteren mislukt, het eerste antwoord blijft staan: ${err.message}`);
   }
 
-  const dubbel = punten.filter((p) => p.soort === "dubbel").map((p) => `${p.melding} Kijk of dat de bedoeling is.`);
+  // Een onterechte 0 wordt hieronder zelf hersteld, dus die hoeft er niet bij.
+  const over = punten.filter((p) => p.soort !== "nul").map((p) => `${p.melding} Kijk of dat de bedoeling is.`);
   return {
     ...beste,
-    krachtVoorstel: zonderOnterechteNul(beste.krachtVoorstel, punten),
-    waarschuwing: [beste.waarschuwing, ...dubbel].filter(Boolean).join(" ") || null,
+    krachtVoorstel: zonderOnterechteNul(lijst(beste.krachtVoorstel), punten),
+    waarschuwing: [beste.waarschuwing, ...over].filter(Boolean).join(" ") || null,
   };
 }
 
@@ -390,6 +415,7 @@ async function runCoachConsultation({ question = null, triggerType = "handmatig"
     const entry = structured
       ? {
           id: entryId,
+          model,
           date: new Date().toISOString(),
           question,
           analyse: structured.analyse || null,
@@ -399,10 +425,10 @@ async function runCoachConsultation({ question = null, triggerType = "handmatig"
           krachtVoorstel: Array.isArray(structured.krachtVoorstel) ? structured.krachtVoorstel : [],
           blokplan: normalizeBlokplan(structured.blokplan),
         }
-      : { id: entryId, date: new Date().toISOString(), question, rawFeedback: rawText };
+      : { id: entryId, model, date: new Date().toISOString(), question, rawFeedback: rawText };
 
     db.prepare(
-      "INSERT INTO coach_history (id, date, question, analyse, tips_json, waarschuwing, cardio_voorstel_json, raw_feedback, kracht_voorstel_json, trigger_type, trigger_reason, blokplan_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+      "INSERT INTO coach_history (id, date, question, analyse, tips_json, waarschuwing, cardio_voorstel_json, raw_feedback, kracht_voorstel_json, trigger_type, trigger_reason, blokplan_json, model) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
     ).run(
       entry.id,
       entry.date,
@@ -415,7 +441,8 @@ async function runCoachConsultation({ question = null, triggerType = "handmatig"
       entry.krachtVoorstel ? JSON.stringify(entry.krachtVoorstel) : null,
       triggerType,
       triggerReason,
-      entry.blokplan ? JSON.stringify(entry.blokplan) : null
+      entry.blokplan ? JSON.stringify(entry.blokplan) : null,
+      model
     );
 
     return entry;
@@ -426,6 +453,26 @@ async function runCoachConsultation({ question = null, triggerType = "handmatig"
 
 // GET /api/coach/provider - which model is configured (diagnostics)
 router.get("/provider", (req, res) => {
+  res.json(describeProvider());
+});
+
+// GET /api/coach/modellen - waar je uit kunt kiezen, en wat er nu staat
+router.get("/modellen", async (req, res) => {
+  res.json({ ...(await beschikbareModellen()), inGebruik: describeProvider() });
+});
+
+// PUT /api/coach/model  { model: string | null }  - null is terug naar de standaard
+router.put("/model", async (req, res) => {
+  const model = req.body?.model || null;
+  if (model) {
+    const { modellen, fouten } = await beschikbareModellen();
+    if (!modellen.some((m) => m.id === model)) {
+      return res.status(400).json({
+        error: fouten.length ? `Kon het model niet controleren (${fouten.join("; ")}).` : "Dit model mag je sleutel niet gebruiken.",
+      });
+    }
+  }
+  db.prepare("UPDATE coach_automation SET model = ? WHERE id = 1").run(model);
   res.json(describeProvider());
 });
 
@@ -454,6 +501,7 @@ router.get("/history", (req, res) => {
       id: r.id,
       date: r.date,
       question: r.question,
+      model: r.model ?? null,
       analyse: r.analyse,
       tips: r.tips_json ? JSON.parse(r.tips_json) : [],
       waarschuwing: r.waarschuwing,

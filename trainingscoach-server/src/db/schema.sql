@@ -556,3 +556,8 @@ CREATE TABLE IF NOT EXISTS app_sessies (
   sleutel_hash TEXT PRIMARY KEY,
   aangemaakt TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Het model dat de coach gebruikt, gekozen in de app. Leeg = wat er in .env staat.
+ALTER TABLE coach_automation ADD COLUMN model TEXT;
+-- Welk model een antwoord gaf, zodat je modellen kunt vergelijken.
+ALTER TABLE coach_history ADD COLUMN model TEXT;

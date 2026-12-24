@@ -1250,6 +1250,76 @@ function getRecentMoves(days = 14) {
     }));
 }
 
+/**
+ * Wat er de afgelopen weken gepland stond en wat daarvan terechtkwam.
+ *
+ * De coach zag alleen losse trainingen en de planning vooruit. Dat een sessie
+ * was overgeslagen, of een half uur korter uitviel dan bedoeld, kon hij niet
+ * weten, en dus ook niet meenemen in wat hij daarna voorstelt.
+ */
+function getPlanVersusGedaan(days = 21) {
+  refreshCompletions();
+  const from = new Date();
+  from.setDate(from.getDate() - days);
+  const rijen = db
+    .prepare(
+      `SELECT * FROM planned_sessions
+       WHERE status IN ('gedaan', 'overgeslagen') AND date >= ? AND date <= ? ORDER BY date`
+    )
+    .all(calc.toDateStr(from), calc.todayStr());
+  if (!rijen.length) return null;
+
+  const cardio = db.prepare("SELECT * FROM cardio_logs WHERE id = ?");
+  const kracht = db.prepare("SELECT * FROM workout_logs WHERE id = ?");
+  const sets = db.prepare(
+    `SELECT e.name, s.weight, s.reps FROM workout_log_exercises e
+     JOIN workout_log_sets s ON s.exercise_id = e.id
+     WHERE e.workout_log_id = ? ORDER BY e.sort_order, s.sort_order`
+  );
+  const gedaanBij = (plan) => {
+    if (!plan.completedCardioLogId) return null;
+    if (plan.discipline === "kracht") {
+      const log = kracht.get(plan.completedCardioLogId);
+      if (!log) return null;
+      const perOefening = new Map();
+      sets.all(log.id).forEach((s) => perOefening.set(s.name, [...(perOefening.get(s.name) || []), `${s.weight}kg x ${s.reps}`]));
+      return {
+        dag: log.day_name, duurMin: log.duration_min, rpe: log.rpe, notities: log.notes,
+        oefeningen: [...perOefening].map(([naam, s]) => ({ naam, sets: s })),
+      };
+    }
+    const log = cardio.get(plan.completedCardioLogId);
+    return log && {
+      type: log.type, duurMin: log.duration_min, gemHartslag: log.avg_hr,
+      gemVermogen: log.avg_power, genormaliseerdVermogen: log.weighted_avg_power, notities: log.notes,
+    };
+  };
+
+  return {
+    gedaan: rijen.filter((r) => r.status === "gedaan").length,
+    overgeslagen: rijen.filter((r) => r.status === "overgeslagen").length,
+    sessies: rijen.map((rij) => {
+      const plan = serialize(rij);
+      const tekst = plan.description || "";
+      return {
+        datum: plan.date,
+        discipline: plan.discipline,
+        gepland: {
+          type: plan.type,
+          invulling: tekst.length > 200 ? `${tekst.slice(0, 200)}…` : tekst,
+          duurMin: plan.durationMin,
+          ...(plan.krachtDoelen ? { oefeningen: plan.krachtDoelen } : {}),
+        },
+        status: plan.status,
+        // De automaat zet een sessie op overgeslagen als er niets gelogd is.
+        // Dat is iets anders dan een sporter die er zelf voor koos.
+        ...(plan.status === "overgeslagen" ? { zelfOvergeslagen: !rij.auto_skipped } : {}),
+        gedaan: gedaanBij(plan),
+      };
+    }),
+  };
+}
+
 function getUpcomingPlan(days = 14) {
   const today = calc.todayStr();
   const until = new Date();
@@ -1262,4 +1332,4 @@ function getUpcomingPlan(days = 14) {
     .map(serialize);
 }
 
-module.exports = { router, resolveDate, weekdayMismatch, refreshCompletions, getUpcomingPlan, getRecentDeclines, getRecentMoves, createProposalsFromCoachEntry, markSupersededSessions, opVasteWeekdag, vasteWeekdagenVan };
+module.exports = { router, resolveDate, weekdayMismatch, refreshCompletions, getUpcomingPlan, getRecentDeclines, getRecentMoves, getPlanVersusGedaan, createProposalsFromCoachEntry, markSupersededSessions, opVasteWeekdag, vasteWeekdagenVan };

@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * coachControle.js — leest een krachtvoorstel na voordat de sporter het ziet.
+ * coachControle.js — leest een voorstel na voordat de sporter het ziet.
  *
  * De coach stelde voor zaterdag en dinsdag vrijwel dezelfde training voor, en
  * squats op 0 kg waar het in dezelfde week 60 kg was. In de tekst stond dat de
@@ -38,15 +38,95 @@ function gebruiktGewicht(naam, workoutLogs) {
   return zwaarste.filter((w) => w > 0).length > zwaarste.length / 2;
 }
 
+/* Benen waarop je de dag erna geen intervallen rijdt. */
+const BEENOEFENING = /squat|dead\s?lift|lunge|leg\s?press|beenpers|hip\s?thrust|step[\s-]?up|uitval/i;
+const INTERVAL = /interval|vo2|drempel|threshold|sprint/i;
+// "Rustig, geen intervallen" is geen intervaltraining.
+const GEEN_INTERVAL = /(geen|zonder)\s+(\S+\s+)?(interval|vo2|drempel|threshold|sprint)\S*/gi;
+// Zoveel boven de beste recente prestatie is geen stap maar een sprong.
+const MAX_STIJGING = 1.1;
+const MIN_SPRONG_KG = 2.5;
+const HISTORIE_DAGEN = 90;
+// Vanaf dit deel van je beste prestatie zijn de benen de dag erna niet fris.
+const DEEL_ZWAAR = 0.85;
+
+/** Geschat 1RM (Epley), zodat 3x3 en 3x10 te vergelijken zijn. */
+const kracht1RM = (kg, reps) => kg * (1 + (reps || 0) / 30);
+
+function besteRecente(naam, workoutLogs) {
+  const sets = workoutLogs
+    .filter((l) => dagenTussen(l.date, calc.todayStr()) <= HISTORIE_DAGEN)
+    .flatMap((l) => l.exercises.filter((e) => sleutel(e.name) === sleutel(naam)).flatMap((e) => e.sets))
+    .filter((s) => Number(s.weight) > 0 && Number(s.reps) > 0);
+  if (!sets.length) return null;
+  return {
+    kg: Math.max(...sets.map((s) => Number(s.weight))),
+    max: Math.max(...sets.map((s) => kracht1RM(Number(s.weight), Number(s.reps)))),
+  };
+}
+
+function gewichtssprongen(sessies, workoutLogs) {
+  return sessies.flatMap((s) => s.oefeningen.flatMap((o) => {
+    const beste = o.gewichtKg > 0 ? besteRecente(o.naam, workoutLogs) : null;
+    if (!beste || o.gewichtKg - beste.kg <= MIN_SPRONG_KG) return [];
+    if (kracht1RM(o.gewichtKg, o.herhalingen) <= beste.max * MAX_STIJGING) return [];
+    const kg = (n) => String(n).replace(".", ",");
+    return [{
+      soort: "sprong",
+      melding: `${o.naam} op ${kg(o.gewichtKg)} kg is een grote stap: de laatste maanden was ${kg(beste.kg)} kg je zwaarste.`,
+      opdracht: `${o.naam} op ${s.datum || "deze dag"} staat op ${o.gewichtKg} kg, terwijl ${beste.kg} kg het zwaarste was van de afgelopen ${HISTORIE_DAGEN} dagen. Kies een kleinere stap die past bij wat er gelogd is.`,
+    }];
+  }));
+}
+
+function zwareBenen(oefeningen, workoutLogs) {
+  return oefeningen.some((o) => {
+    if (!BEENOEFENING.test(o.naam) || !(o.gewichtKg > 0) || (o.sets ?? 3) < 3) return false;
+    const beste = besteRecente(o.naam, workoutLogs);
+    return !!beste && kracht1RM(o.gewichtKg, o.herhalingen) >= beste.max * DEEL_ZWAAR;
+  });
+}
+
+function isInterval(type, tekst, blokken) {
+  // Zijn er blokken, dan zeggen die het precies; anders moet de tekst het doen.
+  if (Array.isArray(blokken) && blokken.length) {
+    return blokken.some((b) => (b.soort === "interval" ? b.aanPctFtp >= 91 : b.soort === "duur" && b.pctFtp >= 91));
+  }
+  return INTERVAL.test(`${type || ""} ${tekst || ""}`.replace(GEEN_INTERVAL, ""));
+}
+
+function benenVoorIntervallen(krachtNieuw, krachtBlijft, cardio, planning, { workoutLogs, datumVan }) {
+  const nieuw = cardio
+    .map((c) => ({ nieuw: true, datum: datumVan(c.dag), zwaar: isInterval(c.type, c.invulling, c.blokken) }));
+  const blijft = planning
+    .filter((p) => p.discipline === "cardio" && !nieuw.some((n) => n.datum === p.date))
+    .map((p) => ({ datum: p.date, zwaar: isInterval(p.type, p.description, p.structuur) }));
+  const intervallen = [...nieuw, ...blijft].filter((c) => c.zwaar && c.datum);
+  const krachtdagen = [...krachtNieuw.map((k) => ({ ...k, nieuw: true })), ...krachtBlijft]
+    .filter((k) => k.datum && zwareBenen(k.oefeningen, workoutLogs));
+
+  return krachtdagen.flatMap((k) => intervallen
+    // Wat al helemaal in de planning stond is niet iets wat dit antwoord fout doet.
+    .filter((c) => c.datum > k.datum && dagenTussen(k.datum, c.datum) === 1 && (k.nieuw || c.nieuw))
+    .map((c) => ({
+      soort: "benen",
+      melding: `Op ${calc.formatDateNL(k.datum)} staat een zware beentraining, met intervallen de dag erna.`,
+      opdracht:
+        `Op ${k.datum} staat een zware beentraining en op ${c.datum} een intervaltraining. Maak een van de twee lichter ` +
+        "of zet de cardio op een andere dag. Laat vaste krachtdagen en vastgezette sessies staan, tenzij de cliënt er zelf om vroeg.",
+    })));
+}
+
 /**
  * @param {Array} voorstellen  krachtVoorstel uit het antwoord
+ * @param {Array} cardio       cardioVoorstel uit het antwoord
  * @param {object} context
  * @param {Array} context.workoutLogs  nieuwste eerst
  * @param {Array} context.planning     wat er al gepland staat
  * @param {function} context.datumVan  van "zaterdag 2026-12-26" naar een datum
  * @returns {Array<{soort, melding, opdracht}>}  melding is voor de sporter, opdracht voor de coach
  */
-function controleerKracht(voorstellen, { workoutLogs = [], planning = [], datumVan }) {
+function controleerVoorstel(voorstellen, cardio, { workoutLogs = [], planning = [], datumVan }) {
   const punten = [];
   const nieuw = (voorstellen || []).map((v) => ({ datum: datumVan(v.dag), naam: v.schemaDag, oefeningen: v.oefeningen || [] }));
   // Staat er op die datum al kracht, dan vervangt het voorstel die training.
@@ -77,6 +157,10 @@ function controleerKracht(voorstellen, { workoutLogs = [], planning = [], datumV
         opdracht: `${o.naam} op ${a.datum || "deze dag"} staat op 0 kg, terwijl de cliënt die oefening met gewicht doet. Geef het werkgewicht, of null als je het niet weet.`,
       }));
   });
+  punten.push(
+    ...gewichtssprongen(nieuw, workoutLogs),
+    ...benenVoorIntervallen(nieuw, blijft, cardio || [], planning, { workoutLogs, datumVan })
+  );
   return punten;
 }
 
@@ -90,4 +174,4 @@ function zonderOnterechteNul(voorstellen, punten) {
   }));
 }
 
-module.exports = { controleerKracht, zonderOnterechteNul };
+module.exports = { controleerVoorstel, zonderOnterechteNul };
