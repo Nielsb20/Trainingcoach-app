@@ -8,6 +8,7 @@ import { storedRide, clearStoredRide } from "./lib/ergRide";
 import ErrorBoundary from "./components/shared/ErrorBoundary";
 import SchemaTab from "./components/SchemaTab";
 import KrachtTab from "./components/KrachtTab";
+import { startKracht } from "./lib/krachtsessie";
 
 /**
  * Tabs beyond the first two are loaded when they are opened.
@@ -306,7 +307,7 @@ export default function App() {
   }
 
   return (
-    <div className="tc-app">
+    <div className={"tc-app" + (tab === "vandaag" ? " tc-app-dash" : "")}>
       {/* Eén navigatie voor beide schermformaten. Op een telefoon zet de CSS
           de vijf onderdelen als balk onderin, binnen bereik van je duim; het
           merkje, Instellingen en verversen blijven bovenaan. Twee aparte
@@ -371,8 +372,11 @@ export default function App() {
             events={events}
             coachHistory={coachHistory}
             onNavigate={navigeer}
-            onStartStrength={() => openLog("kracht")}
+            onStartStrength={() => { startKracht(); openLog("kracht"); }}
             onStartTrainer={(plan) => setRit({ plan })}
+            workoutLogs={workoutLogs}
+            onOpenSession={setDetailSessionId}
+            onStravaImported={refreshCardioLogs}
           />
         )}
         {tab === "planning" && <PlannerTab onOpenSession={setDetailSessionId} onStartTrainer={(plan) => setRit({ plan })} />}

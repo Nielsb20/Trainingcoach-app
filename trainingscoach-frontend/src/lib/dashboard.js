@@ -1,0 +1,203 @@
+/**
+ * dashboard.js — de getallen achter de tegels op Vandaag.
+ *
+ * Los van het scherm, want hier zit wat er fout kan gaan: weken die op maandag
+ * beginnen, dagen zonder training die wel moeten meetellen, en ritten zonder
+ * afstand (binnen, in ERG-modus).
+ */
+import { baseSportOf, toDateStr, WEEKDAYS } from "./calculations";
+
+export const getal = (n, decimalen = 0) =>
+  n.toLocaleString("nl-NL", { minimumFractionDigits: decimalen, maximumFractionDigits: decimalen });
+
+/** 84 -> "1u24" */
+export const duur = (min) => `${Math.floor(Math.round(min) / 60)}u${String(Math.round(min) % 60).padStart(2, "0")}`;
+
+export function plusDagen(datum, n) {
+  const d = new Date(datum + "T00:00:00");
+  d.setDate(d.getDate() + n);
+  return toDateStr(d);
+}
+
+// Via Math.round, want de nacht waarin de klok verspringt duurt geen 24 uur.
+export const dagenTussen = (van, tot) =>
+  Math.round((new Date(tot + "T00:00:00") - new Date(van + "T00:00:00")) / 864e5);
+
+export const maandagVan = (datum) => plusDagen(datum, -((new Date(datum + "T00:00:00").getDay() + 6) % 7));
+
+/** "vandaag", "gisteren", "op zondag" of "op 3 december", altijd terugkijkend. */
+export function wanneer(datum, vandaag) {
+  const n = dagenTussen(datum, vandaag);
+  if (n === 0) return "vandaag";
+  if (n === 1) return "gisteren";
+  const d = new Date(datum + "T00:00:00");
+  if (n < 7) return "op " + WEEKDAYS[(d.getDay() + 6) % 7].toLowerCase();
+  return "op " + d.toLocaleDateString("nl-NL", { day: "numeric", month: "long" });
+}
+
+const isRit = (log) => baseSportOf(log.type) === "Fietsen";
+const som = (lijst, veld) => lijst.reduce((s, x) => s + (x[veld] || 0), 0);
+
+/** Kilometers en tijd op de fiets per week, de lopende week als laatste. */
+export function fietsweken(cardioLogs, vandaag, aantal = 8) {
+  const nu = maandagVan(vandaag);
+  return Array.from({ length: aantal }, (_, i) => {
+    const van = plusDagen(nu, (i - aantal + 1) * 7);
+    const tot = plusDagen(van, 6);
+    const ritten = cardioLogs.filter((c) => isRit(c) && c.date >= van && c.date <= tot);
+    return { van, km: som(ritten, "distance_km"), minuten: som(ritten, "duration_min"), ritten: ritten.length };
+  });
+}
+
+/** De laatste rit; op dezelfde dag de langste. */
+export function laatsteRit(cardioLogs) {
+  return cardioLogs.filter(isRit).reduce(
+    (best, c) =>
+      !best || c.date > best.date || (c.date === best.date && (c.duration_min || 0) > (best.duration_min || 0)) ? c : best,
+    null
+  );
+}
+
+/**
+ * Hoeveel dagen het geleden is dat je verder reed dan in deze rit, of null als
+ * er niet genoeg geschiedenis is om dat te kunnen zeggen.
+ */
+export function langsteSinds(cardioLogs, rit) {
+  if (!rit?.distance_km) return null;
+  const eerder = cardioLogs.filter((c) => isRit(c) && c.date < rit.date && c.distance_km);
+  if (!eerder.length) return null;
+  const verder = eerder.filter((c) => c.distance_km >= rit.distance_km).map((c) => c.date);
+  const grens = verder.length ? verder.reduce((a, b) => (a > b ? a : b)) : eerder.map((c) => c.date).reduce((a, b) => (a < b ? a : b));
+  return dagenTussen(grens, rit.date);
+}
+
+/**
+ * Belasting per dag met het gemiddelde over zeven dagen.
+ * @param reeks  uitvoer van computeTrainingLoadSeries: aaneengesloten, tot vandaag
+ */
+export function belastingPerDag(reeks, dagen) {
+  if (!reeks) return [];
+  return reeks.map((d, i) => {
+    const venster = reeks.slice(Math.max(0, i - 6), i + 1);
+    return { date: d.date, tss: d.tss, gemiddeld: som(venster, "tss") / 7 };
+  }).slice(-dagen);
+}
+
+/**
+ * Trainingen per sport over de laatste 28 dagen.
+ * Bij kracht is de duur optioneel: minuten is null als hij nergens is ingevuld.
+ */
+export function perSport(cardioLogs, workoutLogs, vandaag, dagen = 28) {
+  const vanaf = plusDagen(vandaag, 1 - dagen);
+  const recent = (x) => x.date >= vanaf && x.date <= vandaag;
+  const sporten = new Map();
+  for (const c of cardioLogs.filter(recent)) {
+    // baseSportOf kent alleen fietsen en hardlopen; de rest heet zoals hij is gelogd.
+    const s = baseSportOf(c.type) || c.type || "Anders";
+    const rij = sporten.get(s) || { sport: s, aantal: 0, minuten: 0 };
+    rij.aantal += 1;
+    rij.minuten += c.duration_min || 0;
+    sporten.set(s, rij);
+  }
+  const kracht = workoutLogs.filter(recent);
+  if (kracht.length) {
+    const metTijd = kracht.filter((w) => w.durationMin);
+    sporten.set("Kracht", {
+      sport: "Kracht", aantal: kracht.length, zonderTijd: kracht.length - metTijd.length,
+      minuten: metTijd.length ? som(metTijd, "durationMin") : null,
+    });
+  }
+  return [...sporten.values()].sort((a, b) => b.aantal - a.aantal || a.sport.localeCompare(b.sport));
+}
+
+/** De langste rit in kilometers van de laatste 28 dagen, of 0. */
+export function langsteRit(cardioLogs, vandaag, dagen = 28) {
+  const vanaf = plusDagen(vandaag, 1 - dagen);
+  return cardioLogs.filter((c) => isRit(c) && c.date >= vanaf).reduce((m, c) => Math.max(m, c.distance_km || 0), 0);
+}
+
+/** De afstand van een evenement, uit het doel of de naam: "235 km uitrijden" -> 235. */
+export function afstandVan(evenement) {
+  const m = /(\d+(?:[.,]\d+)?)\s*km\b/i.exec(`${evenement?.target || ""} ${evenement?.name || ""}`);
+  return m ? Number(m[1].replace(",", ".")) : null;
+}
+
+/** Dagen sinds de laatste training van welke soort ook, of null. */
+export function dagenRust(cardioLogs, workoutLogs, vandaag) {
+  const laatste = [...cardioLogs, ...workoutLogs].map((x) => x.date).filter((d) => d <= vandaag).sort().at(-1);
+  return laatste ? dagenTussen(laatste, vandaag) : null;
+}
+
+/**
+ * De week van dag tot dag: wat er gepland stond, en wat je daarbuiten deed.
+ * Een geplande krachttraining telt als gedaan zodra er die dag kracht gelogd is.
+ */
+export function weekritme(plans, cardioLogs, workoutLogs, vandaag) {
+  const ma = maandagVan(vandaag);
+  return Array.from({ length: 7 }, (_, i) => {
+    const datum = plusDagen(ma, i);
+    const kracht = workoutLogs.filter((w) => w.date === datum);
+    const cardio = cardioLogs.filter((c) => c.date === datum);
+    const sessies = plans
+      .filter((p) => p.date === datum && ["gepland", "gedaan", "overgeslagen"].includes(p.status))
+      .map((p) => ({
+        id: p.id,
+        naam: p.type,
+        uitleg: p.description || "",
+        status: p.status !== "gedaan" && p.discipline === "kracht" && kracht.length ? "gedaan" : p.status,
+        kracht: p.discipline === "kracht",
+        gepland: true,
+      }));
+    // Alleen wat niet al bij een afgevinkte sessie hoort, anders staat het er twee keer.
+    if (!sessies.some((s) => !s.kracht && s.status === "gedaan")) {
+      cardio.forEach((c) => sessies.push({
+        id: c.id, naam: c.type, status: "gedaan", kracht: false, gepland: false,
+        uitleg: [c.distance_km ? `${getal(c.distance_km, 1)} km` : null, c.duration_min ? duur(c.duration_min) : null].filter(Boolean).join(" · "),
+      }));
+    }
+    if (!sessies.some((s) => s.kracht)) {
+      kracht.forEach((w) => sessies.push({ id: w.id, naam: w.dayName || "Krachttraining", uitleg: w.durationMin ? duur(w.durationMin) : "", status: "gedaan", kracht: true, gepland: false }));
+    }
+    return { datum, sessies };
+  });
+}
+
+/**
+ * Een route zoals Strava hem levert (Google's gecodeerde polylijn) als punten
+ * in een vierkant van 100 bij 100, met het noorden boven.
+ */
+export function routePunten(gecodeerd, marge = 6) {
+  if (!gecodeerd) return null;
+  const punten = [];
+  let i = 0;
+  let lat = 0;
+  let lon = 0;
+  const lees = () => {
+    let uit = 0;
+    let schuif = 0;
+    let b;
+    do {
+      b = gecodeerd.charCodeAt(i++) - 63;
+      uit |= (b & 0x1f) << schuif;
+      schuif += 5;
+    } while (b >= 0x20);
+    return uit & 1 ? ~(uit >> 1) : uit >> 1;
+  };
+  while (i < gecodeerd.length) {
+    lat += lees();
+    lon += lees();
+    punten.push([lon / 1e5, lat / 1e5]);
+  }
+  if (punten.length < 2) return null;
+  // Een lengtegraad is bij ons korter dan een breedtegraad; zonder correctie
+  // wordt elke route te breed.
+  const krimp = Math.cos((punten[0][1] * Math.PI) / 180);
+  const xs = punten.map((p) => p[0] * krimp);
+  const ys = punten.map((p) => -p[1]);
+  const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const schaal = (100 - 2 * marge) / (Math.max(maxX - minX, maxY - minY) || 1);
+  return xs.map((x, k) => [
+    50 + (x - (minX + maxX) / 2) * schaal,
+    50 + (ys[k] - (minY + maxY) / 2) * schaal,
+  ]);
+}

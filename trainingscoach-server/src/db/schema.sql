@@ -539,3 +539,7 @@ CREATE TABLE IF NOT EXISTS strava_uploads (
   activity_id INTEGER,
   error TEXT
 );
+
+-- De route als gecodeerde polylijn (Strava's summary_polyline), voor het
+-- lijntje op de startpagina. Leeg bij ritten binnen en bij oudere imports.
+ALTER TABLE cardio_logs ADD COLUMN route_polyline TEXT;

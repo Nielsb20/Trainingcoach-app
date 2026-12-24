@@ -103,9 +103,9 @@ router.get("/", (req, res) => {
 // GET /api/cardio-logs/:id/profile - the intra-session trace for one session,
 // fetched when a row is expanded rather than shipped with the whole list.
 router.get("/:id/profile", (req, res) => {
-  const row = db.prepare("SELECT profile_json FROM cardio_logs WHERE id = ?").get(req.params.id);
+  const row = db.prepare("SELECT profile_json, route_polyline FROM cardio_logs WHERE id = ?").get(req.params.id);
   if (!row) return res.status(404).json({ error: "Sessie niet gevonden" });
-  res.json({ profile: row.profile_json ? JSON.parse(row.profile_json) : null });
+  res.json({ profile: row.profile_json ? JSON.parse(row.profile_json) : null, route: row.route_polyline });
 });
 
 // POST /api/cardio-logs - single entry (manual form or single GPX upload)

@@ -107,14 +107,26 @@ function stravaReturns(activity, streams) {
   console.log("  ok  geen dubbele rit, wel de hartslag erbij");
 
   console.log("\neen buitenrit van dezelfde duur op dezelfde dag");
-  restore = stravaReturns({ ...activity, id: 78, trainer: false, distance: 31000, moving_time: 3600, elapsed_time: 3600 }, {});
+  restore = stravaReturns({ ...activity, id: 78, trainer: false, distance: 31000, moving_time: 3600, elapsed_time: 3600, map: { summary_polyline: "_p~iF~ps|U" } }, {});
   result = await importActivity(78);
   restore();
   assert.ok(result.imported);
   assert.deepStrictEqual(rows().map((r) => r.id), ["rit-1", "strava-78"]);
   console.log("  ok  staat ernaast en wist de trainerrit niet");
 
+  console.log("\nde route voor de startpagina");
+  const route = async () => (await (await fetch(URL_ + "/cardio-logs/strava-78/profile")).json()).route;
+  assert.strictEqual(await route(), "_p~iF~ps|U");
+  // Een rit van vóór deze kolom krijgt hem bij de volgende synchronisatie.
+  db.prepare("UPDATE cardio_logs SET route_polyline = NULL WHERE id = 'strava-78'").run();
+  restore = stravaReturns([{ id: 78, map: { summary_polyline: "_p~iF~ps|U" } }]);
+  assert.strictEqual((await (await post("/strava/sync")).json()).skipped, 1);
+  restore();
+  assert.strictEqual(await route(), "_p~iF~ps|U");
+  console.log("  ok  komt mee bij de import, en wordt aangevuld bij oudere ritten");
+
   console.log("\nback-up en herstel");
+  await post("/workout-logs", { id: "kracht-1", date: today, rpe: 7, durationMin: 52, exercises: [{ name: "Squat", sets: [{ weight: 80, reps: 5 }] }] });
   const backup = await (await fetch(URL_ + "/export")).json();
   const before = rows().find((r) => r.id === "rit-1");
   assert.ok((await post("/import", backup)).ok);
@@ -122,6 +134,8 @@ function stravaReturns(activity, streams) {
   for (const col of ["power_curve_json", "power_histogram_json", "hr_histogram_json", "sub_type", "surface", "source", "avg_power"]) {
     assert.strictEqual(after[col], before[col], `${col} gaat verloren bij herstel`);
   }
+  const kracht = db.prepare("SELECT rpe, duration_min FROM workout_logs WHERE id = 'kracht-1'").get();
+  assert.deepStrictEqual(kracht, { rpe: 7, duration_min: 52 }, "duur en RPE van een krachttraining gaan verloren bij herstel");
   console.log("  ok  een trainerrit komt compleet terug; er is geen Strava om hem opnieuw op te halen");
 
   console.log("\nAlle tests voor trainerritten geslaagd.");

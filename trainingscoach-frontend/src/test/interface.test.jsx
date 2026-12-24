@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 
 import ErrorBoundary from "../components/shared/ErrorBoundary";
@@ -204,6 +204,47 @@ describe("KrachtTab", () => {
     expect(addWorkoutLog.mock.calls[0][0].exercises[0].sets).toEqual([
       { weight: 102.5, reps: 5 }, { weight: 102.5, reps: 5 },
     ]);
+  });
+
+  describe("de klok", () => {
+    beforeEach(() => { localStorage.clear(); vi.useFakeTimers({ now: new Date("2026-12-24T18:00:00"), toFake: ["Date"] }); });
+    afterEach(() => { vi.useRealTimers(); localStorage.clear(); });
+    const props = () => ({ schema, workoutLogs: [], addWorkoutLog: vi.fn().mockResolvedValue(true), goToSchema: vi.fn() });
+    const knop = (name) => screen.getAllByRole("button", { name })[0];
+
+    it("meet van start tot stop, ook als het scherm tussendoor weg is", async () => {
+      const p = props();
+      const eerste = render(<KrachtTab {...p} />);
+      fireEvent.click(knop("Start training"));
+      fireEvent.change(await screen.findByLabelText("Squat set 1 gewicht"), { target: { value: "80" } });
+      fireEvent.click(screen.getByRole("button", { name: "Squat set 1 gedaan" }));
+      eerste.unmount();
+
+      vi.setSystemTime(new Date("2026-12-24T18:47:10"));
+      render(<KrachtTab {...p} />);
+      expect(screen.getByRole("timer", { name: "Trainingstijd" })).toHaveTextContent("47:10");
+      expect(screen.queryByRole("button", { name: /Training opslaan/ })).toBeNull();
+      fireEvent.click(knop("Stop training"));
+
+      vi.setSystemTime(new Date("2026-12-24T19:30:00")); // nadenken over de RPE telt niet mee
+      fireEvent.change(screen.getByLabelText(/RPE/), { target: { value: "8" } });
+      fireEvent.click(knop("Training opslaan"));
+      await waitFor(() => expect(p.addWorkoutLog).toHaveBeenCalled());
+      expect(p.addWorkoutLog.mock.calls[0][0]).toMatchObject({
+        durationMin: 47, rpe: 8, date: "2026-12-24", timeOfDay: "avond", exercises: [{ sets: [{ weight: 80, reps: 5 }] }],
+      });
+      await waitFor(() => expect(localStorage.getItem("tc-kracht-bezig")).toBeNull());
+      expect(knop("Start training")).toBeInTheDocument();
+    });
+
+    it("verzint geen duur als je vergat te stoppen", async () => {
+      render(<KrachtTab {...props()} />);
+      fireEvent.click(knop("Start training"));
+      vi.setSystemTime(new Date("2026-12-25T08:00:00"));
+      fireEvent.click(knop("Stop training"));
+      expect(screen.getByText(/Vul de duur zelf in/)).toBeInTheDocument();
+      expect(screen.getByLabelText(/Duur/)).toHaveValue(null);
+    });
   });
 
   it("valt zonder coachadvies terug op de vorige keer", async () => {

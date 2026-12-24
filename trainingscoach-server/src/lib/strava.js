@@ -516,6 +516,7 @@ function stravaToSession(activity, streams) {
     surface: mapSurface(activity.sport_type || activity.type, meaning),
     gear_id: gear.gear_id,
     gear_name: gear.gear_name,
+    route_polyline: activity.map?.summary_polyline || null,
     duration_min: movingMin,
     total_duration_min: elapsedMin,
     distance_km: activity.distance ? Math.round((activity.distance / 1000) * 100) / 100 : null,

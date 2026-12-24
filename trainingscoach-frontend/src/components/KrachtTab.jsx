@@ -1,10 +1,11 @@
 import { useState, useEffect, useRef, useMemo } from "react";
-import { Plus, X, MessageCircle, Check } from "lucide-react";
+import { Plus, X, MessageCircle, Check, Play, Square } from "lucide-react";
 import TimeOfDayPicker from "./shared/TimeOfDayPicker";
 import RestTimer, { startRest } from "./shared/RestTimer";
 import CollapsibleCard from "./shared/CollapsibleCard";
 import * as api from "../api/client";
 import { todayStr, formatDateNL } from "../lib/calculations";
+import { bewaarKracht, krachtBezig, minutenVan, startKracht, wisKracht } from "../lib/krachtsessie";
 import { uid, defaultTimeOfDay, timeOfDayLabel } from "../lib/uiHelpers";
 
 const naamSleutel = (s) => String(s || "").trim().toLowerCase();
@@ -37,21 +38,30 @@ function voorstelVoor(ex, doel, vorige) {
 }
 
 export default function KrachtTab({ schema, workoutLogs, addWorkoutLog, goToSchema }) {
-  const [dayId, setDayId] = useState(schema.days[0]?.id || "");
-  const [date, setDate] = useState(todayStr());
-  const [timeOfDay, setTimeOfDay] = useState(defaultTimeOfDay());
-  const [formSets, setFormSets] = useState({});
-  const [notes, setNotes] = useState("");
+  // Een training die al loopt gaat verder waar hij was, met klok en sets.
+  const [bezig, setBezig] = useState(krachtBezig);
+  const gestopt = !!bezig?.stoppedAt;
+  const bekendeDag = schema.days.some((d) => d.id === bezig?.dayId);
+  const [dayId, setDayId] = useState((bekendeDag && bezig.dayId) || schema.days[0]?.id || "");
+  const [date, setDate] = useState(bezig?.date || todayStr());
+  const [timeOfDay, setTimeOfDay] = useState(bezig?.timeOfDay || defaultTimeOfDay());
+  const [formSets, setFormSets] = useState((bekendeDag && bezig.formSets) || {});
+  const [notes, setNotes] = useState(bezig?.notes || "");
   const [rpe, setRpe] = useState("");
-  const [durationMin, setDurationMin] = useState("");
+  const [durationMin, setDurationMin] = useState(gestopt ? String(minutenVan(bezig) ?? "") : "");
   const [savedFlash, setSavedFlash] = useState(false);
+  const [melding, setMelding] = useState("");
 
   // De krachtvoorstellen van de coach die in de planning staan. Die stonden
   // alleen in het Coach- en Planning-tabblad, terwijl je ze juist hier nodig
   // hebt: met welk gewicht je moet beginnen lees je niet meer terug op het
   // moment dat je voor het rek staat.
   const [plannedStrength, setPlannedStrength] = useState([]);
-  const dayChosenByUser = useRef(false);
+  const dayChosenByUser = useRef(bekendeDag);
+
+  useEffect(() => {
+    if (bezig) bewaarKracht({ ...bezig, dayId, date, timeOfDay, formSets, notes });
+  }, [bezig, dayId, date, timeOfDay, formSets, notes]);
 
   useEffect(() => {
     api
@@ -185,7 +195,11 @@ export default function KrachtTab({ schema, workoutLogs, addWorkoutLog, goToSche
       })
       .filter((e) => e.sets.length > 0);
 
-    if (exercises.length === 0) return;
+    if (exercises.length === 0) {
+      setMelding("Vink eerst minstens één set af.");
+      return;
+    }
+    setMelding("");
 
     const entry = {
       id: uid(), date, timeOfDay, dayId: day.id, dayName: day.name, exercises, notes,
@@ -194,6 +208,8 @@ export default function KrachtTab({ schema, workoutLogs, addWorkoutLog, goToSche
     };
     const ok = await addWorkoutLog(entry);
     if (ok) {
+      wisKracht();
+      setBezig(null);
       setNotes(""); setRpe(""); setDurationMin("");
       setFormSets(freshSets());
       setSavedFlash(true);
@@ -201,11 +217,61 @@ export default function KrachtTab({ schema, workoutLogs, addWorkoutLog, goToSche
     }
   }
 
+  function start() {
+    setBezig(startKracht());
+    setDate(todayStr());
+    setTimeOfDay(defaultTimeOfDay());
+  }
+  function stop() {
+    const klaar = { ...bezig, stoppedAt: Date.now() };
+    setBezig(klaar);
+    setDurationMin(String(minutenVan(klaar) ?? ""));
+  }
+  function verder() {
+    setBezig({ ...bezig, stoppedAt: null });
+    setDurationMin("");
+  }
+
   const heeftDoelen = doelen.size > 0;
+  const afronden = (
+    <>
+        <div className="tc-form-row">
+          <div>
+            <label className="tc-label" htmlFor="kracht-duur">Duur (minuten)</label>
+            <input id="kracht-duur" className="tc-input tc-mono" type="number" value={durationMin}
+              onChange={(e) => setDurationMin(e.target.value)} placeholder="bv. 60" />
+          </div>
+          <div>
+            <label className="tc-label" htmlFor="kracht-rpe">Zwaarte / RPE 1–10</label>
+            <input id="kracht-rpe" className="tc-input tc-mono" type="number" min="1" max="10" value={rpe}
+              onChange={(e) => setRpe(e.target.value)} placeholder="bv. 7" autoFocus={gestopt} />
+          </div>
+        </div>
+        <p className="tc-import-help">
+          Duur maal RPE is de gangbare maat voor gymbelasting; de coach weegt het mee naast je cardio.
+        </p>
+        <label className="tc-label" htmlFor="kracht-notities">Notities</label>
+        <textarea id="kracht-notities" className="tc-input tc-textarea" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Hoe voelde de training aan? Vermoeidheid, pijntjes, motivatie..." />
+    </>
+  );
 
   return (
     <div className="tc-kracht">
       <h1 className="tc-title">Kracht loggen</h1>
+
+      {!bezig && (
+        <div className="tc-actionbar tc-kracht-klok">
+          <button className="tc-btn tc-btn-strength tc-btn-lg" onClick={start}><Play size={16} /> Start training</button>
+          <span className="tc-import-help" style={{ margin: 0 }}>De app houdt dan bij hoe lang je traint. Achteraf loggen kan ook zonder.</span>
+        </div>
+      )}
+      {bezig && !gestopt && (
+        <div className="tc-actionbar tc-kracht-klok">
+          <Klok vanaf={bezig.startedAt} />
+          <button className="tc-btn tc-btn-strength tc-btn-lg" onClick={stop}><Square size={14} /> Stop training</button>
+          <button className="tc-btn tc-btn-ghost tc-btn-sm" onClick={() => { wisKracht(); setBezig(null); }}>Klok weghalen</button>
+        </div>
+      )}
 
       {/* Het advies van de coach voor deze dag, bovenaan: met welk gewicht je
           begint is precies wat je kwijt bent op het moment dat je het nodig hebt. */}
@@ -310,34 +376,54 @@ export default function KrachtTab({ schema, workoutLogs, addWorkoutLog, goToSche
         </div>
       )}
 
-      <CollapsibleCard id="kracht-afronden" title="Duur, RPE en notities" subtitle="optioneel, voor je krachtbelasting">
-        <div className="tc-form-row">
-          <div>
-            <label className="tc-label" htmlFor="kracht-duur">Duur (minuten)</label>
-            <input id="kracht-duur" className="tc-input tc-mono" type="number" value={durationMin}
-              onChange={(e) => setDurationMin(e.target.value)} placeholder="bv. 60" />
+      {gestopt ? (
+        <section className="tc-card" aria-label="Training afronden">
+          <div className="tc-card-head">
+            <span className="tc-ex-name">Training gestopt</span>
+            <button className="tc-btn tc-btn-ghost tc-btn-sm" onClick={verder}>Toch verder</button>
           </div>
-          <div>
-            <label className="tc-label" htmlFor="kracht-rpe">Zwaarte / RPE 1–10</label>
-            <input id="kracht-rpe" className="tc-input tc-mono" type="number" min="1" max="10" value={rpe}
-              onChange={(e) => setRpe(e.target.value)} placeholder="bv. 7" />
-          </div>
-        </div>
-        <p className="tc-import-help">
-          Duur maal RPE is de gangbare maat voor gymbelasting; de coach weegt het mee naast je cardio.
-        </p>
-        <label className="tc-label" htmlFor="kracht-notities">Notities</label>
-        <textarea id="kracht-notities" className="tc-input tc-textarea" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Hoe voelde de training aan? Vermoeidheid, pijntjes, motivatie..." />
-      </CollapsibleCard>
+          <p className="tc-import-help">
+            {minutenVan(bezig) === null
+              ? "De klok is meer dan vier uur doorgelopen, dus die tijd klopt niet. Vul de duur zelf in."
+              : `Je trainde ${minutenVan(bezig)} ${minutenVan(bezig) === 1 ? "minuut" : "minuten"}. Vul nog in hoe zwaar het was en sla de training op.`}
+          </p>
+          {afronden}
+        </section>
+      ) : (
+        <CollapsibleCard id="kracht-afronden" title="Duur, RPE en notities"
+          subtitle={bezig ? "de duur wordt ingevuld zodra je stopt" : "optioneel, voor je krachtbelasting"}>
+          {afronden}
+        </CollapsibleCard>
+      )}
 
       <div className="tc-actionbar">
-        <button className="tc-btn tc-btn-strength" onClick={handleSubmit}>Training opslaan</button>
+        {bezig && !gestopt
+          ? <button className="tc-btn tc-btn-strength" onClick={stop}><Square size={14} /> Stop training</button>
+          : <button className="tc-btn tc-btn-strength" onClick={handleSubmit}>Training opslaan</button>}
         <span className="tc-import-help" style={{ margin: 0 }}>{doneCount} set{doneCount === 1 ? "" : "s"} afgevinkt</span>
+        {melding && <span role="status">{melding}</span>}
         {savedFlash && <span className="tc-saved-flash">Opgeslagen ✓</span>}
       </div>
 
-      {day && day.exercises.length > 0 && <RestTimer bar />}
+      {day && day.exercises.length > 0 && !gestopt && <RestTimer bar />}
     </div>
+  );
+}
+
+/** Eigen onderdeel, zodat niet het hele formulier elke seconde opnieuw tekent. */
+function Klok({ vanaf }) {
+  const [nu, setNu] = useState(Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNu(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const s = Math.max(0, Math.floor((nu - vanaf) / 1000));
+  const uren = Math.floor(s / 3600);
+  const min = Math.floor((s % 3600) / 60);
+  return (
+    <span className="tc-mono tc-kracht-tijd" role="timer" aria-label="Trainingstijd">
+      {uren ? `${uren}:${String(min).padStart(2, "0")}` : min}:{String(s % 60).padStart(2, "0")}
+    </span>
   );
 }
 
