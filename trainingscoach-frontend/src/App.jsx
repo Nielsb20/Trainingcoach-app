@@ -306,7 +306,7 @@ export default function App() {
   }
 
   return (
-    <div className="tc-app">
+    <div className={"tc-app" + (tab === "vandaag" ? " tc-app-dash" : "")}>
       {/* Eén navigatie voor beide schermformaten. Op een telefoon zet de CSS
           de vijf onderdelen als balk onderin, binnen bereik van je duim; het
           merkje, Instellingen en verversen blijven bovenaan. Twee aparte
@@ -373,6 +373,9 @@ export default function App() {
             onNavigate={navigeer}
             onStartStrength={() => openLog("kracht")}
             onStartTrainer={(plan) => setRit({ plan })}
+            workoutLogs={workoutLogs}
+            onOpenSession={setDetailSessionId}
+            onStravaImported={refreshCardioLogs}
           />
         )}
         {tab === "planning" && <PlannerTab onOpenSession={setDetailSessionId} onStartTrainer={(plan) => setRit({ plan })} />}

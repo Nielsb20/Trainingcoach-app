@@ -5,7 +5,7 @@
    Accent colours are semantic: orange = strength, teal = cardio,
    purple = events/weight/power, green = cadence, gold = elevation. */
 
-@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Figtree:wght@400;500;600;700&family=Instrument+Serif:ital@1&display=swap');
 
 :root {
   --bg: #14181C;
@@ -533,87 +533,8 @@ html, body, #root {
 .tc-embedded > div > .tc-title + .tc-sub { margin-top: 0; }
 
 /* ------------------------------------------------------------------ */
-/* Vandaag */
-.tc-today { display:flex; flex-direction:column; gap:12px; max-width: 640px; }
-.tc-today .tc-title { margin-bottom: 4px; }
-.tc-today-date { margin:0; font-family:'JetBrains Mono', monospace; font-size:12px; color: var(--text-muted); }
-.tc-today-alert {
-  display:flex; gap:12px; align-items:flex-start; text-align:left; width:100%;
-  background: rgba(201,122,63,0.12); border:1px solid #6B4A2A; border-radius:12px; padding:14px;
-  color: var(--text); font: inherit; cursor:pointer;
-}
-.tc-today-alert-dot { width:10px; height:10px; border-radius:5px; background: var(--strength); margin-top:5px; flex-shrink:0; }
-.tc-today-alert strong { display:block; font-size:15px; margin-bottom:3px; }
-.tc-today-alert-text { font-size:13px; color:#D8CFC4; line-height:1.45; }
-.tc-today-card {
-  display:flex; flex-direction:column; gap:8px; text-align:left; width:100%;
-  background: var(--surface); border:1px solid var(--border); border-radius:12px; padding:16px;
-  color: var(--text); font: inherit;
-}
-button.tc-today-card { cursor:pointer; }
-button.tc-today-card:hover, .tc-today-row:hover, .tc-today-week:hover { border-color: #3E474F; }
-.tc-today-card-head { display:flex; justify-content:space-between; align-items:center; gap:10px; }
-.tc-today-card-title { font-family:'Oswald',sans-serif; font-size:16px; font-weight:500; }
-.tc-today-meta { font-size:11.5px; color: var(--text-muted); letter-spacing: 0.3px; }
-.tc-today-session-title { display:flex; align-items:center; gap:8px; font-family:'Oswald',sans-serif; font-size:24px; font-weight:700; }
-.tc-today-session-desc { font-size:13.5px; color: #C8C6C1; line-height:1.5; }
-.tc-today-targets { font-size:12px; color: var(--strength); line-height:1.6; }
-.tc-today-coach-text { font-size:13.5px; line-height:1.55; color:#D5D3CE; display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; }
-.tc-today-link { font-size:13px; font-weight:600; color: var(--strength); }
-.tc-today-row {
-  display:flex; justify-content:space-between; align-items:center; gap:12px; width:100%; text-align:left;
-  background: var(--surface); border:1px solid var(--border); border-radius:12px; padding:12px 16px;
-  color: var(--text); font: inherit;
-}
-button.tc-today-row { cursor:pointer; }
-.tc-today-proposals { border-color: #4B4780; background: #1E2333; font-size:13.5px; }
-.tc-today-event { display:flex; gap:10px; align-items:flex-start; }
-.tc-today-event > span { display:flex; flex-direction:column; gap:2px; }
-.tc-today-countdown { display:flex; flex-direction:column; align-items:flex-end; }
-.tc-today-countdown .tc-mono { font-size:20px; font-weight:600; color: #ABA6E0; }
-.tc-today-stats {
-  display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:8px; width:100%;
-  background:none; border:none; padding:0; color: var(--text); font: inherit; text-align:left; cursor:pointer;
-}
-.tc-today-stats:hover .tc-today-stat { border-color: #3E474F; }
-.tc-today-stat { background: var(--surface); border:1px solid var(--border); border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:3px; min-width:0; }
-.tc-today-stat-label { font-size:11.5px; color: var(--text-muted); }
-.tc-today-stat-value { font-size:20px; font-weight:600; }
-.tc-today-stat-sub { font-size:11.5px; color: var(--text-muted); }
-.tc-today-block {
-  display:block; width:100%; text-align:left; cursor:pointer; color: var(--text); font: inherit;
-  background: var(--surface); border:1px solid var(--border); border-radius:12px; padding:12px 14px;
-}
-.tc-today-block:hover { border-color: #3E474F; }
-/* Het klikbare deel van een sessiekaart; de startknop staat er los onder. */
-.tc-today-card-link {
-  display:flex; flex-direction:column; gap:8px; width:100%; text-align:left; cursor:pointer;
-  background:none; border:none; padding:0; color: inherit; font: inherit;
-}
-.tc-today-card-link:hover .tc-today-session-title { color: var(--strength); }
-.tc-today-stats:focus-visible, .tc-today-block:focus-visible, .tc-today-card-link:focus-visible,
-.tc-today-row:focus-visible, .tc-today-card:focus-visible, .tc-today-week:focus-visible {
-  outline: 2px solid var(--strength); outline-offset: 2px;
-}
-.tc-today-week {
-  display:flex; flex-direction:column; gap:8px; width:100%; text-align:left; cursor:pointer;
-  background: transparent; border:1px solid transparent; border-radius:12px; padding:4px 0; color: var(--text); font: inherit;
-}
-.tc-today-week-grid { display:grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap:5px; }
-.tc-today-day { display:flex; flex-direction:column; align-items:center; gap:5px; }
-.tc-today-day-name { font-size:11.5px; color: var(--text-muted); }
-.tc-today-day-now .tc-today-day-name { color: var(--text); font-weight:700; }
-.tc-today-day-bar { width:100%; height:7px; border-radius:4px; background: var(--border); }
-.tc-today-day-now .tc-today-day-bar { outline: 2px solid var(--text); outline-offset: 2px; }
-.tc-bar-kracht { background: rgba(201,122,63,0.4); }
-.tc-bar-cardio { background: rgba(79,168,160,0.4); }
-.tc-bar-kracht.tc-bar-done { background: var(--strength); }
-.tc-bar-cardio.tc-bar-done { background: var(--cardio); }
-
-/* ------------------------------------------------------------------ */
 /* Herstel als tegels (zie shared/HerstelTegels.jsx) */
 .tc-recovery { margin-bottom: 14px; }
-.tc-today .tc-recovery { margin-bottom: 0; }
 .tc-recovery-caption { font-size:12.5px; color: var(--text-muted); margin: 0 0 8px; }
 .tc-recovery-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap:8px; }
 .tc-recovery-compact { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
@@ -761,3 +682,142 @@ button.tc-today-row { cursor:pointer; }
 .tc-erg-profile-klein { height:44px; }
 .tc-indoor-rit { justify-content:space-between; align-items:center; }
 .tc-erg-strava { display:flex; align-items:center; gap:8px; min-height:44px; }
+
+/* De kleine grijze regel naast een titel (Indoor training). */
+.tc-today-meta { font-size:11.5px; color: var(--text-muted); letter-spacing: 0.3px; }
+
+/* ------------------------------------------------------------------ */
+/* Vandaag: het dashboard. Een eigen, kleurrijker gezicht dan de rest, want
+   hier kijk je en elders werk je. Witte tekst haalt op elke tegel minstens
+   4,5:1; daarom zijn de verlopen donkerder dan ze zouden kunnen zijn. */
+.tc-app-dash { --bg:#0b1024; --surface:#10172f; --surface-alt:#1a2342; --border:#232d50; --text-muted:#9aa6c6; }
+.tc-app-dash .tc-main { max-width: 1440px; padding: 26px 28px 60px; }
+.tc-dash { display:grid; grid-template-columns: 1.15fr 1fr 1fr; gap:16px; font-family:'Figtree','Inter',sans-serif; color:#fff; }
+.tc-dash-col { display:flex; flex-direction:column; gap:16px; min-width:0; }
+.tc-dash button { font:inherit; color:inherit; cursor:pointer; }
+.tc-dash button:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+.tc-dash p { margin:0; }
+
+.tc-dash-kop { display:flex; flex-direction:column; align-items:flex-start; gap:12px; padding:4px 4px 8px; }
+.tc-dash-datum { font-size:14px; color:#c3cce6; }
+.tc-dash-datum::first-letter { text-transform:uppercase; }
+.tc-dash-kop h1 { margin:0; font-size:clamp(30px, 2.9vw, 44px); line-height:1.06; font-weight:600; letter-spacing:-0.02em; text-wrap:balance; }
+.tc-dash-kop h1 em { display:block; font-family:'Instrument Serif',serif; font-weight:400; color:#7fe3e6; letter-spacing:-0.01em; }
+.tc-dash-sub { font-size:15px; line-height:1.45; }
+.tc-dash .tc-dash-link { background:none; border:none; padding:0; text-decoration:underline; text-underline-offset:3px; text-align:left; font-size:14px; }
+.tc-dash .tc-dash-link svg { vertical-align:-2px; }
+.tc-dash .tc-dash-knop { color:#fff; display:inline-flex; align-items:center; gap:8px; flex-shrink:0; min-height:44px; padding:0 20px; border:none; border-radius:22px; background:#0f7c86; font-weight:600; font-size:14.5px; }
+.tc-dash .tc-dash-knop:hover { background:#12909b; }
+.tc-dash .tc-dash-knop:disabled { opacity:.6; cursor:default; }
+.tc-dash-strava { display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px; font-size:13px; color:#c3cce6; }
+.tc-dash-sessie { display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap; width:100%; padding:14px 16px; border-radius:18px; background:rgba(255,255,255,.08); }
+.tc-dash-sessie > div { flex:1 1 200px; min-width:0; }
+.tc-dash-sessie p { font-size:13.5px; line-height:1.45; color:#d6def3; margin-top:3px; }
+
+.tc-tile { display:flex; flex-direction:column; gap:12px; width:100%; min-width:0; padding:18px; border:none; border-radius:24px; text-align:left; }
+.tc-tile-groei { flex:1; }
+.tc-tile-rood { background:linear-gradient(135deg,#a5253a,#b8452a); }
+.tc-tile-paars { background:linear-gradient(150deg,#392c9c,#5546bd); }
+.tc-tile-teal { background:linear-gradient(170deg,#0d747c,#0c4650); }
+.tc-tile-blauw { background:linear-gradient(160deg,#1f3f7d,#182c5c); }
+.tc-tile-navy { background:linear-gradient(170deg,#1b3163,#121f44); }
+.tc-tile-leisteen { background:linear-gradient(160deg,#263354,#1a2340); }
+.tc-tile-oranje { background:linear-gradient(140deg,#a34a12,#7d3209); }
+button.tc-tile:hover { filter:brightness(1.08); }
+.tc-tile-head { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:26px; }
+.tc-tile-title { font-weight:600; font-size:15px; }
+.tc-tile-chip { font-size:12px; font-weight:500; padding:4px 10px; border-radius:13px; background:rgba(255,255,255,.16); white-space:nowrap; }
+.tc-tile-groot { display:block; font-size:42px; line-height:1; font-weight:600; letter-spacing:-0.03em; }
+.tc-tile-groot small { font-size:18px; margin-left:5px; letter-spacing:0; }
+.tc-tile-tekst { display:block; font-size:13.5px; line-height:1.45; }
+
+.tc-vorm { display:flex; justify-content:space-between; align-items:center; gap:14px; }
+.tc-vorm .tc-tile-groot { font-size:60px; margin-bottom:8px; }
+.tc-vorm-meter { flex:0 1 170px; min-width:110px; }
+.tc-vorm-meter svg { display:block; width:100%; overflow:visible; }
+.tc-vorm-schaal { display:flex; justify-content:space-between; font-size:12px; margin-top:4px; }
+.tc-vorm-drie { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; font-size:12.5px; }
+.tc-vorm-drie > span { background:rgba(255,255,255,.13); border-radius:14px; padding:10px 12px; }
+.tc-vorm-drie strong { display:block; font-size:19px; }
+
+.tc-schakel { display:flex; padding:3px; border-radius:17px; background:rgba(255,255,255,.14); }
+.tc-schakel button { border:none; background:none; border-radius:14px; padding:5px 11px; font-size:12px; font-weight:600; }
+.tc-schakel button[aria-pressed="true"] { background:#fff; color:#392c9c; }
+.tc-legenda { display:flex; gap:14px; font-size:12px; }
+.tc-legenda span { display:flex; align-items:center; gap:6px; }
+.tc-legenda-vak { width:9px; height:9px; border-radius:2px; background:#c9c1ff; }
+.tc-legenda-lijn { width:14px; height:2px; background:#ffd2a8; }
+.tc-staven { position:relative; padding-top:20px; }
+.tc-staven svg { display:block; width:100%; height:120px; border-bottom:1px solid rgba(255,255,255,.25); }
+.tc-staven-top { position:absolute; top:0; transform:translateX(-50%); font-size:12.5px; font-weight:600; }
+.tc-as { display:flex; justify-content:space-between; font-size:11.5px; color:#ddd8ff; margin-top:-6px; }
+
+.tc-dash-duo { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.tc-weekstaven { display:flex; gap:5px; height:104px; margin-top:auto; }
+.tc-weekstaven > span { flex:1; min-width:0; display:flex; flex-direction:column; justify-content:flex-end; }
+.tc-weekstaven i { display:block; border-radius:4px 4px 0 0; background:#6fc9c6; }
+.tc-weekstaven i.nu { background:#fff; }
+.tc-weekstaven span span { flex:0 0 18px; font-size:11px; line-height:18px; height:18px; display:flex; justify-content:center; white-space:nowrap; }
+.tc-rit-beeld { flex:1; display:flex; align-items:center; justify-content:center; min-height:104px; }
+.tc-rit-beeld svg { width:100%; height:110px; overflow:visible; }
+.tc-rit-beeld svg.lucide { height:44px; opacity:.7; }
+
+.tc-sport { flex:1; display:flex; align-items:center; justify-content:space-evenly; gap:16px; padding:8px 0; }
+.tc-ring { position:relative; flex:0 1 200px; }
+.tc-ring svg { display:block; width:100%; }
+.tc-ring > span { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:12.5px; }
+.tc-ring strong { font-size:34px; line-height:1.1; font-weight:600; }
+.tc-langste { display:flex; flex-direction:column; align-items:center; gap:3px; font-size:12.5px; white-space:nowrap; }
+.tc-langste strong { font-size:15px; }
+.tc-langste-vat { position:relative; width:68px; height:120px; margin:6px 0; border-radius:18px; background:rgba(120,160,230,.25); overflow:hidden; }
+.tc-langste-vat i { position:absolute; left:0; right:0; bottom:0; background:#35c4b5; }
+.tc-sportlijst { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(78px,1fr)); gap:10px; font-size:13px; }
+.tc-sportlijst li { border-top:3px solid transparent; padding-top:7px; }
+.tc-sportlijst strong { display:block; font-size:18px; }
+.tc-sportlijst span { color:#c3cce6; }
+
+.tc-ritme { flex:1; display:flex; flex-direction:column; justify-content:space-between; gap:4px; }
+.tc-ritme-dag { display:flex; align-items:flex-start; gap:10px; padding:9px 10px; margin:0 -8px; border-radius:14px; font-size:13.5px; }
+.tc-ritme-dag.nu { background:#8a3d10; }
+.tc-ritme-dag.hierna { background:rgba(255,255,255,.08); }
+.tc-ritme-naam { flex:0 0 42px; }
+.tc-ritme-sessies { flex:1; min-width:0; display:flex; flex-direction:column; gap:6px; }
+.tc-ritme-rust { color:#c3cce6; }
+.tc-ritme-dag.nu .tc-ritme-rust { color:#fff; }
+.tc-ritme-sessie { display:flex; gap:8px; }
+.tc-ritme-sessie > span { min-width:0; }
+.tc-ritme-sessie small { display:block; font-size:12px; color:#d6def3; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tc-ritme-stip { flex:0 0 16px; height:16px; margin-top:1px; border-radius:8px; border:1.5px solid #fff; display:flex; align-items:center; justify-content:center; }
+.tc-ritme-stip.gedaan { background:#fff; color:#1a2340; }
+.tc-ritme-merk { font-size:12px; }
+
+.tc-advies { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.tc-advies button { display:flex; flex-direction:column; gap:5px; text-align:left; border:none; border-radius:16px; padding:12px; background:rgba(0,0,0,.24); font-size:13px; }
+.tc-advies button:hover { background:rgba(0,0,0,.34); }
+.tc-advies small { font-size:11.5px; color:#ffe1cb; }
+.tc-advies-icoon { width:26px; height:26px; border-radius:13px; background:#fff; color:#8a3d10; display:flex; align-items:center; justify-content:center; }
+.tc-advies-tekst { line-height:1.45; display:-webkit-box; -webkit-line-clamp:7; -webkit-box-orient:vertical; overflow:hidden; }
+.tc-advies-actie { margin-top:auto; padding-top:6px; font-weight:600; }
+.tc-advies-actie svg { vertical-align:-2px; }
+.tc-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+
+/* Twee kolommen: de eerste houdt de volle breedte, zodat de kop een kop blijft. */
+@media (max-width: 1180px) {
+  .tc-dash { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .tc-dash-col:first-child { grid-column:1 / -1; }
+}
+/* Een telefoon: alles onder elkaar, met de week meteen na de kop. */
+@media (max-width: 760px) {
+  .tc-app-dash .tc-main { padding: 14px 14px 110px; }
+  .tc-dash { display:flex; flex-direction:column; }
+  .tc-dash-col { display:contents; }
+  .tc-dash-kop, .tc-tile-leisteen { order:-1; }
+  .tc-tile-groei { flex:none; }
+  .tc-dash-duo { gap:12px; }
+  .tc-tile { border-radius:20px; padding:16px; }
+  .tc-dash-duo .tc-tile { padding:14px; }
+  .tc-dash-duo .tc-tile-groot { font-size:32px; }
+  .tc-dash-duo .tc-tile-head { flex-wrap:wrap; }
+  .tc-advies { grid-template-columns:minmax(0,1fr); }
+  .tc-advies-tekst { -webkit-line-clamp:4; }
+}

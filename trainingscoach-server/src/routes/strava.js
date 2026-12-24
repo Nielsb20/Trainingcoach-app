@@ -79,7 +79,7 @@ const CARDIO_COLUMNS = [
   "id", "date", "time_of_day", "type", "sub_type", "surface", "duration_min", "total_duration_min", "distance_km",
   "avg_hr", "max_hr", "avg_power", "max_power", "weighted_avg_power", "avg_cadence", "max_cadence",
   "elevation_gain_m", "elevation_loss_m", "pace", "calories", "notes", "profile_json", "source",
-  "hr_histogram_json", "power_histogram_json", "power_curve_json", "gear_id", "gear_name",
+  "hr_histogram_json", "power_histogram_json", "power_curve_json", "gear_id", "gear_name", "route_polyline",
 ];
 
 function insertSession(session, source) {
@@ -92,6 +92,7 @@ function insertSession(session, source) {
     surface: session.surface ?? null,
     gear_id: session.gear_id ?? null,
     gear_name: session.gear_name ?? null,
+    route_polyline: session.route_polyline ?? null,
     duration_min: session.duration_min ?? null,
     total_duration_min: session.total_duration_min ?? null,
     distance_km: session.distance_km ?? null,
@@ -240,8 +241,13 @@ router.post("/sync", async (req, res) => {
     const activities = await strava.fetchRecentActivities(limit);
     const results = { imported: 0, skipped: 0, failed: 0, details: [] };
 
+    // Ritten van vóór de startpagina hebben hun route nog niet. De lijst brengt
+    // hem al mee, dus aanvullen kost geen extra aanroep.
+    const zetRoute = db.prepare("UPDATE cardio_logs SET route_polyline = ? WHERE id = ? AND route_polyline IS NULL");
+
     for (const summary of activities) {
       try {
+        if (summary.map?.summary_polyline) zetRoute.run(summary.map.summary_polyline, `strava-${summary.id}`);
         const result = await importActivity(summary.id, { source: "strava_sync" });
         if (result.imported) {
           results.imported++;

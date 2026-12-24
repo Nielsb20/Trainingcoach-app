@@ -107,12 +107,23 @@ function stravaReturns(activity, streams) {
   console.log("  ok  geen dubbele rit, wel de hartslag erbij");
 
   console.log("\neen buitenrit van dezelfde duur op dezelfde dag");
-  restore = stravaReturns({ ...activity, id: 78, trainer: false, distance: 31000, moving_time: 3600, elapsed_time: 3600 }, {});
+  restore = stravaReturns({ ...activity, id: 78, trainer: false, distance: 31000, moving_time: 3600, elapsed_time: 3600, map: { summary_polyline: "_p~iF~ps|U" } }, {});
   result = await importActivity(78);
   restore();
   assert.ok(result.imported);
   assert.deepStrictEqual(rows().map((r) => r.id), ["rit-1", "strava-78"]);
   console.log("  ok  staat ernaast en wist de trainerrit niet");
+
+  console.log("\nde route voor de startpagina");
+  const route = async () => (await (await fetch(URL_ + "/cardio-logs/strava-78/profile")).json()).route;
+  assert.strictEqual(await route(), "_p~iF~ps|U");
+  // Een rit van vóór deze kolom krijgt hem bij de volgende synchronisatie.
+  db.prepare("UPDATE cardio_logs SET route_polyline = NULL WHERE id = 'strava-78'").run();
+  restore = stravaReturns([{ id: 78, map: { summary_polyline: "_p~iF~ps|U" } }]);
+  assert.strictEqual((await (await post("/strava/sync")).json()).skipped, 1);
+  restore();
+  assert.strictEqual(await route(), "_p~iF~ps|U");
+  console.log("  ok  komt mee bij de import, en wordt aangevuld bij oudere ritten");
 
   console.log("\nback-up en herstel");
   const backup = await (await fetch(URL_ + "/export")).json();
