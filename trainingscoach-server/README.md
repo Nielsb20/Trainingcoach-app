@@ -32,9 +32,8 @@ De React-UI staat in het aparte project `trainingscoach-frontend`. Die bouw je m
 serveert deze server zowel de UI als de API op één poort. Zie de README daar.
 
 ## Wat hier nog NIET staat
-- **Authenticatie.** Dit is nu single-user zonder inlogscherm — prima voor persoonlijk
-  gebruik binnen je eigen netwerk, maar als je dit ooit vanaf buiten je huis bereikbaar
-  maakt, wil je op zijn minst een simpele API-sleutel-check toevoegen.
+- **Meerdere gebruikers.** Er is één optioneel wachtwoord (zie "Beveiliging" in de
+  README van de repo), geen accounts.
 
 ## Installeren op de NUC
 
@@ -151,7 +150,6 @@ In dat geval bouw je de interface wél zelf, met `npm run build` in
 ## Volgende stappen
 
 1. Strava-webhook publiek bereikbaar maken (zie hieronder) als je automatische import wilt
-2. Authenticatie toevoegen — nodig zodra je de app buiten je eigen netwerk gebruikt of deelt
 
 ## Strava koppelen
 
@@ -227,7 +225,7 @@ node scripts/strava-subscription.js delete     # weer opzeggen
 Strava roept bij het aanmaken direct je callback-URL aan ter verificatie, dus de
 server én de tunnel moeten op dat moment draaien.
 
-**Beveiliging:** de app zelf heeft geen authenticatie. Zet daarom in Cloudflare
+**Beveiliging:** het wachtwoord op de app is optioneel. Zet daarom in Cloudflare
 alleen het pad `/api/strava/webhook` open en houd de rest privé — dat ene endpoint
 accepteert niets anders dan een activiteits-ID en geeft nooit data terug.
 

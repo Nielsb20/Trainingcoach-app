@@ -4,6 +4,7 @@ import { CARDIO_TYPES, TIME_OF_DAY } from "../lib/constants";
 import { WEEKDAYS, todayStr, formatDateNL, computeHrZones, computePowerZones, computePaceZones, formatPace } from "../lib/calculations";
 import { uid } from "../lib/uiHelpers";
 import * as api from "../api/client";
+import SlotPanel from "./SlotPanel";
 import AutomationPanel from "./AutomationPanel";
 import CollapsibleCard from "./shared/CollapsibleCard";
 
@@ -629,6 +630,11 @@ export default function SchemaTab({ schema, setSchema, onRestored, goToCoach }) 
       <h2 className="tc-section-title">Coach</h2>
       <AutomationPanel />
 
+      </section>
+
+      <section>
+      <h2 className="tc-section-title">Beveiliging</h2>
+      <SlotPanel />
       </section>
 
       <section>

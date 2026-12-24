@@ -10,7 +10,8 @@ import AnalyseTab from "./AnalyseTab";
 import WeightTab from "./WeightTab";
 import WellnessTab from "./WellnessTab";
 import * as api from "../api/client";
-import { AS, KLEUR, RASTER, TOOLTIP } from "../lib/kleuren";
+import { sportenIn, sportVan } from "../lib/dashboard";
+import { AS, kleurVan, KLEUR, RASTER, TOOLTIP } from "../lib/kleuren";
 
 const ONDERTITEL = {
   kracht: "per oefening", cardio: "al je sessies", belasting: "fitness en vermoeidheid",
@@ -96,11 +97,19 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
       .sort((a, b) => (a.date > b.date ? 1 : -1));
   }, [workoutLogs, selectedEx]);
 
-  const cardioChartData = useMemo(() => {
-    return [...cardioLogs]
-      .sort((a, b) => (a.date > b.date ? 1 : -1))
-      .map((c) => ({ date: c.date, label: formatDateNL(c.date), distance: c.distance_km || 0, duration: c.duration_min || 0 }));
-  }, [cardioLogs]);
+  // Een wandeling van 5 km na een rit van 60 km leek in één lijn op een inzinking.
+  // Elke sport heeft daarom zijn eigen lijn, en je kunt er één uitkiezen.
+  const sporten = useMemo(() => sportenIn(cardioLogs), [cardioLogs]);
+  const [gekozenSport, setGekozenSport] = useState(null);
+  const sport = sporten.includes(gekozenSport) ? gekozenSport : null;
+  const zichtbareLogs = sport ? cardioLogs.filter((c) => sportVan(c.type) === sport) : cardioLogs;
+  // Zwemmen of een rit in ERG-modus heeft vaak geen afstand; dan zegt de duur meer.
+  const maat = zichtbareLogs.some((c) => c.distance_km) ? "distance_km" : "duration_min";
+  const cardioChartData = [...zichtbareLogs]
+    .filter((c) => c[maat])
+    .sort((a, b) => (a.date > b.date ? 1 : -1))
+    .map((c) => ({ label: formatDateNL(c.date), [sportVan(c.type)]: c[maat] }));
+  const lijnen = sporten.filter((s) => cardioChartData.some((d) => s in d));
 
   const hrZonesForTss = schema.profile?.maxHr ? computeHrZones(schema.profile.maxHr, schema.profile.restingHr) : null;
   const trainingLoadSeries = useMemo(
@@ -209,14 +218,25 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
             <div className="tc-empty"><p>Nog geen cardiodata gelogd.</p></div>
           ) : (
             <>
+              {sporten.length > 1 && (
+                <select className="tc-input tc-select-inline" aria-label="Sport" value={sport || ""}
+                  onChange={(e) => setGekozenSport(e.target.value || null)}>
+                  <option value="">Alle sporten</option>
+                  {sporten.map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+              )}
               <div className="tc-chart-wrap">
                 <ResponsiveContainer width="100%" height={220}>
                   <LineChart data={cardioChartData} margin={{ top: 5, right: 40, left: 0, bottom: 0 }}>
                     <CartesianGrid stroke={RASTER} strokeDasharray="3 3" />
                     <XAxis dataKey="label" stroke={AS} fontSize={12} minTickGap={28} interval="preserveStartEnd" />
-                    <YAxis stroke={AS} fontSize={12} />
-                    <Tooltip contentStyle={TOOLTIP} />
-                    <Line type="monotone" dataKey="distance" stroke={KLEUR.teal} strokeWidth={2} dot={{ fill: KLEUR.teal, r: 3 }} name="Afstand (km)" />
+                    <YAxis stroke={AS} fontSize={12} width={64} unit={maat === "distance_km" ? " km" : " min"} />
+                    <Tooltip contentStyle={TOOLTIP} formatter={(waarde, naam) => [`${komma(waarde)} ${maat === "distance_km" ? "km" : "min"}`, naam]} />
+                    {lijnen.length > 1 && <Legend wrapperStyle={{ fontSize: 12 }} />}
+                    {lijnen.map((s) => (
+                      <Line key={s} type="monotone" dataKey={s} name={s} stroke={kleurVan(s)} strokeWidth={2}
+                        dot={{ fill: kleurVan(s), r: 3 }} connectNulls />
+                    ))}
                   </LineChart>
                 </ResponsiveContainer>
               </div>
@@ -224,7 +244,7 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
               <table className="tc-table">
                 <thead><tr><th>Datum</th><th>Moment</th><th>Type</th><th>Duur</th><th>Afstand</th><th>Gem./Max HR</th><th>Snelheid</th><th>Vermogen</th><th>Cadans</th><th>Hoogte</th><th></th><th></th></tr></thead>
                 <tbody>
-                  {cardioLogs.map((c) => (
+                  {zichtbareLogs.map((c) => (
                     <Fragment key={c.id}>
                       <tr>
                         <td>{formatDateNL(c.date)}</td>

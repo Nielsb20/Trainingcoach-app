@@ -14,6 +14,8 @@ import PlannerTab from "../components/PlannerTab";
 import GeschiedenisTab from "../components/GeschiedenisTab";
 import CardioTab from "../components/CardioTab";
 import App from "../App";
+import Slot from "../components/Slot";
+import SlotPanel from "../components/SlotPanel";
 import { herstelOverzicht } from "../lib/recovery";
 import { NAV } from "../lib/constants";
 import * as api from "../api/client";
@@ -611,6 +613,58 @@ describe("Laden en verversen", () => {
     vi.spyOn(Date, "now").mockReturnValue(nu + 6 * 60 * 1000);
     fireEvent(document, new Event("visibilitychange"));
     await waitFor(() => expect(laad).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe("Cardio per sport", () => {
+  it("laat één sport zien als je die kiest", () => {
+    const rit = (id, type, distance_km) => ({ id, type, distance_km, duration_min: 60, date: "2026-12-0" + id });
+    render(<GeschiedenisTab schema={{ days: [], cardioDays: [], profile: {} }} workoutLogs={[]} weightLogs={[]}
+      cardioLogs={[rit("1", "Fietsen", 40), rit("2", "Wandelen", 5), rit("3", "Fietsen (Herstel)", 25)]} sub="cardio" />);
+    expect(screen.getByText("5 km")).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("combobox", { name: "Sport" }), { target: { value: "Fietsen" } });
+    expect(screen.queryByText("5 km")).toBeNull();
+    expect(screen.getByText("40 km")).toBeInTheDocument();
+    expect(screen.getByText("25 km")).toBeInTheDocument();
+  });
+});
+
+describe("Slot", () => {
+  it("laadt de app pas na het wachtwoord", async () => {
+    vi.spyOn(api, "getSlot").mockResolvedValue({ ingesteld: true, open: false });
+    const open = vi.spyOn(api, "openSlot").mockRejectedValueOnce(new Error("Dat wachtwoord klopt niet.")).mockResolvedValue({});
+    render(<Slot><p>de app</p></Slot>);
+    fireEvent.change(await screen.findByLabelText("Wachtwoord"), { target: { value: "geheim-genoeg" } });
+    expect(screen.queryByText("de app")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Openen" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("klopt niet");
+    fireEvent.click(screen.getByRole("button", { name: "Openen" }));
+    expect(await screen.findByText("de app")).toBeInTheDocument();
+    expect(open).toHaveBeenLastCalledWith("geheim-genoeg");
+  });
+
+  it("houdt de app in leven als hij onderweg op slot gaat", async () => {
+    vi.spyOn(api, "getSlot").mockResolvedValue({ ingesteld: true, open: true });
+    render(<Slot><p>de app</p></Slot>);
+    await screen.findByText("de app");
+    fireEvent(window, new Event(api.OP_SLOT));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByText("de app")).toBeInTheDocument();
+  });
+
+  it("stelt geen wachtwoord in met een tikfout erin", async () => {
+    localStorage.setItem("tc-open-schema-slot", "1");
+    vi.spyOn(api, "getSlot").mockResolvedValue({ ingesteld: false, open: true });
+    const zet = vi.spyOn(api, "setSlot").mockResolvedValue({ ingesteld: true });
+    render(<SlotPanel />);
+    fireEvent.change(await screen.findByLabelText(/Nieuw wachtwoord/), { target: { value: "fietsen-op-zondag" } });
+    fireEvent.change(screen.getByLabelText("Nog een keer"), { target: { value: "fietsen-op-zondah" } });
+    fireEvent.click(screen.getByRole("button", { name: "Wachtwoord instellen" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("niet gelijk");
+    expect(zet).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Nog een keer"), { target: { value: "fietsen-op-zondag" } });
+    fireEvent.click(screen.getByRole("button", { name: "Wachtwoord instellen" }));
+    expect(await screen.findByRole("button", { name: "Wachtwoord wijzigen" })).toBeInTheDocument();
   });
 });
 

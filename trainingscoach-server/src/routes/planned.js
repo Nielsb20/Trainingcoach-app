@@ -734,6 +734,10 @@ router.post("/:id/accept", (req, res) => {
  *     hand-planned sessions are theirs, not superseded advice),
  *   - and fall between today and the last day the new plan covers
  * are touched.
+ *
+ * And only when the answer covers more than one day. "Kan ik zaterdag een extra
+ * training doen?" is an addition to the plan, not a replacement for it, so the
+ * rest of the week stays exactly as valid as it was.
  */
 function markSupersededSessions(acceptedIds, coachEntryId) {
   if (!coachEntryId || acceptedIds.length === 0) return [];
@@ -741,7 +745,7 @@ function markSupersededSessions(acceptedIds, coachEntryId) {
   const placeholders = acceptedIds.map(() => "?").join(",");
   const accepted = db.prepare(`SELECT * FROM planned_sessions WHERE id IN (${placeholders})`).all(...acceptedIds);
   const lastDate = accepted.map((a) => a.date).sort().at(-1);
-  if (!lastDate) return [];
+  if (new Set(accepted.map((a) => a.date)).size < 2) return [];
 
   const keep = new Set(accepted.map((a) => a.id));
   const leftovers = db

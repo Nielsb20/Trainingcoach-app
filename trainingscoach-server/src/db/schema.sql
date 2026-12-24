@@ -543,3 +543,16 @@ CREATE TABLE IF NOT EXISTS strava_uploads (
 -- De route als gecodeerde polylijn (Strava's summary_polyline), voor het
 -- lijntje op de startpagina. Leeg bij ritten binnen en bij oudere imports.
 ALTER TABLE cardio_logs ADD COLUMN route_polyline TEXT;
+
+-- Het slot op de app. Geen rij = geen wachtwoord, en dan werkt alles zoals
+-- voorheen. Van het wachtwoord en van de sleutels in de cookies staat hier
+-- alleen een hash, dus wie een back-up leest kan er niet mee inloggen.
+CREATE TABLE IF NOT EXISTS app_slot (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  zout TEXT NOT NULL,
+  hash TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS app_sessies (
+  sleutel_hash TEXT PRIMARY KEY,
+  aangemaakt TEXT NOT NULL DEFAULT (datetime('now'))
+);

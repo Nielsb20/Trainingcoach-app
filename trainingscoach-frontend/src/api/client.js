@@ -11,6 +11,9 @@
 
 const BASE = import.meta.env.VITE_API_URL || "/api";
 
+/** Gebeurtenis: de server wil eerst het wachtwoord. */
+export const OP_SLOT = "tc-op-slot";
+
 async function request(path, options = {}) {
   const res = await fetch(`${BASE}${path}`, {
     headers: { "Content-Type": "application/json", ...(options.headers || {}) },
@@ -18,6 +21,8 @@ async function request(path, options = {}) {
   });
 
   if (!res.ok) {
+    // Alleen het slot antwoordt met 401. Slot.jsx vraagt dan om het wachtwoord.
+    if (res.status === 401) window.dispatchEvent(new Event(OP_SLOT));
     // Try to surface the server's own error message rather than a bare status code
     // Beide velden, niet één: de server zet de korte reden in `error` en de
     // werkelijke oorzaak in `details`. Alleen de eerste tonen leverde
@@ -230,3 +235,12 @@ export async function loadAll() {
   ]);
   return { schema, workoutLogs, cardioLogs, weightLogs, events, coachHistory };
 }
+
+/* --------------------------------- slot -------------------------------- */
+
+export const getSlot = () => request("/slot");
+export const openSlot = (wachtwoord) => request("/slot/open", { method: "POST", body: JSON.stringify({ wachtwoord }) });
+export const setSlot = (nieuw, huidig) =>
+  request("/slot/wachtwoord", { method: "PUT", body: JSON.stringify({ nieuw, huidig }) });
+export const removeSlot = (huidig) => request("/slot/weghalen", { method: "POST", body: JSON.stringify({ huidig }) });
+export const closeSlot = () => request("/slot/dicht", { method: "POST" });

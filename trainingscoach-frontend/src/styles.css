@@ -877,3 +877,9 @@ button.tc-tile:hover { filter:brightness(1.08); }
   .tc-cijfers .tc-tile { padding:13px; }
   .tc-cijfers .tc-tile-groot { font-size:27px; }
 }
+
+/* Het slot: over alles heen, ook over een rit op volledig scherm. */
+.tc-slot { position:fixed; inset:0; z-index:200; display:grid; place-items:center; padding:20px; background:var(--bg); color:var(--text); font-family:"Figtree", system-ui, sans-serif; }
+.tc-slot form { width:min(380px, 100%); display:block; padding:28px; }
+.tc-slot .tc-title { margin:14px 0 18px; }
+.tc-slot .tc-btn { margin-top:14px; width:100%; justify-content:center; }

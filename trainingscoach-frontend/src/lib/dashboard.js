@@ -87,13 +87,22 @@ export function belastingPerDag(reeks, dagen) {
  * Trainingen per sport over de laatste `dagen` dagen, vandaag meegeteld.
  * Bij kracht is de duur optioneel: minuten is null als hij nergens is ingevuld.
  */
+/** De sport zoals hij in de app heet. baseSportOf kent alleen fietsen en hardlopen. */
+export const sportVan = (type) => baseSportOf(type) || type || "Anders";
+
+/** Alle sporten in de cardiologs, de vaakst gelogde eerst. */
+export function sportenIn(cardioLogs) {
+  const aantal = new Map();
+  cardioLogs.forEach((c) => aantal.set(sportVan(c.type), (aantal.get(sportVan(c.type)) || 0) + 1));
+  return [...aantal].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([sport]) => sport);
+}
+
 export function perSport(cardioLogs, workoutLogs, vandaag, dagen = 28) {
   const vanaf = plusDagen(vandaag, 1 - dagen);
   const recent = (x) => x.date >= vanaf && x.date <= vandaag;
   const sporten = new Map();
   for (const c of cardioLogs.filter(recent)) {
-    // baseSportOf kent alleen fietsen en hardlopen; de rest heet zoals hij is gelogd.
-    const s = baseSportOf(c.type) || c.type || "Anders";
+    const s = sportVan(c.type);
     const rij = sporten.get(s) || { sport: s, aantal: 0, minuten: 0 };
     rij.aantal += 1;
     rij.minuten += c.duration_min || 0;

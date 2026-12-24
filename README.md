@@ -188,8 +188,22 @@ bewaar je die ergens anders.
 
 ## Beveiliging
 
-Er zit geen wachtwoord op deze server: alles wat hem kan bereiken, kan je
-gegevens lezen en verwijderen. Houd hem daarom binnen je eigen netwerk.
+Zonder wachtwoord kan alles wat deze server kan bereiken je gegevens lezen en
+verwijderen. Stel er een in bij Instellingen → Schema en profiel → Wachtwoord.
+Je vult het één keer per apparaat in. Vergeten? Dan haalt dit het weg:
+
+```bash
+docker exec trainingscoach node scripts/wachtwoord-weghalen.js
+```
+
+De app draait op gewoon http, dus het wachtwoord gaat onversleuteld over je
+netwerk. Houd hem ook mét wachtwoord binnen je eigen netwerk, of zet er https
+voor.
+
+Scripts op de server zelf komen binnen met de sleutel in `data/app-sleutel`, als
+header `X-App-Sleutel`. Het Garmin-script leest hem vanzelf; bij een eigen
+`curl`-opdracht geef je hem mee met
+`-H "X-App-Sleutel: $(cat trainingscoach-server/data/app-sleutel)"`.
 
 Sinds kort staat CORS uit, zodat een willekeurige website die je bezoekt niet
 via je browser bij je Pi kan. Interface en API draaien op dezelfde herkomst, dus
@@ -212,10 +226,9 @@ De suite draait bewust onder meerdere tijdzones; datumfouten die alleen buiten
 UTC zichtbaar zijn, hebben hier eerder echte bugs opgeleverd.
 
 Nog te doen:
-1. Authenticatie. Nu is de server onbeschermd, dus alleen geschikt binnen je
-   eigen netwerk — zie "Beveiliging" hierboven
-2. Back-ups buiten de Pi. De nachtelijke kopieën staan op dezelfde SD-kaart als
-   de database, dus een kapotte kaart neemt allebei mee
+1. Back-ups buiten de Pi. De nachtelijke kopieën staan op dezelfde SD-kaart als
+   de database; kopieer `data/backups/` daarom naar een andere plek, bijvoorbeeld
+   met restic
 
 ## Belangrijk bij aanpassingen
 

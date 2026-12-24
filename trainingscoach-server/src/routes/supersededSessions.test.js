@@ -66,10 +66,18 @@ addSession({ id: "gedaan", date: dayAfter(1), coachEntry: "coach-oud", status: "
 addSession({ id: "verleden", date: dayAfter(-3), coachEntry: "coach-oud" });
 addSession({ id: "verweg", date: dayAfter(30), coachEntry: "coach-oud" });
 addSession({ id: "nieuw", date: dayAfter(5), coachEntry: "coach-nieuw" });
+addSession({ id: "nieuw2", date: dayAfter(6), coachEntry: "coach-nieuw" });
 
-const tweedeRonde = markSupersededSessions(["nieuw"], "coach-nieuw");
+const tweedeRonde = markSupersededSessions(["nieuw", "nieuw2"], "coach-nieuw");
 assert.deepStrictEqual(tweedeRonde.map((s) => s.id), [], "hier valt niets te markeren");
 console.log("  ok  vastgezet, zelf gepland, al gedaan, in het verleden of ver buiten het plan: allemaal ongemoeid");
+
+db.exec("DELETE FROM planned_sessions");
+addSession({ id: "week", date: dayAfter(1), coachEntry: "coach-oud" });
+addSession({ id: "extra-k", date: dayAfter(3), coachEntry: "coach-nieuw", discipline: "kracht" });
+addSession({ id: "extra-c", date: dayAfter(3), coachEntry: "coach-nieuw" });
+assert.deepStrictEqual(markSupersededSessions(["extra-k", "extra-c"], "coach-nieuw"), []);
+console.log("  ok  één extra dag is een aanvulling, de rest van de week blijft gelden");
 
 /* ------------------------ opruimen en laten staan ------------------------ */
 
@@ -79,7 +87,8 @@ db.exec("DELETE FROM planned_sessions");
 addSession({ id: "rest1", date: dayAfter(1), coachEntry: "coach-oud" });
 addSession({ id: "rest2", date: dayAfter(2), coachEntry: "coach-oud" });
 addSession({ id: "blijft", date: dayAfter(3), coachEntry: "coach-nieuw" });
-markSupersededSessions(["blijft"], "coach-nieuw");
+addSession({ id: "blijft2", date: dayAfter(4), coachEntry: "coach-nieuw" });
+markSupersededSessions(["blijft", "blijft2"], "coach-nieuw");
 
 // "Ik doe hem toch" — de markering verdwijnt, de sessie blijft.
 db.prepare("UPDATE planned_sessions SET superseded_by = NULL WHERE id = ?").run("rest2");
@@ -89,7 +98,7 @@ const opgeruimd = db
   .run();
 assert.strictEqual(opgeruimd.changes, 1, "alleen het restant dat je niet behield");
 const over = db.prepare("SELECT id FROM planned_sessions ORDER BY id").all().map((r) => r.id);
-assert.deepStrictEqual(over, ["blijft", "rest2"], "het behouden restant en het nieuwe plan blijven staan");
+assert.deepStrictEqual(over, ["blijft", "blijft2", "rest2"], "het behouden restant en het nieuwe plan blijven staan");
 console.log("  ok  opruimen haalt alleen de restanten weg die je niet expliciet hebt behouden");
 
 console.log("\nAlle tests voor verouderde sessies geslaagd.");
