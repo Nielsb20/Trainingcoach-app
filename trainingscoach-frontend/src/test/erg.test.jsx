@@ -1,10 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 
+import IndoorTab from "../components/IndoorTab";
+import { STANDAARD_TRAININGEN } from "../lib/standaardTrainingen";
 import ErgRit from "../components/ErgRit";
 import { Trainer, parseIndoorBikeData, parseCrank, cadenceBetween, bluetoothSupport } from "../lib/trainer";
 import { parseButtons } from "../lib/zwiftClick";
-import { ErgRide, toSegments, storeRide, storedRide } from "../lib/ergRide";
+import { averages, ErgRide, toSegments, storeRide, storedRide } from "../lib/ergRide";
 import * as api from "../api/client";
 import { installFakeTrainer } from "./fakeTrainer";
 
@@ -109,6 +111,13 @@ describe("ErgRide", () => {
     r.adjust(-5);
     expect(r.target(now)).toBe(238);
     expect(r.ridden).toBeLessThan(21);
+  });
+});
+
+describe("Gemiddelden", () => {
+  it("volgen dezelfde regels als de opgeslagen rit", () => {
+    expect(averages([[0, 100, 80, null], [1, 0, 0, 140], [2, 200, 90, 150]])).toEqual({ power: 100, cadence: 85, hr: 145 });
+    expect(averages([])).toEqual({ power: null, cadence: null, hr: null });
   });
 });
 
@@ -247,7 +256,7 @@ describe("Ritscherm", () => {
     await klik(/^Start$/);
     sim.pedalling = true;
     await rij(sim, 70);
-    expect(screen.getByText("141")).toBeInTheDocument();
+    expect(screen.getAllByText("141")).toHaveLength(2); // nu en gemiddeld
     expect(screen.queryByRole("button", { name: /Hartslagmeter koppelen/ })).toBeNull();
     await klik(/Stop/);
     await klik(/Rit opslaan/);
@@ -313,6 +322,45 @@ describe("Ritscherm", () => {
     expect(parseButtons(view(0x19, 0x10, 0x5d))).toBeNull(); // batterijstand
   });
 
+  const rijEnStop = async (props) => {
+    const sim = installFakeTrainer();
+    vi.spyOn(api, "saveTrainerRide").mockResolvedValue({ id: "x" });
+    render(<ErgRit ftp={250} onClose={vi.fn()} {...props} />);
+    await klik(/Verbind je trainer/);
+    await klik(/^Start$/);
+    sim.pedalling = true;
+    await rij(sim, 70);
+    await klik(/Stop/);
+  };
+
+  it("stuurt de rit na het opslaan naar Strava, en verliest hem niet als dat mislukt", async () => {
+    vi.spyOn(api, "getStravaStatus").mockResolvedValue({ connected: true, canUpload: true });
+    const upload = vi.spyOn(api, "uploadToStrava").mockRejectedValue(new Error("Strava ligt eruit."));
+    const onSaved = vi.fn();
+    await rijEnStop({ onSaved });
+    await klik(/Rit opslaan/);
+    expect(api.saveTrainerRide.mock.calls.at(-1)[0].startedAt).toBeGreaterThan(0);
+    expect(upload).toHaveBeenCalledWith("x");
+    expect(screen.getByText(/De rit is opgeslagen/)).toBeInTheDocument();
+    expect(screen.getByText(/Strava ligt eruit/)).toBeInTheDocument();
+    expect(storedRide()).toBeNull();
+    await klik(/Klaar/);
+    expect(onSaved).toHaveBeenCalledWith({ id: "x" });
+  });
+
+  it("stuurt niets naar Strava als je het vinkje weghaalt, en onthoudt dat", async () => {
+    vi.spyOn(api, "getStravaStatus").mockResolvedValue({ connected: true, canUpload: true });
+    const upload = vi.spyOn(api, "uploadToStrava").mockClear();
+    const onSaved = vi.fn();
+    await rijEnStop({ onSaved });
+    fireEvent.click(screen.getByLabelText("Ook naar Strava sturen"));
+    await klik(/Rit opslaan/);
+    expect(onSaved).toHaveBeenCalled();
+    expect(upload).not.toHaveBeenCalled();
+    expect(localStorage.getItem("tc-rit-naar-strava")).toBe("nee");
+    localStorage.removeItem("tc-rit-naar-strava");
+  });
+
   it("houdt de rit vast als opslaan mislukt", async () => {
     const sim = installFakeTrainer();
     vi.spyOn(api, "saveTrainerRide").mockRejectedValue(new Error("server plat"));
@@ -347,5 +395,68 @@ describe("Ritscherm", () => {
   it("negeert een onleesbare noodkopie", () => {
     storeRide({ samples: [[0, 1, 2, 3]] });
     expect(storedRide()).toBeNull();
+  });
+});
+
+describe("Indoor training", () => {
+  const plan = (id, extra) => ({ id, date: "2026-12-24", type: "Fietsen", discipline: "cardio", status: "gepland", structuur: BLOKKEN, ...extra });
+  const toon = async (plans) => {
+    vi.spyOn(api, "getPlannedRange").mockImplementation(plans);
+    const onStart = vi.fn();
+    await act(async () => { render(<IndoorTab ftp={250} cardioLogs={[]} onStart={onStart} />); });
+    return onStart;
+  };
+
+  it("biedt alleen fietstrainingen aan die nog moeten gebeuren", async () => {
+    const onStart = await toon(async () => ({ plans: [
+      plan("ja", { description: "Drempelwerk" }),
+      plan("gedaan", { status: "gedaan", description: "Al gereden" }),
+      plan("lopen", { type: "Hardlopen", description: "Duurloop" }),
+      plan("kracht", { type: "Kracht", discipline: "kracht", description: "Benen" }),
+      plan("kaal", { structuur: null, description: "Nog zonder blokken" }),
+    ] }));
+    expect(screen.getByText("Drempelwerk")).toBeInTheDocument();
+    for (const weg of ["Al gereden", "Duurloop", "Benen"]) expect(screen.queryByText(weg)).toBeNull();
+    // Zonder blokken geen Start, wel de weg ernaartoe.
+    expect(screen.getByText("Nog zonder blokken")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /Maak een trainingsbestand/ })).toHaveLength(1);
+    fireEvent.click(screen.getAllByRole("button", { name: "Start" })[0]);
+    expect(onStart).toHaveBeenCalledWith(expect.objectContaining({ id: "ja" }));
+  });
+
+  it("blijft bruikbaar als de planning niet op te halen is", async () => {
+    const onStart = await toon(async () => { throw new Error("server plat"); });
+    expect(screen.getByText(/server plat/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "5 watt meer" }));
+    fireEvent.click(screen.getByRole("button", { name: /Start vrije rit/ }));
+    expect(onStart).toHaveBeenLastCalledWith(null);
+    // Het ritscherm begint op het vermogen dat je hier koos.
+    installFakeTrainer();
+    render(<ErgRit ftp={250} onClose={vi.fn()} onSaved={vi.fn()} />);
+    expect(screen.getAllByText("155 W").length).toBe(2);
+  });
+
+  it("laat een rit die nog niet op Strava staat alsnog versturen", async () => {
+    const status = vi.spyOn(api, "getStravaStatus").mockResolvedValue({ connected: true, canUpload: true });
+    const lijst = vi.spyOn(api, "getStravaUploads").mockResolvedValue({ ritten: [{ id: "r1", date: "2026-12-23", naam: "Duurrit gisteren", minuten: 60 }] });
+    const upload = vi.spyOn(api, "uploadToStrava").mockResolvedValue({ activityId: 900 });
+    await toon(async () => ({ plans: [] }));
+    expect(screen.getByText(/Duurrit gisteren/)).toBeInTheDocument();
+    lijst.mockResolvedValue({ ritten: [] });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Naar Strava" })); });
+    expect(upload).toHaveBeenCalledWith("r1");
+    expect(screen.getByText("De rit staat op Strava.")).toBeInTheDocument();
+    status.mockRestore();
+    lijst.mockRestore();
+  });
+
+  it("heeft standaardtrainingen waarvan elk blok te rijden is", () => {
+    for (const t of STANDAARD_TRAININGEN) {
+      for (const s of toSegments(t.structuur, 250)) {
+        expect(s.seconds).toBeGreaterThan(0);
+        expect(s.from).toBeGreaterThan(0);
+        expect(s.to).toBeGreaterThan(0);
+      }
+    }
   });
 });

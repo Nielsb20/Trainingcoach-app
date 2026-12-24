@@ -523,3 +523,19 @@ ALTER TABLE coach_automation ADD COLUMN max_output_tokens INTEGER;
 -- antwoord gaf, of NULL als hij het bestaande liet staan. Het laatste niet-lege
 -- blokplan is het geldende (zie lib/blokplan.js).
 ALTER TABLE coach_history ADD COLUMN blokplan_json TEXT;
+
+-- Welke rechten de sporter bij het koppelen heeft gegeven. Uploaden vraagt een
+-- extra recht, en een koppeling van vóór die functie heeft dat niet. Leeg = niet
+-- bekend, dus niet uploaden.
+ALTER TABLE strava_tokens ADD COLUMN scope TEXT;
+
+-- Trainerritten die naar Strava kunnen. Het bestand (gzip) wordt bij het opslaan
+-- van de rit gemaakt, want de metingen per seconde bewaren we verder nergens;
+-- zo kan een mislukte upload later opnieuw. Na een geslaagde upload gaat het weg.
+CREATE TABLE IF NOT EXISTS strava_uploads (
+  cardio_log_id TEXT PRIMARY KEY,
+  tcx_gz BLOB,
+  upload_id TEXT,
+  activity_id INTEGER,
+  error TEXT
+);

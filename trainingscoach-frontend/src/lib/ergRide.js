@@ -160,9 +160,35 @@ export class ErgRide {
   }
 }
 
-export function averagePower(samples) {
-  const power = samples.map((s) => s[1]).filter((w) => w !== null);
-  return power.length ? Math.round(power.reduce((a, b) => a + b, 0) / power.length) : null;
+/**
+ * Averages so far, by the same rules the server applies when the ride is saved:
+ * coasting counts for power but not for cadence. Otherwise the number on screen
+ * would change the moment you save.
+ */
+export function averages(samples) {
+  const mean = (column, counts) => {
+    let sum = 0;
+    let n = 0;
+    for (const s of samples) if (s[column] !== null && counts(s[column])) { sum += s[column]; n += 1; }
+    return n ? Math.round(sum / n) : null;
+  };
+  return { power: mean(1, () => true), cadence: mean(2, (v) => v > 0), hr: mean(3, (v) => v > 0) };
+}
+
+/* ----------------------- wattage of a free ride ------------------------ */
+
+const FREE_WATTS_KEY = "tc-vrij-vermogen";
+
+/** Last time's wattage, or an easy one to begin with. */
+export function rememberedWatts(ftp) {
+  try {
+    const w = Number(localStorage.getItem(FREE_WATTS_KEY));
+    if (w >= 30 && w <= 1000) return w;
+  } catch { /* storage blocked */ }
+  return ftp ? Math.round((ftp * 0.6) / 5) * 5 : 120;
+}
+export function rememberWatts(watts) {
+  try { localStorage.setItem(FREE_WATTS_KEY, String(watts)); } catch { /* storage blocked */ }
 }
 
 /* --------------------------- rescue copy ------------------------------- */

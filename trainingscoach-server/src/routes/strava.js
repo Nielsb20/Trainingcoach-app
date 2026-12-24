@@ -18,6 +18,7 @@
 const express = require("express");
 const { db } = require("../db/db");
 const strava = require("../lib/strava");
+const { uploadRide, pendingUploads } = require("../lib/stravaUpload");
 const calc = require("../lib/calculations");
 
 const router = express.Router();
@@ -45,12 +46,12 @@ router.get("/authorize", (req, res) => {
 
 // GET /api/strava/callback?code=... -> Strava sends the browser back here
 router.get("/callback", async (req, res) => {
-  const { code, error } = req.query;
+  const { code, error, scope } = req.query;
   if (error) return res.status(400).send(`Strava-autorisatie geweigerd: ${error}`);
   if (!code) return res.status(400).send("Geen autorisatiecode ontvangen van Strava.");
 
   try {
-    const data = await strava.exchangeCodeForTokens(code);
+    const data = await strava.exchangeCodeForTokens(code, scope);
     const name = `${data.athlete?.firstname || ""} ${data.athlete?.lastname || ""}`.trim();
     // Plain HTML rather than JSON: a human lands here via a browser redirect.
     res.send(`<!doctype html><html lang="nl"><head><meta charset="utf-8">
@@ -148,7 +149,7 @@ async function importActivity(activityId, { source = "strava", force = false } =
   // Reed je deze sessie in de app zelf op de trainer en nam je horloge hem ook
   // op, dan is het één training. De eigen rit blijft staan, want die heeft het
   // vermogen; van het horloge komt alleen de hartslag als die nog ontbrak.
-  const trainerRit = strava.findTrainerRide(session, activity);
+  const trainerRit = strava.findUploadedRide(activity) || strava.findTrainerRide(session, activity);
   if (trainerRit) {
     if (!trainerRit.avg_hr && session.avg_hr) {
       db.prepare("UPDATE cardio_logs SET avg_hr = ?, max_hr = ?, hr_histogram_json = ? WHERE id = ?").run(
@@ -265,6 +266,25 @@ router.post("/import/:id", async (req, res) => {
   try {
     const result = await importActivity(Number(req.params.id), { source: "strava_manual", force: true });
     res.json(result);
+  } catch (err) {
+    res.status(502).json({ error: err.message });
+  }
+});
+
+/* --------------------------------- upload ------------------------------- */
+
+// GET /api/strava/uploads - trainerritten die nog niet op Strava staan
+router.get("/uploads", (req, res) => {
+  res.json({ ritten: pendingUploads() });
+});
+
+// POST /api/strava/uploads/:id - één trainerrit naar Strava sturen
+router.post("/uploads/:id", async (req, res) => {
+  if (!strava.connectionStatus().canUpload) {
+    return res.status(400).json({ error: "Strava is niet gekoppeld, of zonder toestemming om te uploaden. Verbind opnieuw." });
+  }
+  try {
+    res.json(await uploadRide(req.params.id));
   } catch (err) {
     res.status(502).json({ error: err.message });
   }

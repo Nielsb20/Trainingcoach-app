@@ -88,9 +88,16 @@ Ga daarna naar `http://<ip-van-je-pi>:3001`.
 
 De app stuurt een slimme trainer rechtstreeks aan via bluetooth, met het standaardprotocol
 FTMS. Een geplande fietstraining met blokken start je met **Start op de trainer** (Vandaag,
-of het trainingsbestand in Planning); vrij rijden op een vast vermogen kan via
-**Loggen → Op de trainer**. Na afloop staat de rit in de app, met vermogenscurve en zones,
-en is de training afgevinkt. Hij gaat niet naar Strava.
+of het trainingsbestand in Planning). Onder **Indoor training** (op een telefoon: Loggen →
+Indoor training) staan je geplande ritten, vrij fietsen op een vast vermogen en een paar
+standaardtrainingen bij elkaar. Na afloop staat de rit in de app, met vermogenscurve en zones,
+en is de training afgevinkt.
+
+Heb je Strava gekoppeld, dan kun je de rit bij het opslaan meteen naar Strava sturen. Lukt dat
+niet, dan staat hij onder Indoor training klaar om het opnieuw te proberen. Een koppeling van
+vóór deze functie moet je één keer vernieuwen (Loggen → Cardio → Strava-koppeling), omdat
+uploaden een extra toestemming vraagt. De rit heeft op Strava geen afstand: in ERG-modus is
+die er niet.
 
 - **Browser:** Chrome of Edge op Android, Windows, Mac of Chromebook. Safari, en elke
   gewone browser op iPhone en iPad, kan geen bluetooth aansturen.

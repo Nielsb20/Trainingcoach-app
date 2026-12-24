@@ -3,11 +3,12 @@ import { Bluetooth, HeartPulse, Loader2, Minus, Pause, Play, Plus, Gamepad2, Ski
 import * as api from "../api/client";
 import { Trainer, bluetoothSupport, connectHeartRate } from "../lib/trainer";
 import { connectClick } from "../lib/zwiftClick";
-import { ErgRide, toSegments, averagePower, storeRide, clearStoredRide } from "../lib/ergRide";
+import { ErgRide, toSegments, averages, rememberedWatts, rememberWatts, storeRide, clearStoredRide } from "../lib/ergRide";
+import BlokkenGrafiek from "./shared/BlokkenGrafiek";
 import { todayStr } from "../lib/calculations";
 import { uid, defaultTimeOfDay } from "../lib/uiHelpers";
 
-const FREE_WATTS_KEY = "tc-vrij-vermogen";
+const STRAVA_KEY = "tc-rit-naar-strava";
 const STORE_EVERY = 10; // seconds of riding between rescue copies
 
 const clock = (seconds) => {
@@ -16,14 +17,6 @@ const clock = (seconds) => {
   const m = Math.floor((s % 3600) / 60);
   return `${h ? `${h}:${String(m).padStart(2, "0")}` : m}:${String(s % 60).padStart(2, "0")}`;
 };
-
-function rememberedWatts(ftp) {
-  try {
-    const w = Number(localStorage.getItem(FREE_WATTS_KEY));
-    if (w >= 30 && w <= 1000) return w;
-  } catch { /* geen opslag */ }
-  return ftp ? Math.round((ftp * 0.6) / 5) * 5 : 120;
-}
 
 /**
  * Een rit op de slimme trainer, in ERG-modus, vanuit de app zelf.
@@ -47,6 +40,11 @@ export default function ErgRit({ plan = null, ftp, onClose, onSaved }) {
   const [knoppen, setKnoppen] = useState(false); // Zwift Click gekoppeld
   const [stoppen, setStoppen] = useState(false);
   const [bewaren, setBewaren] = useState(false);
+  const [strava, setStrava] = useState(null); // de koppeling, zodra die bekend is
+  const [naarStrava, setNaarStrava] = useState(() => {
+    try { return localStorage.getItem(STRAVA_KEY) !== "nee"; } catch { return true; }
+  });
+  const [opgeslagen, setOpgeslagen] = useState(null); // { sessie, bezig, activityId, fout }
   const trainer = useRef(null);
   const band = useRef(null);
   const click = useRef(null);
@@ -60,6 +58,7 @@ export default function ErgRit({ plan = null, ftp, onClose, onSaved }) {
   function payload() {
     return {
       ...info.current,
+      startedAt: ride.startedAt,
       totalSeconds: Math.round((Date.now() - ride.startedAt) / 1000),
       samples: ride.samples,
     };
@@ -114,11 +113,16 @@ export default function ErgRit({ plan = null, ftp, onClose, onSaved }) {
   }, [bezig]);
 
   useEffect(() => {
-    if (!bezig) return;
+    // Zonder antwoord geen vinkje; de rit zelf opslaan gaat gewoon door.
+    if (stoppen) api.getStravaStatus().then(setStrava, () => {});
+  }, [stoppen]);
+
+  useEffect(() => {
+    if (!bezig || opgeslagen) return;
     const waarschuw = (e) => { e.preventDefault(); e.returnValue = ""; };
     window.addEventListener("beforeunload", waarschuw);
     return () => window.removeEventListener("beforeunload", waarschuw);
-  }, [bezig]);
+  }, [bezig, opgeslagen]);
 
   async function verbind() {
     setMelding("");
@@ -196,9 +200,7 @@ export default function ErgRit({ plan = null, ftp, onClose, onSaved }) {
 
   function pasAan(stap) {
     ride.adjust(stap);
-    if (!ride.segments) {
-      try { localStorage.setItem(FREE_WATTS_KEY, String(ride.watts)); } catch { /* geen opslag */ }
-    }
+    if (!ride.segments) rememberWatts(ride.watts);
     redraw((n) => n + 1);
   }
 
@@ -211,7 +213,16 @@ export default function ErgRit({ plan = null, ftp, onClose, onSaved }) {
       const sessie = await api.saveTrainerRide(rit);
       afgerond.current = true;
       clearStoredRide();
-      await onSaved(sessie);
+      if (!strava?.canUpload || !naarStrava) return await onSaved(sessie);
+      // De rit is hier al veilig. De upload krijgt daarom een eigen scherm en
+      // kan het opslaan niet meer laten mislukken.
+      setOpgeslagen({ sessie, bezig: true });
+      try {
+        const { activityId } = await api.uploadToStrava(sessie.id);
+        setOpgeslagen({ sessie, activityId });
+      } catch (err) {
+        setOpgeslagen({ sessie, fout: err.message });
+      }
     } catch (err) {
       setMelding(`Opslaan mislukt: ${err.message} De rit staat nog op dit apparaat; probeer het opnieuw.`);
       setBewaren(false);
@@ -225,6 +236,7 @@ export default function ErgRit({ plan = null, ftp, onClose, onSaved }) {
   }
 
   const now = Date.now();
+  const gemiddeld = averages(ride.samples);
   const blok = ride.block();
   const verbonden = trainer.current && verbinding !== "geen";
   const waarde = (key) => ride.current(key, now) ?? "–";
@@ -239,16 +251,42 @@ export default function ErgRit({ plan = null, ftp, onClose, onSaved }) {
     );
   }
 
+  if (opgeslagen) {
+    return (
+      <Venster naam={naam}>
+        <p role="status">
+          De rit is opgeslagen.{" "}
+          {opgeslagen.bezig && <><Loader2 size={14} className="tc-spin" /> Hij gaat nu naar Strava…</>}
+          {opgeslagen.activityId && <>Hij staat ook op Strava: <a href={`https://www.strava.com/activities/${opgeslagen.activityId}`} target="_blank" rel="noreferrer">bekijk hem daar</a>.</>}
+          {!opgeslagen.bezig && !opgeslagen.activityId && !opgeslagen.fout && "Strava is hem nog aan het verwerken."}
+        </p>
+        {opgeslagen.fout && <p className="tc-warning-box">Naar Strava sturen is niet gelukt: {opgeslagen.fout} Onder Indoor training kun je het opnieuw proberen.</p>}
+        <div className="tc-actionbar tc-erg-actions">
+          <button className="tc-btn tc-btn-cardio tc-btn-lg" onClick={() => onSaved(opgeslagen.sessie)}>Klaar</button>
+        </div>
+      </Venster>
+    );
+  }
+
   if (stoppen) {
     const kort = ride.ridden < 60;
     return (
       <Venster naam={naam}>
         <div className="tc-detail-stats">
           <Cijfer label="Gereden" waarde={clock(ride.ridden)} />
-          <Cijfer label="Gemiddeld" waarde={averagePower(ride.samples) ?? "–"} eenheid="watt" />
+          <Cijfer label="Gemiddeld" waarde={gemiddeld.power ?? "–"} eenheid="watt" />
         </div>
         {kort && <p className="tc-import-help">Korter dan een minuut, dus er valt niets op te slaan.</p>}
         {melding && <p className="tc-warning-box">{melding}</p>}
+        {!kort && strava?.canUpload && (
+          <label className="tc-erg-strava">
+            <input type="checkbox" checked={naarStrava} disabled={bewaren} onChange={(e) => {
+              setNaarStrava(e.target.checked);
+              try { localStorage.setItem(STRAVA_KEY, e.target.checked ? "ja" : "nee"); } catch { /* geen opslag */ }
+            }} />
+            Ook naar Strava sturen
+          </label>
+        )}
         <div className="tc-actionbar tc-erg-actions">
           {!kort && (
             <button className="tc-btn tc-btn-cardio tc-btn-lg" disabled={bewaren} onClick={opslaan}>
@@ -276,18 +314,19 @@ export default function ErgRit({ plan = null, ftp, onClose, onSaved }) {
         <span className="tc-erg-power tc-mono">{waarde("power")}<small> W</small></span>
         <span className="tc-erg-target">doel <strong className="tc-mono">{bezig ? ride.target(now) : ride.plannedTarget()} W</strong>
           {ride.segments && ride.scale !== 100 && ` (${ride.scale}%)`}</span>
+        <span className="tc-erg-target">gem. <strong className="tc-mono">{gemiddeld.power ?? "–"} W</strong></span>
       </div>
 
       <div className="tc-detail-stats">
-        <Cijfer label="Cadans" waarde={waarde("cadence")} eenheid="rpm" />
-        <Cijfer label="Hartslag" waarde={waarde("hr")} eenheid="bpm" />
+        <Cijfer label="Cadans" waarde={waarde("cadence")} eenheid="rpm" gemiddeld={gemiddeld.cadence} />
+        <Cijfer label="Hartslag" waarde={waarde("hr")} eenheid="bpm" gemiddeld={gemiddeld.hr} />
         <Cijfer label="Gereden" waarde={clock(ride.ridden)} />
         {ride.segments && <Cijfer label="Nog te gaan" waarde={clock(ride.planSeconds - ride.position)} />}
       </div>
 
       {ride.segments && (
         <>
-          <Verloop ride={ride} ftp={ftp} />
+          <BlokkenGrafiek segments={ride.segments} ftp={ftp} position={ride.position} />
           <div className="tc-erg-block">
             {blok ? (
               <>
@@ -357,31 +396,13 @@ function Venster({ naam, onClose, children }) {
   );
 }
 
-function Cijfer({ label, waarde, eenheid }) {
+function Cijfer({ label, waarde, eenheid, gemiddeld }) {
   return (
     <div className="tc-detail-stat">
       <span className="tc-detail-stat-label">{label}</span>
       <span className="tc-detail-stat-value">{waarde}{eenheid && <span className="tc-detail-stat-unit"> {eenheid}</span>}</span>
+      {gemiddeld !== undefined && <span className="tc-erg-avg">gem. <strong className="tc-mono">{gemiddeld ?? "–"}</strong></span>}
     </div>
-  );
-}
-
-/** De training als blokjes: breedte is duur, hoogte is vermogen. */
-function Verloop({ ride, ftp }) {
-  const top = Math.max(ftp, ...ride.segments.map((s) => Math.max(s.from, s.to)));
-  let x = 0;
-  return (
-    <svg className="tc-erg-profile" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
-      {ride.segments.map((s, i) => {
-        const w = (s.seconds / ride.planSeconds) * 1000;
-        const van = 100 - (s.from / top) * 100;
-        const tot = 100 - (s.to / top) * 100;
-        const vorm = `${x},100 ${x},${van} ${x + w},${tot} ${x + w},100`;
-        x += w;
-        return <polygon key={i} points={vorm} className={s.pct >= 88 ? "tc-erg-hard" : "tc-erg-easy"} />;
-      })}
-      <rect x="0" y="0" height="100" width={(ride.position / ride.planSeconds) * 1000} className="tc-erg-done" />
-    </svg>
   );
 }
 
