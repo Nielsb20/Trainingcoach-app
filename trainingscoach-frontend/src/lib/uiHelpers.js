@@ -28,3 +28,6 @@ export function timeOfDayLabel(id) {
 
 /** Een getal zoals we het in het Nederlands schrijven: 33,7 in plaats van 33.7. */
 export const komma = (n) => String(n).replace(".", ",");
+
+/** Een doelgewicht bij een krachtoefening: 0 is niet "niets", maar je eigen gewicht. */
+export const gewichtTekst = (w) => (Number(w) === 0 ? "eigen gewicht" : `${komma(w)} kg`);

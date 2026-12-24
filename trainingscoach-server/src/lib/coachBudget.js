@@ -45,14 +45,16 @@ function currentDayKey(now) {
  * refusal rather than a server error, and a message the athlete can act on —
  * "wacht nog 12 seconden" beats a generic failure.
  */
-function claim(now = new Date()) {
+function claim(now = new Date(), { vervolg = false } = {}) {
   const today = currentDayKey(now);
   if (dayKey !== today) {
     dayKey = today;
     callsToday = 0;
   }
 
-  if (lastCallAt) {
+  // Een correctie op het vorige antwoord hoort er direct achteraan te komen; hij
+  // telt wel gewoon mee voor het dagmaximum.
+  if (lastCallAt && !vervolg) {
     const secondsSince = (now - lastCallAt) / 1000;
     if (secondsSince < MIN_SECONDS_BETWEEN_CALLS) {
       const wait = Math.ceil(MIN_SECONDS_BETWEEN_CALLS - secondsSince);

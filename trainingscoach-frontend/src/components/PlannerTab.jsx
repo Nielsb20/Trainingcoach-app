@@ -7,6 +7,7 @@ import WorkoutFilePanel from "./shared/WorkoutFilePanel";
 import { WeekKop, BlokplanKnop, maandagVan } from "./shared/Blokplan";
 import { CARDIO_TYPES } from "../lib/constants";
 import { todayStr, formatDateNL, weekdayNameForDate, subTypeLabel, surfaceLabel } from "../lib/calculations";
+import { gewichtTekst } from "../lib/uiHelpers";
 
 /**
  * Interactive week planner.
@@ -453,7 +454,7 @@ export default function PlannerTab({ onOpenSession, onStartTrainer }) {
                           zin, en kracht gaat niet in een trainer. */}
                       {p.discipline === "kracht" && Array.isArray(p.krachtDoelen) && p.status === "gepland" && (
                         <span className="tc-planner-targets tc-mono">
-                          {p.krachtDoelen.map((d) => `${d.naam}${d.gewichtKg != null ? ` ${String(d.gewichtKg).replace(".", ",")} kg` : ""}`).join(" · ")}
+                          {p.krachtDoelen.map((d) => `${d.naam}${d.gewichtKg != null ? ` ${gewichtTekst(d.gewichtKg)}` : ""}`).join(" · ")}
                         </span>
                       )}
                       {p.discipline !== "kracht" && p.status === "gepland" && p.structuur && fileId !== p.id && (

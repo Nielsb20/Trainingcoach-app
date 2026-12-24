@@ -5,10 +5,11 @@ const { db } = require("../db/db");
 const { getFullSchema } = require("./schema");
 const { serializeWorkoutLogs } = require("./workoutLogs");
 const { serialize: serializeCardioLog } = require("./cardioLogs");
-const { getUpcomingPlan, getRecentDeclines, getRecentMoves } = require("./planned");
+const { getUpcomingPlan, getRecentDeclines, getRecentMoves, resolveDate } = require("./planned");
 const calc = require("../lib/calculations");
 const { buildCoachSystemPrompt } = require("../lib/coachPrompt");
 const { callCoachModel, describeProvider } = require("../lib/llmProvider");
+const { controleerKracht, zonderOnterechteNul } = require("../lib/coachControle");
 const { normalizeBlokplan, huidigBlokplan } = require("../lib/blokplan");
 
 const router = express.Router();
@@ -304,6 +305,62 @@ function buildCoachPayload({ question = null } = {}) {
   };
 }
 
+function leesAntwoord(rawText) {
+  try {
+    return JSON.parse(stripJsonFences(rawText));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Leest het krachtvoorstel na en laat de coach het zo nodig één keer verbeteren.
+ *
+ * Eén keer en niet vaker: elke ronde is een betaalde aanroep. Wat er dan nog
+ * niet klopt komt als waarschuwing bij het antwoord te staan.
+ */
+async function metControle(antwoord, payload) {
+  const context = {
+    workoutLogs: serializeWorkoutLogs(db.prepare("SELECT * FROM workout_logs ORDER BY date DESC, created_at DESC").all()),
+    planning: payload.huidigePlanning,
+    datumVan: (dag) => resolveDate(dag),
+  };
+  const kijkNa = (a) => controleerKracht(Array.isArray(a.krachtVoorstel) ? a.krachtVoorstel : [], context);
+
+  let beste = antwoord;
+  let punten = kijkNa(antwoord);
+  if (punten.length === 0) return antwoord;
+
+  console.log(`[coach] antwoord nagekeken: ${punten.map((p) => p.soort).join(", ")}`);
+  try {
+    const { rawText } = await callCoachModel({
+      systemPrompt: buildCoachSystemPrompt(),
+      userContent: JSON.stringify({
+        ...payload,
+        jeConceptAntwoord: antwoord,
+        verbeterEerst: punten.map((p) => p.opdracht),
+      }),
+      maxTokens: 1000,
+      vervolg: true,
+    });
+    const verbeterd = leesAntwoord(rawText);
+    // Alleen beter als de fout weg is én het voorstel er nog staat.
+    if (verbeterd?.analyse && verbeterd.krachtVoorstel?.length && kijkNa(verbeterd).length < punten.length) {
+      beste = verbeterd;
+      punten = kijkNa(verbeterd);
+    }
+  } catch (err) {
+    console.warn(`[coach] verbeteren mislukt, het eerste antwoord blijft staan: ${err.message}`);
+  }
+
+  const dubbel = punten.filter((p) => p.soort === "dubbel").map((p) => `${p.melding} Kijk of dat de bedoeling is.`);
+  return {
+    ...beste,
+    krachtVoorstel: zonderOnterechteNul(beste.krachtVoorstel, punten),
+    waarschuwing: [beste.waarschuwing, ...dubbel].filter(Boolean).join(" ") || null,
+  };
+}
+
 /**
  * Runs a full coach consultation and stores the answer. Extracted from the
  * route so the scheduler can call it directly for automatic runs — going back
@@ -323,13 +380,11 @@ async function runCoachConsultation({ question = null, triggerType = "handmatig"
       maxTokens: 1000,
     });
 
-    let structured = null;
-    try {
-      structured = JSON.parse(stripJsonFences(rawText));
-    } catch {
-      structured = null;
+    let structured = leesAntwoord(rawText);
+    if (structured) {
+      console.log(`[coach] antwoord via ${provider} (${model})`);
+      structured = await metControle(structured, payload);
     }
-    if (structured) console.log(`[coach] antwoord via ${provider} (${model})`);
 
     const entryId = `coach-${Date.now()}`;
     const entry = structured
