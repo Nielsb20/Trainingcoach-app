@@ -673,6 +673,10 @@ html, body, #root {
 .tc-erg-avg { font-size:14px; color: var(--text-muted); }
 .tc-erg-avg strong { color: var(--text); }
 
+/* De klok van een krachttraining. */
+.tc-kracht-klok { flex-wrap:wrap; align-items:center; margin:0 0 14px; }
+.tc-kracht-tijd { font-size:28px; font-weight:600; min-width:92px; }
+
 /* Indoor training: wat je op de trainer kunt starten. */
 .tc-indoor .tc-day-name { margin:0 0 4px; }
 .tc-indoor .tc-indoor-kop { margin:22px 0 10px; }

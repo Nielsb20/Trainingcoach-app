@@ -126,6 +126,7 @@ function stravaReturns(activity, streams) {
   console.log("  ok  komt mee bij de import, en wordt aangevuld bij oudere ritten");
 
   console.log("\nback-up en herstel");
+  await post("/workout-logs", { id: "kracht-1", date: today, rpe: 7, durationMin: 52, exercises: [{ name: "Squat", sets: [{ weight: 80, reps: 5 }] }] });
   const backup = await (await fetch(URL_ + "/export")).json();
   const before = rows().find((r) => r.id === "rit-1");
   assert.ok((await post("/import", backup)).ok);
@@ -133,6 +134,8 @@ function stravaReturns(activity, streams) {
   for (const col of ["power_curve_json", "power_histogram_json", "hr_histogram_json", "sub_type", "surface", "source", "avg_power"]) {
     assert.strictEqual(after[col], before[col], `${col} gaat verloren bij herstel`);
   }
+  const kracht = db.prepare("SELECT rpe, duration_min FROM workout_logs WHERE id = 'kracht-1'").get();
+  assert.deepStrictEqual(kracht, { rpe: 7, duration_min: 52 }, "duur en RPE van een krachttraining gaan verloren bij herstel");
   console.log("  ok  een trainerrit komt compleet terug; er is geen Strava om hem opnieuw op te halen");
 
   console.log("\nAlle tests voor trainerritten geslaagd.");

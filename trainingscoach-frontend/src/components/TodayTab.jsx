@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { Bike, Check, ChevronRight, Dumbbell, Loader2, Minus, Moon, RefreshCw, Sparkles } from "lucide-react";
 import * as api from "../api/client";
 import { herstelOverzicht } from "../lib/recovery";
+import { krachtBezig } from "../lib/krachtsessie";
 import { todayStr, formatDateNL, daysUntil, computeHrZones, computeTrainingLoadSeries, baseSportOf } from "../lib/calculations";
 import {
   afstandVan, belastingPerDag, dagenRust, dagenTussen, duur, fietsweken, getal, laatsteRit, langsteRit, langsteSinds,
@@ -150,7 +151,7 @@ function Kop({
               {p.description && <p>{p.description}</p>}
               {doelen && <p>{doelen.map((d) => `${d.naam}${d.gewichtKg != null ? ` ${String(d.gewichtKg).replace(".", ",")} kg` : ""}`).join(" · ")}</p>}
             </div>
-            {kracht && <button className="tc-dash-knop" onClick={onStartStrength}>Start training</button>}
+            {kracht && <button className="tc-dash-knop" onClick={onStartStrength}>{krachtBezig() ? "Verder met je training" : "Start training"}</button>}
             {!kracht && p.structuur && baseSportOf(p.type) === "Fietsen" && (
               <button className="tc-dash-knop" onClick={() => onStartTrainer(p)}>Start op de trainer</button>
             )}
@@ -405,7 +406,7 @@ function PerSport({ cardioLogs, workoutLogs, vandaag, evenement }) {
       <ul className="tc-sportlijst">
         {sporten.map((s) => (
           <li key={s.sport} style={{ borderColor: kleurVan(s.sport) }}>
-            {s.sport}<strong>{s.aantal}×</strong>{s.minuten !== null && <span>{duur(s.minuten)}</span>}
+            {s.sport}<strong>{s.aantal}×</strong>{s.minuten !== null && <span>{duur(s.minuten)}</span>}{s.minuten !== null && s.zonderTijd > 0 && <span> ({s.zonderTijd}× zonder tijd)</span>}
           </li>
         ))}
         {totaal === 0 && <li>Nog geen trainingen in deze periode.</li>}

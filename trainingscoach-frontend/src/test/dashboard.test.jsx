@@ -35,9 +35,11 @@ describe("De getallen op de startpagina", () => {
   it("telt kracht zonder tijd te verzinnen", () => {
     expect(perSport([rit("a", "2026-12-20", 30), rit("oud", "2026-11-01", 30), { date: "2026-12-19", type: "Wandelen", duration_min: 30 }], [{ date: "2026-12-17" }], NU)).toEqual([
       { sport: "Fietsen", aantal: 1, minuten: 60 },
-      { sport: "Kracht", aantal: 1, minuten: null },
+      { sport: "Kracht", aantal: 1, zonderTijd: 1, minuten: null },
       { sport: "Wandelen", aantal: 1, minuten: 30 },
     ]);
+    expect(perSport([], [{ date: NU, durationMin: 50 }, { date: NU, durationMin: 40 }, { date: NU }], NU))
+      .toEqual([{ sport: "Kracht", aantal: 3, zonderTijd: 1, minuten: 90 }]);
   });
 
   it("haalt de afstand uit het doel van een evenement", () => {

@@ -83,7 +83,10 @@ export function belastingPerDag(reeks, dagen) {
   }).slice(-dagen);
 }
 
-/** Trainingen per sport over de laatste 28 dagen. Kracht heeft geen tijd: die leg je niet vast. */
+/**
+ * Trainingen per sport over de laatste 28 dagen.
+ * Bij kracht is de duur optioneel: minuten is null als hij nergens is ingevuld.
+ */
 export function perSport(cardioLogs, workoutLogs, vandaag, dagen = 28) {
   const vanaf = plusDagen(vandaag, 1 - dagen);
   const recent = (x) => x.date >= vanaf && x.date <= vandaag;
@@ -96,8 +99,14 @@ export function perSport(cardioLogs, workoutLogs, vandaag, dagen = 28) {
     rij.minuten += c.duration_min || 0;
     sporten.set(s, rij);
   }
-  const kracht = workoutLogs.filter(recent).length;
-  if (kracht) sporten.set("Kracht", { sport: "Kracht", aantal: kracht, minuten: null });
+  const kracht = workoutLogs.filter(recent);
+  if (kracht.length) {
+    const metTijd = kracht.filter((w) => w.durationMin);
+    sporten.set("Kracht", {
+      sport: "Kracht", aantal: kracht.length, zonderTijd: kracht.length - metTijd.length,
+      minuten: metTijd.length ? som(metTijd, "durationMin") : null,
+    });
+  }
   return [...sporten.values()].sort((a, b) => b.aantal - a.aantal || a.sport.localeCompare(b.sport));
 }
 
@@ -147,7 +156,7 @@ export function weekritme(plans, cardioLogs, workoutLogs, vandaag) {
       }));
     }
     if (!sessies.some((s) => s.kracht)) {
-      kracht.forEach((w) => sessies.push({ id: w.id, naam: w.dayName || "Krachttraining", uitleg: "", status: "gedaan", kracht: true, gepland: false }));
+      kracht.forEach((w) => sessies.push({ id: w.id, naam: w.dayName || "Krachttraining", uitleg: w.durationMin ? duur(w.durationMin) : "", status: "gedaan", kracht: true, gepland: false }));
     }
     return { datum, sessies };
   });
