@@ -54,6 +54,9 @@ export const deleteWorkoutLog = (id) => request(`/workout-logs/${id}`, { method:
 
 export const getCardioLogs = () => request("/cardio-logs");
 export const createCardioLog = (entry) => request("/cardio-logs", { method: "POST", body: JSON.stringify(entry) });
+/** Een rit die in de app op de trainer is gereden, met de metingen per seconde. */
+export const saveTrainerRide = (ride) =>
+  request("/cardio-logs/trainerrit", { method: "POST", body: JSON.stringify(ride) });
 export const createCardioLogsBulk = (entries, source) =>
   request("/cardio-logs/bulk", { method: "POST", body: JSON.stringify({ entries, source }) });
 export const deleteCardioLog = (id) => request(`/cardio-logs/${id}`, { method: "DELETE" });

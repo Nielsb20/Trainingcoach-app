@@ -145,6 +145,23 @@ async function importActivity(activityId, { source = "strava", force = false } =
 
   const session = strava.stravaToSession(activity, streams);
 
+  // Reed je deze sessie in de app zelf op de trainer en nam je horloge hem ook
+  // op, dan is het één training. De eigen rit blijft staan, want die heeft het
+  // vermogen; van het horloge komt alleen de hartslag als die nog ontbrak.
+  const trainerRit = strava.findTrainerRide(session, activity);
+  if (trainerRit) {
+    if (!trainerRit.avg_hr && session.avg_hr) {
+      db.prepare("UPDATE cardio_logs SET avg_hr = ?, max_hr = ?, hr_histogram_json = ? WHERE id = ?").run(
+        session.avg_hr,
+        session.max_hr ?? null,
+        session.hr_histogram ? JSON.stringify(session.hr_histogram) : null,
+        trainerRit.id
+      );
+    }
+    strava.markImported(activityId, trainerRit.id);
+    return { skipped: true, reason: "al vastgelegd als trainerrit in de app" };
+  }
+
   // The same ride may already be present from the CSV archive import or a GPX
   // upload, under a different id. Replace that row rather than adding a second
   // one — the Strava version is richer (it carries the within-session profile).
@@ -549,4 +566,4 @@ router.post("/backfill", async (req, res) => {
   });
 });
 
-module.exports = { router, importActivity, koppelMateriaal };
+module.exports = { router, importActivity, insertSession, koppelMateriaal };

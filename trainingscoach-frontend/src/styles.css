@@ -729,3 +729,22 @@ button.tc-today-row { cursor:pointer; }
 /* Een dag uit het blokplan die nog niet concreet is ingepland. */
 .tc-planner-schets { border: 1px dashed #3E474F !important; background: transparent !important; opacity: 0.9; }
 .tc-badge-schets { font-size: 10.5px; color: var(--text-muted); border: 1px dashed var(--border); background: transparent; margin-left: 6px; }
+
+/* ------------------------------------------------------------------ */
+/* Rit op de trainer. Groot, want je leest dit bezweet op armlengte. */
+.tc-erg-main { display:flex; align-items:baseline; gap:20px; flex-wrap:wrap; margin-top:10px; }
+.tc-erg-power { font-size:clamp(64px, 18vw, 120px); font-weight:600; line-height:1; color: var(--cardio); }
+.tc-erg-power small { font-size:0.3em; color: var(--text-muted); }
+.tc-erg-target { font-size:22px; color: var(--text-muted); }
+.tc-erg-target strong { color: var(--text); font-size:30px; }
+.tc-erg-profile { display:block; width:100%; height:90px; background: var(--surface); border-radius:8px; }
+.tc-erg-easy { fill: var(--cardio); }
+.tc-erg-hard { fill: var(--strength); }
+.tc-erg-done { fill: var(--bg); opacity:0.6; }
+.tc-erg-block { display:flex; flex-direction:column; gap:4px; margin:12px 0; font-size:20px; }
+.tc-erg-block .tc-import-help { margin:0; font-size:14px; }
+.tc-erg-wait { font-size:18px; color: var(--strength); }
+.tc-erg-actions { flex-wrap:wrap; gap:8px; margin:14px 0 8px; }
+.tc-erg-actions .tc-btn-lg { flex:1 1 auto; min-height:52px; }
+.tc-erg-steps { padding-left:20px; line-height:1.6; }
+.tc-erg-steps code { overflow-wrap:anywhere; user-select:all; }

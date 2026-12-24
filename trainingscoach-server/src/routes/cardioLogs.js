@@ -125,6 +125,47 @@ router.post("/", (req, res) => {
 });
 
 /**
+ * POST /api/cardio-logs/trainerrit — een rit die in de app op de trainer is gereden.
+ *
+ * Een eigen route omdat hier de ruwe secondedata binnenkomt: gemiddelden,
+ * verloop, histogrammen en vermogenscurve worden hier berekend, met dezelfde
+ * rekenkern als een Strava-import.
+ *
+ * Twee keer versturen mag. Valt de verbinding weg nadat de rit is opgeslagen
+ * maar voordat het antwoord aankomt, dan probeert de interface het opnieuw.
+ */
+router.post("/trainerrit", (req, res) => {
+  const { buildTrainerRide } = require("../lib/trainerRide");
+  const { insertSession } = require("./strava");
+  const { TRAINER_SOURCE } = require("../lib/strava");
+  const opgeslagen = (id) => db.prepare("SELECT * FROM cardio_logs WHERE id = ?").get(id);
+
+  try {
+    const session = buildTrainerRide(req.body);
+    validateCardioEntry(session);
+    if (opgeslagen(session.id)) return res.json(serialize(opgeslagen(session.id)));
+
+    db.transaction(() => {
+      insertSession(session, TRAINER_SOURCE);
+      // Rechtstreeks koppelen aan de training die je startte. Koppelen op datum
+      // gaat mis zodra je die van morgen vandaag al rijdt.
+      if (req.body.planId) {
+        db.prepare(
+          `UPDATE planned_sessions SET status = 'gedaan', completed_cardio_log_id = ?, auto_skipped = 0
+           WHERE id = ? AND status IN ('gepland', 'overgeslagen') AND discipline = 'cardio'`
+        ).run(session.id, String(req.body.planId));
+      }
+    })();
+    res.status(201).json(serialize(opgeslagen(session.id)));
+  } catch (err) {
+    if (err.status !== 400) console.error("[trainerrit] opslaan mislukt:", err);
+    res.status(err.status === 400 ? 400 : 500).json({
+      error: err.status === 400 ? err.message : "Kon de trainerrit niet opslaan",
+    });
+  }
+});
+
+/**
  * PATCH /api/cardio-logs/:id/ondersoort — welke fiets het was.
  *
  * Bestaat omdat de import het vaak niet weet: Strava's kale "Ride" zegt niets

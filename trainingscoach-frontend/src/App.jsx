@@ -3,6 +3,7 @@ import { Loader2, RefreshCw, X } from "lucide-react";
 
 import { NAV, SETTINGS_NAV, LOG_KINDS } from "./lib/constants";
 import * as api from "./api/client";
+import { storedRide, clearStoredRide } from "./lib/ergRide";
 
 import ErrorBoundary from "./components/shared/ErrorBoundary";
 import SchemaTab from "./components/SchemaTab";
@@ -26,6 +27,7 @@ const EventsTab = lazy(() => import("./components/EventsTab"));
 const GeschiedenisTab = lazy(() => import("./components/GeschiedenisTab"));
 const CoachTab = lazy(() => import("./components/CoachTab"));
 const SessionDetail = lazy(() => import("./components/SessionDetail"));
+const ErgRit = lazy(() => import("./components/ErgRit"));
 const PlannerTab = lazy(() => import("./components/PlannerTab"));
 const TodayTab = lazy(() => import("./components/TodayTab"));
 
@@ -62,6 +64,10 @@ export default function App() {
   const [pendingProposals, setPendingProposals] = useState(0);
   // Which session's detail panel is open, if any.
   const [detailSessionId, setDetailSessionId] = useState(null);
+  // Een rit op de trainer: null, of { plan } (plan null = vrij rijden).
+  const [rit, setRit] = useState(null);
+  // Een rit die niet is opgeslagen omdat de app er tussenuit viel.
+  const [losseRit, setLosseRit] = useState(storedRide);
   const [refreshing, setRefreshing] = useState(false);
   const [lastRefreshed, setLastRefreshed] = useState(null);
 
@@ -183,6 +189,20 @@ export default function App() {
     withErrorHandling(async () => {
       setCardioLogs(await api.getCardioLogs());
     }, "Sessies verversen mislukt");
+
+  async function naTrainerrit(sessie) {
+    setRit(null);
+    await refreshCardioLogs();
+    setDetailSessionId(sessie.id);
+  }
+
+  const bewaarLosseRit = () =>
+    withErrorHandling(async () => {
+      const sessie = await api.saveTrainerRide(losseRit);
+      clearStoredRide();
+      setLosseRit(null);
+      await naTrainerrit(sessie);
+    }, "Rit opslaan mislukt");
 
   const deleteCardioLog = (id) =>
     withErrorHandling(async () => {
@@ -326,6 +346,14 @@ export default function App() {
           </div>
         )}
 
+        {losseRit && !rit && (
+          <div className="tc-savebanner" role="status">
+            <span>Er staat nog een rit van {Math.round(losseRit.samples.length / 60)} min op dit apparaat die niet is opgeslagen.</span>
+            <button className="tc-btn tc-btn-cardio tc-btn-sm" onClick={bewaarLosseRit}>Opslaan</button>
+            <button className="tc-btn tc-btn-ghost tc-btn-sm" onClick={() => { clearStoredRide(); setLosseRit(null); }}>Weggooien</button>
+          </div>
+        )}
+
         {/* resetKey = het tabblad: overstappen geeft een nieuwe kans, want de
             fout zat vrijwel zeker in het scherm dat je net verliet. */}
         <ErrorBoundary resetKey={tab + logKind + settingsPage + voortgangSub}>
@@ -338,9 +366,10 @@ export default function App() {
             coachHistory={coachHistory}
             onNavigate={navigeer}
             onStartStrength={() => openLog("kracht")}
+            onStartTrainer={(plan) => setRit({ plan })}
           />
         )}
-        {tab === "planning" && <PlannerTab onOpenSession={setDetailSessionId} />}
+        {tab === "planning" && <PlannerTab onOpenSession={setDetailSessionId} onStartTrainer={(plan) => setRit({ plan })} />}
         {tab === "loggen" && (
           <>
             <div className="tc-subtabs" role="tablist" aria-label="Wat wil je loggen">
@@ -355,6 +384,12 @@ export default function App() {
             {logKind === "kracht" && (
               <KrachtTab schema={schema} workoutLogs={workoutLogs} addWorkoutLog={addWorkoutLog}
                 goToSchema={() => { setSettingsPage("schema"); setTab("instellingen"); }} />
+            )}
+            {logKind === "trainer" && (
+              <div className="tc-card">
+                <p className="tc-sub">Rij in ERG-modus op je slimme trainer: jij kiest het vermogen, de trainer houdt het vast. Een geplande training met blokken start je vanaf Vandaag of Planning.</p>
+                <button className="tc-btn tc-btn-cardio tc-btn-lg" onClick={() => setRit({ plan: null })}>Vrij rijden op een vast vermogen</button>
+              </div>
             )}
             {logKind === "cardio" && (
               <CardioTab
@@ -420,6 +455,15 @@ export default function App() {
         </Suspense>
         </ErrorBoundary>
       </main>
+
+      {rit && (
+        <ErrorBoundary resetKey="rit">
+          <Suspense fallback={<TabLoading />}>
+            <ErgRit plan={rit.plan} ftp={schema.profile?.ftp || null}
+              onClose={() => setRit(null)} onSaved={naTrainerrit} />
+          </Suspense>
+        </ErrorBoundary>
+      )}
 
       {detailSessionId && (
         <ErrorBoundary resetKey={detailSessionId}>

@@ -28,6 +28,7 @@ export const SETTINGS_NAV = { id: "instellingen", label: "Instellingen", icon: S
 export const LOG_KINDS = [
   { id: "kracht", label: "Kracht", icon: Dumbbell },
   { id: "cardio", label: "Cardio", icon: Activity },
+  { id: "trainer", label: "Op de trainer", icon: Activity },
 ];
 
 export const TIME_OF_DAY = [

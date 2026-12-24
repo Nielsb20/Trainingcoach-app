@@ -580,6 +580,32 @@ function withinTolerance(a, b, fraction) {
   return Math.abs(a - b) / larger <= fraction;
 }
 
+/** De bron van ritten die in de app zelf op de slimme trainer zijn gereden. */
+const TRAINER_SOURCE = "trainer";
+
+/**
+ * De trainerrit die dezelfde training is als deze Strava-activiteit, of null.
+ *
+ * Alleen als de activiteit aantoonbaar binnen was. Een horloge loopt door als
+ * je even stilstaat, dus de duur mag alles zijn tussen de fietstijd en de
+ * totale tijd van de trainerrit.
+ */
+function findTrainerRide(session, activity) {
+  if (session.type !== "Fietsen" || !session.duration_min) return null;
+  const binnen = activity.trainer === true || session.surface === "binnen" || !session.distance_km;
+  if (!binnen) return null;
+  return (
+    db
+      .prepare("SELECT * FROM cardio_logs WHERE date = ? AND source = ?")
+      .all(session.date, TRAINER_SOURCE)
+      .find(
+        (row) =>
+          session.duration_min >= row.duration_min * 0.95 &&
+          session.duration_min <= Math.max(row.total_duration_min || 0, row.duration_min) * 1.05
+      ) || null
+  );
+}
+
 /**
  * Finds a session already in the database that describes the same workout as
  * `session`, even though it arrived from a different source (CSV bulk import
@@ -597,7 +623,10 @@ function findExistingSimilarSession(session, excludeId = null) {
   const candidates = db
     .prepare("SELECT * FROM cardio_logs WHERE date = ? AND type = ?")
     .all(session.date, session.type)
-    .filter((row) => row.id !== excludeId && row.id !== session.id);
+    // Trainerritten hebben geen afstand, en "onbekend" telt hieronder als een
+    // match: een buitenrit van dezelfde duur zou de trainerrit dan wissen. Die
+    // vergelijking loopt daarom apart, via findTrainerRide.
+    .filter((row) => row.id !== excludeId && row.id !== session.id && row.source !== TRAINER_SOURCE);
 
   return (
     candidates.find(
@@ -640,5 +669,7 @@ module.exports = {
   findOutdatedImports,
   ANALYSIS_VERSION,
   findExistingSimilarSession,
+  findTrainerRide,
+  TRAINER_SOURCE,
   withinTolerance,
 };
