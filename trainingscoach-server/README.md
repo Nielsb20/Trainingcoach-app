@@ -280,7 +280,9 @@ coach vergelijkt ze met je eigen basislijn over de voorgaande drie weken.
 
 Het script haalt ook de hartslag op die je band of horloge de hele dag bijhoudt (één meting per
 twee minuten) en zet die bij krachttrainingen waarvan je in de app de klok hebt gebruikt. Daar is
-geen knop op de band of bluetooth voor nodig. Direct na een training zien? Laat de band eerst
+geen knop op de band of bluetooth voor nodig. Zet je in Garmin zelf een krachtactiviteit aan (met
+de knop op de band of in Garmin Connect), dan gebruikt de app die: preciezer, en ook zonder klok
+in de app. De app koppelt op tijdstip, of zonder klok op dag en moment. Direct na een training zien? Laat de band eerst
 synchroniseren en draai `npm run garmin -- --days 1`.
 
 ### Handmatig (altijd betrouwbaar)

@@ -112,7 +112,7 @@ export async function rondOpnameAf({ workoutLogId = null, van, tot } = {}) {
   zet({ status: "bewaren", hr: null, fout: "" });
   try {
     await api.saveKrachtHartslag({
-      id: opname.id, workoutLogId, date: toDateStr(start), timeOfDay: momentVan(start.getHours()),
+      id: opname.id, workoutLogId, date: toDateStr(start), timeOfDay: momentVan(start.getHours()), startedAt: begin,
       metingen: metingen.map(([t, hr]) => [Math.round((t - begin) / 1000), hr]),
     });
   } catch (err) {

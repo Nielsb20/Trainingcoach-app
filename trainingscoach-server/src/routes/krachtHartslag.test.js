@@ -68,6 +68,18 @@ const training = (id, extra) => api("/workout-logs", "POST", { id, date: vandaag
   assert.strictEqual(await stuur("onzin"), 0);
   console.log("  ok  de hartslag die Garmin de hele dag bijhoudt");
 
+  // Een activiteit die je in Garmin aanzette, naast de klok in de app.
+  const laat = start + 5 * 3600000;
+  await opname("garmin-act-1", 45, 155, { timeOfDay: "ochtend", startedAt: start - 3 * 60000 });
+  await opname("garmin-act-2", 45, 165, { timeOfDay: "ochtend", startedAt: laat });
+  m = hartslagPerTraining();
+  assert.strictEqual(m.get("klok").max, 155, "vervangt de grove dagreeks, op tijdstip en niet op duur");
+  await stuur(dag(Infinity));
+  assert.strictEqual(hartslagPerTraining().get("klok").max, 155, "en de dagreeks komt er niet weer overheen");
+  await training("laat", { timeOfDay: "middag", durationMin: 20, startedAt: laat + 60000 });
+  assert.strictEqual(hartslagPerTraining().get("laat").max, 165, "later gelogd dan opgehaald");
+  console.log("  ok  een Garmin-activiteit bij de training van dat tijdstip");
+
   assert.strictEqual((await opname("kort", 0, 100)).status, 400);
   assert.strictEqual((await opname("x", 5, 100, { date: "gisteren" })).status, 400);
   assert.strictEqual((await api("/workout-logs/hartslag", "POST", { id: "y", date: vandaag, metingen: [[0, 0], [90, 999], "z"] })).status, 400);

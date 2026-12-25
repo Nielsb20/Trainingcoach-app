@@ -562,14 +562,14 @@ ALTER TABLE coach_automation ADD COLUMN model TEXT;
 -- Welk model een antwoord gaf, zodat je modellen kunt vergelijken.
 ALTER TABLE coach_history ADD COLUMN model TEXT;
 
--- De hartslag van een band of horloge tijdens krachttraining, over bluetooth
--- opgenomen. workout_log_id is leeg als een ander apparaat opnam dan waarop je
--- logde; zie lib/krachtHartslag.js voor hoe die twee dan bij elkaar komen.
+-- De hartslag van een band of horloge tijdens krachttraining. workout_log_id is
+-- leeg als een ander apparaat opnam dan waarop je logde; zie lib/krachtHartslag.js voor hoe die twee dan bij elkaar komen.
 CREATE TABLE IF NOT EXISTS kracht_opnames (
   id TEXT PRIMARY KEY,
   workout_log_id TEXT,
   date TEXT NOT NULL,
   time_of_day TEXT,
+  started_at INTEGER,             -- ms
   duration_min INTEGER NOT NULL,
   avg_hr INTEGER NOT NULL,
   max_hr INTEGER NOT NULL,

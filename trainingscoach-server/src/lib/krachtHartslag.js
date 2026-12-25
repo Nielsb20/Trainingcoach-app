@@ -3,11 +3,12 @@
 /**
  * krachtHartslag.js — de hartslag van een band of horloge bij krachttraining.
  *
- * Hij komt langs twee wegen: uit wat Garmin de hele dag bijhoudt (zie
- * verwerkDagreeks) of rechtstreeks van de band over bluetooth. Neem je op met hetzelfde
- * apparaat waarop je logt, dan hoort de opname meteen bij die training. Staat
- * er een laptop naast het rek en log je op je telefoon, dan weten die twee niet
- * van elkaar; dan wordt bij het lezen op dag, moment en duur gekeken.
+ * Hij komt langs drie wegen: een activiteit die je in Garmin aanzette, wat
+ * Garmin de hele dag bijhoudt (zie verwerkDagreeks), of rechtstreeks van de band
+ * over bluetooth. Neem je op met hetzelfde apparaat waarop je logt, dan hoort de
+ * opname meteen bij die training. Een Garmin-activiteit of een laptop naast het
+ * rek weet niet wat je op je telefoon logt; dan wordt bij het lezen gekeken
+ * welke training op dat tijdstip was.
  */
 const { db } = require("../db/db");
 const { buildProfile } = require("./strava");
@@ -20,7 +21,7 @@ function fout(tekst) {
 }
 
 /** @param metingen [[seconden vanaf het begin, bpm], ...] */
-function bewaarOpname({ id, date, timeOfDay, workoutLogId, metingen }) {
+function bewaarOpname({ id, date, timeOfDay, startedAt, workoutLogId, metingen }) {
   if (!id || !/^\d{4}-\d{2}-\d{2}$/.test(date || "")) throw fout("De opname heeft geen geldige datum.");
   const schoon = (Array.isArray(metingen) ? metingen : [])
     .filter((m) => Array.isArray(m) && Number.isFinite(m[0]) && m[0] >= 0 && m[1] >= 30 && m[1] <= 230)
@@ -33,12 +34,16 @@ function bewaarOpname({ id, date, timeOfDay, workoutLogId, metingen }) {
   const verloop = buildProfile({ time: { data: schoon.map((m) => m[0] - begin) }, heartrate: { data: hr } })
     .filter((p) => p.gemHartslag !== null)
     .map((p) => ({ tMin: p.tMin, gemHartslag: p.gemHartslag }));
+  // Een echte opname gaat voor de grove dagreeks. Hoort de dagreeks bij een
+  // andere training van die dag, dan zet de volgende ophaalbeurt hem terug.
+  if (!workoutLogId) db.prepare("DELETE FROM kracht_opnames WHERE date = ? AND id LIKE 'garmin-dag-%'").run(date);
   db.prepare(
     `INSERT OR REPLACE INTO kracht_opnames
-       (id, workout_log_id, date, time_of_day, duration_min, avg_hr, max_hr, verloop_json)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+       (id, workout_log_id, date, time_of_day, started_at, duration_min, avg_hr, max_hr, verloop_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
-    String(id), workoutLogId || null, date, timeOfDay || null, Math.round(duur / 60),
+    String(id), workoutLogId || null, date, timeOfDay || null,
+    Number.isFinite(startedAt) ? startedAt : null, Math.round(duur / 60),
     Math.round(hr.reduce((a, b) => a + b, 0) / hr.length), Math.round(Math.max(...hr)), JSON.stringify(verloop)
   );
 }
@@ -48,8 +53,8 @@ const MINIMAAL_METINGEN = 5;
 /**
  * De hartslag die Garmin de hele dag bijhoudt, verdeeld over de trainingen
  * waarvan de klok liep. Dit vraagt niets van de sporter: geen koppeling, geen
- * knop op de band. Wel grover, met één meting per twee minuten, dus een opname
- * over bluetooth gaat voor.
+ * knop op de band. Wel grover, met één meting per twee minuten, dus een
+ * Garmin-activiteit of een opname over bluetooth gaat voor.
  *
  * Nog eens draaien mag. De band levert soms pas later de rest van de training,
  * en dan wordt de opname aangevuld.
@@ -69,12 +74,12 @@ function verwerkDagreeks(metingen) {
   const heeft = hartslagPerTraining();
   let aantal = 0;
   for (const t of trainingen) {
-    const id = `garmin-${t.id}`;
+    const id = `garmin-dag-${t.id}`;
     if (heeft.has(t.id) && heeft.get(t.id).id !== id) continue;
     const binnen = reeks.filter((m) => m[0] >= t.started_at && m[0] <= t.started_at + t.duration_min * 60000);
     if (binnen.length < MINIMAAL_METINGEN) continue;
     bewaarOpname({
-      id, date: t.date, timeOfDay: t.time_of_day, workoutLogId: t.id,
+      id, date: t.date, timeOfDay: t.time_of_day, startedAt: t.started_at, workoutLogId: t.id,
       metingen: binnen.map((m) => [Math.round((m[0] - t.started_at) / 1000), m[1]]),
     });
     aantal++;
@@ -82,11 +87,18 @@ function verwerkDagreeks(metingen) {
   return aantal;
 }
 
+/** Hoeveel minuten een training en een opname tegelijk liepen; negatief is ernaast. */
+function overlapMin(t, o) {
+  const eind = (x) => x.started_at + (x.duration_min || 0) * 60000;
+  return (Math.min(eind(t), eind(o)) - Math.max(t.started_at, o.started_at)) / 60000;
+}
+
 /**
  * Per training de opname die erbij hoort: Map van training-id naar hartslag.
  *
- * Een vaste koppeling gaat voor. Voor de rest geldt: hetzelfde moment van de
- * dag, en daarna de duur die het best past. Elke opname hoort bij één training.
+ * Een vaste koppeling gaat voor. Is van beide het tijdstip bekend, dan moeten ze
+ * elkaar overlappen. Anders geldt: hetzelfde moment van de dag, en daarna de
+ * duur die het best past. Elke opname hoort bij één training.
  */
 function hartslagPerTraining() {
   const uit = new Map();
@@ -95,16 +107,18 @@ function hartslagPerTraining() {
 
   const los = new Map();
   opnames.filter((o) => !o.workout_log_id).forEach((o) => los.set(o.date, [...(los.get(o.date) || []), o]));
-  const trainingen = db.prepare("SELECT id, date, time_of_day, duration_min FROM workout_logs").all();
+  const trainingen = db.prepare("SELECT id, date, time_of_day, started_at, duration_min FROM workout_logs").all();
 
   const paren = trainingen.flatMap((t) => [
-    ...opnames.filter((o) => o.workout_log_id === t.id).map((o) => ({ t, o, rang: -1, verschil: 0 })),
-    ...(los.get(t.date) || []).map((o) => ({
-      t, o,
-      rang: t.time_of_day && o.time_of_day && t.time_of_day !== o.time_of_day ? 1 : 0,
-      // Zonder gelogde duur is de langste opname de training en niet een losse poging.
-      verschil: t.duration_min ? Math.abs(t.duration_min - o.duration_min) : -o.duration_min,
-    })),
+    ...opnames.filter((o) => o.workout_log_id === t.id).map((o) => ({ t, o, rang: -2, verschil: 0 })),
+    ...(los.get(t.date) || []).flatMap((o) => (t.started_at && o.started_at && t.duration_min
+      ? (overlapMin(t, o) > 0 ? [{ t, o, rang: -1, verschil: -overlapMin(t, o) }] : [])
+      : [{
+        t, o,
+        rang: t.time_of_day && o.time_of_day && t.time_of_day !== o.time_of_day ? 1 : 0,
+        // Zonder gelogde duur is de langste opname de training en niet een losse poging.
+        verschil: t.duration_min ? Math.abs(t.duration_min - o.duration_min) : -o.duration_min,
+      }])),
   ]);
   paren.sort((a, b) => a.rang - b.rang || a.verschil - b.verschil);
 

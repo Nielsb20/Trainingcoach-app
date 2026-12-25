@@ -46,7 +46,8 @@ export default function HartslagBand({ traint }) {
         <summary>Hartslag bij je training</summary>
         <p>
           Haal je je herstelgegevens al automatisch op uit Garmin? Dan hoef je hier niets te doen. Gebruik Start training
-          en Stop training, dan komt de hartslag er bij de volgende keer ophalen vanzelf bij.
+          en Stop training, dan komt de hartslag er bij de volgende keer ophalen vanzelf bij. Zet je in Garmin ook een krachtactiviteit aan,
+          dan is hij preciezer.
         </p>
         <p>
           Wil je je hartslag live zien, dan moet de band koppelen. Deze browser kan geen bluetooth gebruiken. Op een iPhone kan Safari dat niet, en Chrome daar ook niet. Open de

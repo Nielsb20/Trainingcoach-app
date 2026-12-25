@@ -634,6 +634,50 @@ def dagreeks_metingen(dagreeks):
     ]
 
 
+def activiteit_metingen(details):
+    """
+    [[tijdstip in ms, bpm], ...] uit de details van een activiteit.
+
+    Garmin geeft een tabel zonder vaste kolommen: metricDescriptors zegt op welke
+    plek de tijd en de hartslag staan, en dat verschilt per soort activiteit.
+    """
+    if not isinstance(details, dict):
+        return []
+    plek = {d.get("key"): d.get("metricsIndex") for d in details.get("metricDescriptors") or []}
+    tijd, hart = plek.get("directTimestamp"), plek.get("directHeartRate")
+    if tijd is None or hart is None:
+        return []
+    uit = []
+    for rij in details.get("activityDetailMetrics") or []:
+        m = rij.get("metrics") or []
+        if len(m) > max(tijd, hart) and m[tijd] and m[hart]:
+            uit.append([m[tijd], m[hart]])
+    return sorted(uit)
+
+
+def collect_kracht(client, start, end):
+    """De krachtactiviteiten die je in Garmin aanzette, met hun hartslag."""
+    activiteiten = safe(lambda: client.get_activities_by_date(start.isoformat(), end.isoformat()), "activiteiten")
+    out = []
+    for act in activiteiten or []:
+        if (act.get("activityType") or {}).get("typeKey") != "strength_training":
+            continue
+        nummer, lokaal = act.get("activityId"), act.get("startTimeLocal") or ""
+        metingen = activiteit_metingen(safe(lambda: client.get_activity_details(nummer), "hartslag van een activiteit"))
+        if len(metingen) < 2 or len(lokaal) < 13:
+            print(f"  (krachtactiviteit van {lokaal or 'onbekende datum'} heeft geen bruikbare hartslag)")
+            continue
+        uur, begin = int(lokaal[11:13]), metingen[0][0]
+        out.append({
+            "id": f"garmin-act-{nummer}",
+            "date": lokaal[:10],
+            "timeOfDay": "ochtend" if uur < 12 else "middag" if uur < 18 else "avond",
+            "startedAt": begin,
+            "metingen": [[round((t - begin) / 1000), bpm] for t, bpm in metingen],
+        })
+    return out
+
+
 def collect_weight(client, start, end):
     """Body composition from an Index scale, if present."""
     data = safe(lambda: client.get_body_composition(start.isoformat(), end.isoformat()), "gewicht")
@@ -716,9 +760,11 @@ def main():
         hartslag += dagreeks_metingen(safe(lambda: client.get_heart_rates(day.isoformat()), "hartslag van de dag"))
 
     weights = collect_weight(client, start, end)
+    kracht = collect_kracht(client, start, end)
 
     report_problems()
-    print(f"\nGevonden: {len(entries)} dagen welzijnsdata, {len(weights)} gewichtsmetingen, {len(hartslag)} hartslagmetingen")
+    print(f"\nGevonden: {len(entries)} dagen welzijnsdata, {len(weights)} gewichtsmetingen, {len(hartslag)} hartslagmetingen, "
+          f"{len(kracht)} krachtactiviteiten")
 
     if args.dry_run:
         print(json.dumps({"wellness": entries, "weights": weights}, indent=2))
@@ -727,6 +773,14 @@ def main():
     if entries:
         result = post("/api/wellness/bulk", {"entries": entries})
         print(f"Welzijnsdata verstuurd: {result}")
+
+    # Eerst de activiteiten: die zijn preciezer, en waar er een is slaat de app
+    # de hartslag van de hele dag over.
+    for opname in kracht:
+        try:
+            post("/api/workout-logs/hartslag", opname)
+        except SystemExit:
+            print(f"  (krachtactiviteit van {opname['date']} overgeslagen)")
 
     # De app zoekt er zelf de krachttrainingen bij waarvan de klok liep.
     if hartslag:

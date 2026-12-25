@@ -196,6 +196,31 @@ def main():
         == [[1000, 60], [4000, 128]]
     assert gf.dagreeks_metingen(None) == [] and gf.dagreeks_metingen({"heartRateValues": None}) == []
     print("  ok  gaten vallen weg, tijdstippen blijven")
+
+    print("\nkrachtactiviteiten")
+    details = {
+        "metricDescriptors": [{"metricsIndex": 1, "key": "directHeartRate"}, {"metricsIndex": 0, "key": "directTimestamp"}],
+        "activityDetailMetrics": [{"metrics": [61000.0, 120.0]}, {"metrics": [1000.0, 90.0]}, {"metrics": [31000.0, None]}],
+    }
+
+    class Client:
+        def get_activities_by_date(self, van, tot):
+            return [
+                {"activityId": 7, "activityType": {"typeKey": "strength_training"}, "startTimeLocal": "2026-12-25 18:10:00"},
+                {"activityId": 8, "activityType": {"typeKey": "strength_training"}, "startTimeLocal": "2026-12-25 10:00:00"},
+                {"activityId": 9, "activityType": {"typeKey": "indoor_cycling"}, "startTimeLocal": "2026-12-25 12:00:00"},
+            ]
+
+        def get_activity_details(self, nummer):
+            assert nummer != 9, "fietsen hoort hier niet"
+            return details if nummer == 7 else {"metricDescriptors": []}
+
+    dag = gf.date(2026, 12, 25)
+    assert gf.collect_kracht(Client(), dag, dag) == [{
+        "id": "garmin-act-7", "date": "2026-12-25", "timeOfDay": "avond", "startedAt": 1000.0,
+        "metingen": [[0, 90.0], [60, 120.0]],
+    }]
+    print("  ok  alleen kracht, met de hartslag uit de juiste kolom")
     print("\nAlle Garmin-tests geslaagd.")
 
 
