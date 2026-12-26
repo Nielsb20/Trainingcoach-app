@@ -974,6 +974,7 @@ describe("Voortgang, Kracht", () => {
     expect(lijst).toHaveTextContent(/90 kg × 6\+10 kgsinds/);
     expect(lijst).toHaveTextContent("40 herh.eerste keer");
     expect(screen.getByText("Belasting", { selector: ".tc-tile-title" }).parentElement).toHaveTextContent(/50punten deze week, normaal 13/);
+    expect(screen.getByText(/Wat is belasting/).closest("details")).toHaveTextContent("30 min op RPE 6 is 30");
     fireEvent.click(screen.getByRole("button", { name: "Plank" }));
     expect(screen.getByRole("dialog", { name: "Verloop Plank" })).toHaveTextContent("1 keer gedaan");
     fireEvent.click(screen.getByTitle("Sluiten"));

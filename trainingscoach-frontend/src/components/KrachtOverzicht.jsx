@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Pencil } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
+import BelastingUitleg from "./shared/BelastingUitleg";
 import CijferTegels from "./shared/CijferTegels";
 import ConfirmDeleteButton from "./shared/ConfirmDeleteButton";
 import OefeningDetail from "./OefeningDetail";
@@ -77,9 +78,12 @@ export default function KrachtOverzicht({ workoutLogs, onOpenKracht, onBewerk, o
               </BarChart>
             </ResponsiveContainer>
           </div>
-          <p className="tc-import-help">
-            Dit zijn dezelfde punten als bij Week en Belasting, maar dan alleen van kracht: uren × RPE × 10. Normaal is je gemiddelde van de vier weken ervoor. Trainingen zonder duur of RPE tellen hier niet mee.
-          </p>
+          <BelastingUitleg>
+            <p>
+              Hier zie je alleen kracht; bij Week staat alles samen. Normaal is je gemiddelde van de vier weken ervoor, ook de
+              weken zonder training. Trainingen zonder duur of RPE tellen hier niet mee.
+            </p>
+          </BelastingUitleg>
           <h2 className="tc-section-title">Laatste trainingen</h2>
           <div className="tc-trainingen">
             {(alles ? trainingen : trainingen.slice(0, AANTAL)).map((l) => (

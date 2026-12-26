@@ -4,6 +4,7 @@ import { TrendingUp, Search, Loader2 } from "lucide-react";
 import ConfirmDeleteButton from "./shared/ConfirmDeleteButton";
 import { formatDateNL, todayStr, computeAvgSpeedKmh, computeForm, getWeightAtDate, computeSessionRpe, subTypeLabel, surfaceLabel } from "../lib/calculations";
 import { komma, timeOfDayLabel } from "../lib/uiHelpers";
+import BelastingUitleg from "./shared/BelastingUitleg";
 import CijferTegels from "./shared/CijferTegels";
 import WorkoutLogEditor from "./WorkoutLogEditor";
 import KrachtOverzicht from "./KrachtOverzicht";
@@ -329,11 +330,12 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
               </div>
                 </section>
               </div>
-              <details className="tc-import-help">
-                <summary>Hoe wordt dit berekend?</summary>
+              <BelastingUitleg />
+              <details className="tc-import-help tc-uitleg">
+                <summary>Hoe worden fitheid, vermoeidheid, herstel en vorm berekend?</summary>
                 <p>
-                  Fitheid en vermoeidheid komen uit al je trainingen: cardio telt als TSS, kracht als uren × RPE × 10.
-                  {zonderRpe > 0 && ` ${zonderRpe} krachttraining${zonderRpe === 1 ? "" : "en"} zonder duur of RPE ${zonderRpe === 1 ? "telt" : "tellen"} niet mee.`}
+                  Fitheid is je gemiddelde belasting per dag over ongeveer zes weken, vermoeidheid over ongeveer een week. Recente dagen tellen zwaarder.
+                  {zonderRpe > 0 && ` ${zonderRpe} krachttraining${zonderRpe === 1 ? "" : "en"} zonder duur of RPE ${zonderRpe === 1 ? "telt" : "tellen"} mee met wat voor jou gewoon is, zodra je er drie volledig hebt ingevuld.`}
                   {!schema.profile?.ftp && schema.profile?.maxHr && " Zonder FTP is dit een schatting op basis van hartslag, minder nauwkeurig dan met vermogensdata."}
                 </p>
                 <p>

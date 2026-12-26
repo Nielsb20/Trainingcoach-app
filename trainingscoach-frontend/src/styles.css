@@ -898,6 +898,10 @@ button.tc-tile:hover { filter:brightness(1.08); }
 .tc-tabel-tegel .tc-table tbody tr:last-child td { border-bottom:none; }
 .tc-table-smal small { display:block; color: var(--text-muted); font-size:11.5px; }
 .tc-table-smal .tc-link-btn { text-align:left; }
+.tc-uitleg { max-width:720px; }
+.tc-uitleg summary { cursor:pointer; }
+.tc-uitleg .tc-table { margin:10px 0; }
+.tc-uitleg td { vertical-align:top; }
 .tc-detail-smal { max-width:680px; }
 .tc-detail-smal .tc-cijfers .tc-tile-groot { font-size:25px; }
 /* Een training per regel: datum, naam met de cijfers eronder, en de knoppen. */

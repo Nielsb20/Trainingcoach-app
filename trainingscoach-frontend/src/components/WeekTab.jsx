@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Activity, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Dumbbell, Loader2, Palmtree, Plus, X } from "lucide-react";
 import * as api from "../api/client";
+import BelastingUitleg from "./shared/BelastingUitleg";
 import CijferTegels from "./shared/CijferTegels";
 import CoachOordeel from "./shared/CoachOordeel";
 import { pauzeTekst } from "./shared/PauzePaneel";
@@ -79,6 +80,11 @@ export default function WeekTab({ onOpenSession, onOpenKracht, onPlanning }) {
         },
         slaap.gemiddeld && { kleur: "blauw", titel: "Slaap per nacht", waarde: duur(slaap.gemiddeld), tekst: slaap.normaal ? `${duurVerschil(slaap.gemiddeld - slaap.normaal)}, normaal ${duur(slaap.normaal)}` : null },
       ]} />
+      {punten && (
+        <BelastingUitleg>
+          <p>Hier staan al je trainingen van de week samen. Normaal is je gemiddelde per week over de vier weken ervoor.</p>
+        </BelastingUitleg>
+      )}
 
       <div className="tc-duo">
         <section>
