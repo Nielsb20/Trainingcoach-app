@@ -59,6 +59,8 @@ const voegRit = db.prepare(`INSERT INTO cardio_logs (id, date, type, duration_mi
   VALUES (?, ?, 'Fietsen', 60, ?, ?, ?, ?)`);
 voegRit.run("rustig", dag(-5), 125, 130, JSON.stringify({ 480: 138, 1200: 134 }), JSON.stringify({ 125: 3600 }));
 assert.strictEqual(ftpSchatting(), null, "uit een rustige rit volgt geen FTP");
+voegRit.run("blokken", dag(-4), 145, 140, JSON.stringify({ 480: 171, 720: 157, 1200: 134, 1800: 143 }), JSON.stringify({ 130: 1800, 160: 900, 168: 400 }));
+assert.strictEqual(ftpSchatting(), null, "tempoblokken van acht minuten zijn geen test");
 let p = buildCoachPayload();
 assert.strictEqual(p.vermogen.ftpWatt, 211);
 assert.strictEqual(p.vermogen.ftpUitZwareInspanning, null);

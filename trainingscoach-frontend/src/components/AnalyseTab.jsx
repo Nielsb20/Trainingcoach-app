@@ -190,8 +190,9 @@ function PowerCurve({ versie }) {
 
       {!data.ftpSchatting && (
         <p className="tc-import-help">
-          Je FTP is alleen te schatten uit een rit waarin je minstens 8 minuten echt diep ging, met je hartslag op
-          drempelniveau. Uit rustige ritten komt altijd een te laag getal. Tot die tijd geldt wat je zelf hebt ingevuld.
+          Je FTP is alleen te schatten uit een rit waarin je minstens 20 minuten bijna voluit ging. Uit rustige ritten
+          en tempoblokken komt altijd een te laag getal. Tot die tijd geldt wat je zelf hebt ingevuld. Wil je het zeker
+          weten, doe dan de FTP-test bij Indoor training.
         </p>
       )}
 
