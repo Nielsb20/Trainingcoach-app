@@ -720,7 +720,11 @@ html, body, #root {
 .tc-dash .tc-dash-knop { color:#fff; display:inline-flex; align-items:center; gap:8px; flex-shrink:0; min-height:44px; padding:0 20px; border:none; border-radius:22px; background:var(--knop); font-weight:600; font-size:14.5px; }
 .tc-dash .tc-dash-knop:hover { background:var(--knop-hover); }
 .tc-dash .tc-dash-knop:disabled { opacity:.6; cursor:default; }
-.tc-dash-strava { display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px; font-size:13px; color:#c3cce6; }
+.tc-dash-verversen { display:flex; align-items:center; flex-wrap:wrap; gap:8px; font-size:13px; color:#c3cce6; }
+/* De knoppen naast elkaar, en wat ze te melden hebben eronder. */
+.tc-dash .tc-dash-verversen > .tc-dash-knop { gap:6px; padding:0 13px; font-size:13.5px; white-space:nowrap; }
+.tc-dash-verversen > span { order:1; flex-basis:100%; }
+.tc-dash-verversen > span:empty, .tc-dash-verversen:empty { display:none; }
 .tc-dash-sessie { display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap; width:100%; padding:14px 16px; border-radius:18px; background:rgba(255,255,255,.08); }
 .tc-dash-sessie > div { flex:1 1 200px; min-width:0; }
 .tc-dash-sessie p { font-size:13.5px; line-height:1.45; color:#d6def3; margin-top:3px; }
