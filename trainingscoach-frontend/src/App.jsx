@@ -424,6 +424,7 @@ export default function App() {
             workoutLogs={workoutLogs}
             onOpenSession={setDetailSessionId}
             onStravaImported={refreshCardioLogs}
+            onOpgehaald={loadAll}
           />
         )}
         {tab === "planning" && <PlannerTab onOpenSession={setDetailSessionId} onStartTrainer={(plan) => setRit({ plan })} />}

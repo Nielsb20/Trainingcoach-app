@@ -120,6 +120,17 @@ describe("De startpagina", () => {
     expect(screen.getByText(/2 nieuw/)).toBeInTheDocument();
   });
 
+  it("ververst Garmin als het script langskomt", async () => {
+    const status = { actief: true, bezig: false, wacht: false, klaarAt: 1, gelukt: true, melding: "" };
+    vi.spyOn(api, "getGarmin").mockResolvedValue(status);
+    vi.spyOn(api, "haalGarminOp").mockResolvedValue({ ...status, wacht: true });
+    await toon();
+    expect(screen.queryByText(/Bijgewerkt uit Garmin/)).toBeNull();
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Garmin verversen" })); });
+    expect(screen.getByRole("button", { name: "Garmin verversen" })).toBeDisabled();
+    expect(screen.getByText(/begint binnen een minuut/)).toBeInTheDocument();
+  });
+
   it("telt trainingen per sport over de gekozen periode en onthoudt die", async () => {
     const cardioLogs = [rit("a", "2026-12-23", 16), rit("b", "2026-12-10", 40)];
     await toon({ cardioLogs });

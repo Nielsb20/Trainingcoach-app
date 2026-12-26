@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { Bike, Check, ChevronRight, Dumbbell, Loader2, Minus, Moon, RefreshCw, Sparkles } from "lucide-react";
 import * as api from "../api/client";
+import { useGarmin } from "../lib/useGarmin";
 import { herstelOverzicht } from "../lib/recovery";
 import { krachtBezig } from "../lib/krachtsessie";
 import { kleurVan } from "../lib/kleuren";
@@ -24,7 +25,7 @@ const dagNaam = (datum, opties) => new Date(datum + "T00:00:00").toLocaleDateStr
 
 export default function TodayTab({
   schema, cardioLogs, workoutLogs, events, coachHistory,
-  onNavigate, onStartStrength, onStartTrainer, onOpenSession, onStravaImported,
+  onNavigate, onStartStrength, onStartTrainer, onOpenSession, onStravaImported, onOpgehaald,
 }) {
   const vandaag = todayStr();
   const [plans, setPlans] = useState([]);
@@ -63,7 +64,7 @@ export default function TodayTab({
     <div className="tc-dash">
       <div className="tc-dash-col">
         <Kop {...{ vandaag, plans, herstel, laden, reeks, rit, evenement, cardioLogs, workoutLogs,
-          onNavigate, onStartStrength, onStartTrainer, onStravaImported }} />
+          onNavigate, onStartStrength, onStartTrainer, onStravaImported, onOpgehaald }} />
         <div className="tc-dash-duo">
           <Fietsweek cardioLogs={cardioLogs} vandaag={vandaag} onClick={() => onNavigate("voortgang", "cardio")} />
           <LaatsteRit rit={rit} onOpen={onOpenSession} />
@@ -115,7 +116,7 @@ function kopregel({ vandaag, sessies, herstel, rit, cardioLogs, volgende }) {
 
 function Kop({
   vandaag, plans, herstel, laden, reeks, rit, evenement, cardioLogs, workoutLogs,
-  onNavigate, onStartStrength, onStartTrainer, onStravaImported,
+  onNavigate, onStartStrength, onStartTrainer, onStravaImported, onOpgehaald,
 }) {
   const sessies = weekritme(plans, cardioLogs, workoutLogs, vandaag).find((d) => d.datum === vandaag).sessies;
   const open = sessies.filter((s) => s.status === "gepland").map((s) => plans.find((p) => p.id === s.id));
@@ -166,7 +167,10 @@ function Kop({
           {voorstellen} voorstel{voorstellen === 1 ? "" : "len"} van de coach {voorstellen === 1 ? "wacht" : "wachten"} op je <ChevronRight size={14} aria-hidden="true" />
         </button>
       )}
-      <StravaVerversen onImported={onStravaImported} />
+      <div className="tc-dash-verversen">
+        <StravaVerversen onImported={onStravaImported} />
+        <GarminVerversen onOpgehaald={onOpgehaald} />
+      </div>
     </header>
   );
 }
@@ -193,12 +197,36 @@ function StravaVerversen({ onImported }) {
 
   if (!gekoppeld) return null;
   return (
-    <div className="tc-dash-strava">
+    <>
       <button className="tc-dash-knop" onClick={ververs} disabled={bezig}>
         <RefreshCw size={15} className={bezig ? "spin" : ""} /> Strava verversen
       </button>
       <span role="status">{melding}</span>
-    </div>
+    </>
+  );
+}
+
+/** Alleen als het Garmin-script op de server langskomt; anders doet de knop niets. */
+function GarminVerversen({ onOpgehaald }) {
+  const { status, loopt, fout, haalOp } = useGarmin(onOpgehaald);
+  const [geklikt, setGeklikt] = useState(false);
+
+  if (!status?.actief) return null;
+  let melding = fout && `Garmin verversen mislukt: ${fout}`;
+  if (!melding && geklikt) {
+    if (loopt) melding = status.bezig ? "Garmin wordt opgehaald…" : "Garmin begint binnen een minuut.";
+    else if (status.gelukt) {
+      const tijd = new Date(status.klaarAt).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" });
+      melding = `Bijgewerkt uit Garmin om ${tijd}.`;
+    } else melding = `Garmin verversen mislukt: ${status.melding}`;
+  }
+  return (
+    <>
+      <button className="tc-dash-knop" onClick={() => { haalOp(); setGeklikt(true); }} disabled={loopt}>
+        <RefreshCw size={15} className={loopt ? "spin" : ""} /> Garmin verversen
+      </button>
+      <span role="status">{melding}</span>
+    </>
   );
 }
 
