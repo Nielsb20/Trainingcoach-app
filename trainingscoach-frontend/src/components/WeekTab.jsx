@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Activity, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Dumbbell, Loader2, Palmtree, Plus, X } from "lucide-react";
 import * as api from "../api/client";
+import BelastingDetail from "./BelastingDetail";
 import BelastingUitleg from "./shared/BelastingUitleg";
 import CijferTegels from "./shared/CijferTegels";
 import CoachOordeel from "./shared/CoachOordeel";
 import { pauzeTekst } from "./shared/PauzePaneel";
 import { komma, metTeken } from "../lib/uiHelpers";
-import { duur, krachtNaam } from "../lib/dashboard";
+import { belastingPerWeek, duur, krachtNaam } from "../lib/dashboard";
 import { formatDateNL, toDateStr, todayStr } from "../lib/calculations";
 import Uitleg from "./shared/Uitleg";
 
@@ -25,10 +26,11 @@ const verschuif = (datum, n) => {
  * Terugkijken op één week: wat je deed, hoe dat zich verhoudt tot een gewone
  * week en wat het opleverde. Wat er komt staat bij Planning, dus niet hier.
  */
-export default function WeekTab({ onOpenSession, onOpenKracht, onPlanning }) {
+export default function WeekTab({ cardioLogs = [], workoutLogs = [], profiel, onOpenSession, onOpenKracht, onPlanning }) {
   const [datum, setDatum] = useState(todayStr());
   const [week, setWeek] = useState(null);
   const [fout, setFout] = useState("");
+  const [toonBelasting, setToonBelasting] = useState(false);
 
   useEffect(() => {
     let weg = false;
@@ -74,7 +76,7 @@ export default function WeekTab({ onOpenSession, onOpenKracht, onPlanning }) {
           kleur: "oranje", titel: "Tijd", waarde: duur(minuten.cardio + minuten.kracht),
           tekst: tegenNormaal(minuten.cardio + minuten.kracht, minuten.normaal, duur, duurVerschil) || `cardio ${duur(minuten.cardio)}, kracht ${duur(minuten.kracht)}`,
         },
-        punten && { kleur: "paars", titel: "Belasting", waarde: punten.week, tekst: tegenNormaal(punten.week, punten.normaal, zelf, metTeken) || "punten, alle sporten samen" },
+        punten && { kleur: "paars", titel: "Belasting", waarde: punten.week, tekst: tegenNormaal(punten.week, punten.normaal, zelf, metTeken) || "punten, alle sporten samen", onClick: () => setToonBelasting(true) },
         fitheid && {
           kleur: "rood", titel: "Fitheid", waarde: komma(fitheid.eind),
           tekst: fitheid.begin === null ? "eerste week" : `${verschilTekst(fitheid.eind - fitheid.begin)} deze week`,
@@ -127,6 +129,10 @@ export default function WeekTab({ onOpenSession, onOpenKracht, onPlanning }) {
               : "De coach kijkt terug op deze week en zegt wat er in de week erna anders moet."} />
         </div>
       </div>
+      {toonBelasting && (
+        <BelastingDetail week={belastingPerWeek({ cardioLogs, workoutLogs, profiel, vandaag: week.van, aantal: 1 })[0]} lopend={week.lopend}
+          onOpenSession={onOpenSession} onOpenKracht={onOpenKracht} onClose={() => setToonBelasting(false)} />
+      )}
     </div>
   );
 }

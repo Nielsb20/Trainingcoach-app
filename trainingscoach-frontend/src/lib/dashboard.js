@@ -5,7 +5,7 @@
  * beginnen, dagen zonder training die wel moeten meetellen, en ritten zonder
  * afstand (binnen, in ERG-modus).
  */
-import { baseSportOf, toDateStr, WEEKDAYS } from "./calculations";
+import { baseSportOf, computeSessionLoads, toDateStr, WEEKDAYS } from "./calculations";
 
 export const getal = (n, decimalen = 0) =>
   n.toLocaleString("nl-NL", { minimumFractionDigits: decimalen, maximumFractionDigits: decimalen });
@@ -121,6 +121,40 @@ export const getild = (log) =>
  * Op het scherm heet overal hetzelfde getal "belasting"; zie computeStrengthLoad.
  */
 export const srpePunten = (sRpe) => (sRpe == null ? null : Math.round(sRpe / 6));
+
+/**
+ * De belasting per week (maandag tot en met zondag), met de trainingen erachter.
+ * `aantal` weken tot en met de week van `vandaag`, oudste eerst; de zwaarste
+ * training van een week staat voorop. Normaal is als overal het gemiddelde van
+ * de vier weken ervoor, ook als daar een lege week tussen zit.
+ */
+export function belastingPerWeek({ cardioLogs, workoutLogs, profiel, vandaag, aantal = 12 }) {
+  const alle = computeSessionLoads({ cardioLogs, workoutLogs, profiel })
+    .map((t) => ({ ...t, sport: t.kracht ? "Kracht" : sportVan(t.log.type), week: maandagVan(t.log.date) }));
+  const totaal = (maandag) => som(alle.filter((t) => t.week === maandag), "punten");
+  const ma = maandagVan(vandaag);
+  return Array.from({ length: aantal }, (_, i) => {
+    const van = plusDagen(ma, 7 * (i - aantal + 1));
+    const sessies = alle.filter((t) => t.week === van).sort((a, b) => (b.punten ?? -1) - (a.punten ?? -1) || (a.log.date < b.log.date ? -1 : 1));
+    const perSport = {};
+    sessies.forEach((t) => { if (t.punten) perSport[t.sport] = (perSport[t.sport] || 0) + t.punten; });
+    return {
+      van, tot: plusDagen(van, 6), lopend: van === ma, sessies, perSport, punten: totaal(van),
+      normaal: Math.round([7, 14, 21, 28].reduce((s, n) => s + totaal(plusDagen(van, -n)), 0) / 4) || null,
+    };
+  });
+}
+
+/** Waar de punten van één training uit komen, in gewone woorden. */
+export function belastingBron({ methode, intensiteit, duur: minuten, rpe, geschat, kracht }) {
+  const min = minuten && `${Math.round(minuten)} min`;
+  const pct = intensiteit != null && `${Math.round(intensiteit * 100)}%`;
+  if (!methode) return kracht ? "telt niet mee: duur of RPE ontbreekt" : "telt niet mee: geen duur, vermogen, hartslag of RPE";
+  if (methode === "vermogen") return `${min} op ${pct} van je FTP`;
+  if (methode === "tempo") return `${min} op ${pct} van je drempeltempo`;
+  if (methode.startsWith("hartslag")) return `${min}, hartslag boven rust op ${pct} van je drempel`;
+  return `${min} op RPE ${String(rpe).replace(".", ",")}${geschat ? ", deels je gewone waarde" : ""}`;
+}
 
 /** Wat je van een krachttraining wilt weten, op één regel; wat er niet is valt weg. */
 export const krachtRegel = (l) => [
