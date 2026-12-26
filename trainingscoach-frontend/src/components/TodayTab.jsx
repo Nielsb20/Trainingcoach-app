@@ -341,19 +341,13 @@ function Slaap({ nachten, herstel, vandaag, onClick }) {
   }
   const verschil = s.normaal === null ? null : s.minuten - s.normaal;
   const totaal = s.fasen.reduce((som, f) => som + f.minuten, 0);
-  // Alleen metingen van dezelfde nacht; een oude waarde hoort hier niet naast.
-  const meting = (id) => herstel?.tegels.find((t) => t.id === id && t.datum === s.datum);
-  const vakje = (naam, waarde, basis) => {
-    if (basis === null) return { naam, waarde };
-    const normaal = Math.round(basis);
-    const d = Math.round(waarde) - normaal;
-    return { naam, waarde, tegen: d === 0 ? "gelijk aan normaal" : `${metTeken(d)}, normaal ${normaal}` };
-  };
-  const vakjes = [
-    s.score !== null && vakje("slaapscore", s.score, s.scoreNormaal),
-    meting("hartslag") && vakje(meting("hartslag").label.toLowerCase(), meting("hartslag").waarde, meting("hartslag").basis),
-    meting("hrv") && vakje("HRV", meting("hrv").waarde, meting("hrv").basis),
-  ].filter(Boolean);
+  // Dezelfde metingen als bij Herstel, zodat beide schermen hetzelfde zeggen.
+  // Alleen van dezelfde nacht; een oude waarde hoort hier niet naast.
+  const vakjes = (herstel?.tegels || []).filter((t) => t.id !== "slaap" && t.datum === s.datum).map((t) => ({
+    naam: t.id === "hrv" ? t.label : t.label.toLowerCase(),
+    waarde: t.waarde,
+    tegen: t.waarde === t.normaal ? "gelijk aan normaal" : `${metTeken(t.waarde - t.normaal)}, normaal ${t.normaal}`,
+  }));
   return (
     <Tegel kleur="navy" titel="Slaap" onClick={onClick}
       rechts={s.datum === vandaag ? "vannacht" : dagNaam(s.datum, { weekday: "short", day: "numeric", month: "short" })}
@@ -374,7 +368,7 @@ function Slaap({ nachten, herstel, vandaag, onClick }) {
           </span>
         </span>
       )}
-      {vakjes.length > 0 && <span className="tc-vorm-drie">{vakjes.map((v) => <span key={v.naam}><strong>{v.waarde}</strong>{v.naam}{v.tegen && <em>{v.tegen}</em>}</span>)}</span>}
+      {vakjes.length > 0 && <span className="tc-vorm-drie">{vakjes.map((v) => <span key={v.naam}><strong>{v.waarde}</strong>{v.naam}<em>{v.tegen}</em></span>)}</span>}
     </Tegel>
   );
 }

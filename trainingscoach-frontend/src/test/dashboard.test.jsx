@@ -182,15 +182,17 @@ describe("De startpagina", () => {
   });
 
   it("legt de nacht naast een normale nacht", async () => {
-    const nachten = Array.from({ length: 10 }, (_, i) => ({
-      date: `2026-12-${15 + i}`, sleepMinutes: i === 9 ? 494 : 450, sleepScore: i === 9 ? 97 : 82, ...(i === 9 && { deepSleepMin: 80, remSleepMin: 100, lightSleepMin: 314 }),
+    const nachten = Array.from({ length: 12 }, (_, i) => ({
+      date: `2026-12-${13 + i}`, sleepMinutes: i === 11 ? 494 : 450, sleepScore: i === 11 ? 97 : 82, sleepingHr: i === 11 ? 50 : i < 5 ? 55 : 54, ...(i === 11 && { deepSleepMin: 80, remSleepMin: 100, lightSleepMin: 314 }),
     }));
-    expect(slaapOverzicht(nachten)).toMatchObject({ minuten: 494, normaal: 450, scoreNormaal: 82, fasen: [{ naam: "diep" }, { naam: "licht" }, { naam: "REM" }] });
-    expect(slaapOverzicht(nachten.slice(0, 3))).toMatchObject({ normaal: null, scoreNormaal: null, fasen: [] });
+    expect(slaapOverzicht(nachten)).toMatchObject({ minuten: 494, normaal: 450, fasen: [{ naam: "diep" }, { naam: "licht" }, { naam: "REM" }] });
+    expect(slaapOverzicht(nachten.slice(0, 3))).toMatchObject({ normaal: null, fasen: [] });
     const fn = await toon({ nachten });
     const tegel = screen.getByRole("button", { name: /^Slaap: 8u14, normaal 7u30/ });
     expect(tegel).toHaveTextContent("0u44 langer dan je normaal slaapt");
     expect(tegel).toHaveTextContent("97slaapscore+15, normaal 82");
+    // Gemiddeld 54,45. Via 54,5 afronden gaf hier 55, terwijl Herstel 54 zei.
+    expect(tegel).toHaveTextContent("50nachthartslag−4, normaal 54");
     fireEvent.click(tegel);
     expect(fn.onNavigate).toHaveBeenCalledWith("voortgang", "herstel");
   });
