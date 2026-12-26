@@ -39,3 +39,24 @@ export const STANDAARD_TRAININGEN = [
     structuur: [warmup, { soort: "interval", herhalingen: 5, aanMinuten: 3, uitMinuten: 3, aanPctFtp: 115, uitPctFtp: 45 }, cooldown],
   },
 ];
+
+/**
+ * De ramptest: na het inrijden elke minuut een stap erbij, tot je het niet meer
+ * rond krijgt. Je FTP is driekwart van je beste minuut. De stappen lopen door
+ * tot ver boven wat iemand haalt, want de test stopt als jij stopt.
+ */
+const STAPPEN = 25;
+export const FTP_TEST = {
+  type: "FTP-test",
+  test: true,
+  structuur: [
+    { soort: "warmup", minuten: 5, pctFtp: 40, pctFtpTot: 46, tekst: "Rijd rustig in, rond de 90 omwentelingen" },
+    ...Array.from({ length: STAPPEN }, (_, i) => ({
+      soort: "duur", stap: true, label: `Stap ${i + 1}`, minuten: 1, pctFtp: 46 + 6 * i,
+      tekst: "Blijf zitten en houd je cadans vast, zo lang je kunt",
+    })),
+    { soort: "cooldown", label: "Klaar, uitrijden", minuten: 5, pctFtp: 40, tekst: "Fiets rustig uit en druk dan op Stop voor je uitslag" },
+  ],
+};
+/** Zonder ingevulde FTP begint de test op stappen die voor bijna iedereen te doen zijn. */
+export const TEST_ZONDER_FTP = 150;

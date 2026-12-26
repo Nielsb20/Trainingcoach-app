@@ -107,7 +107,7 @@ router.post("/import", (req, res) => {
       "avg_hr", "max_hr", "avg_power", "max_power", "weighted_avg_power", "avg_cadence", "max_cadence",
       "elevation_gain_m", "elevation_loss_m", "pace", "calories", "notes", "profile_json", "source",
       "sub_type", "surface", "hr_histogram_json", "power_histogram_json", "power_curve_json",
-      "gear_id", "gear_name", "route_polyline",
+      "gear_id", "gear_name", "route_polyline", "rpe",
     ];
     const insertCardio = db.prepare(`INSERT INTO cardio_logs (${cardioCols.join(", ")}) VALUES (${cardioCols.map(() => "?").join(", ")})`);
     (data.cardioLogs || []).forEach((c) => {
@@ -118,7 +118,7 @@ router.post("/import", (req, res) => {
         c.pace ?? null, c.calories ?? null, c.notes ?? null, c.profile ? JSON.stringify(c.profile) : null, c.source || "import",
         c.subType ?? null, c.surface ?? null,
         c.hr_histogram_json ?? null, c.power_histogram_json ?? null, c.power_curve_json ?? null,
-        c.gear_id ?? null, c.gear_name ?? null, c.route_polyline ?? null
+        c.gear_id ?? null, c.gear_name ?? null, c.route_polyline ?? null, c.rpe ?? null
       );
     });
 

@@ -79,7 +79,7 @@ const CARDIO_COLUMNS = [
   "id", "date", "time_of_day", "type", "sub_type", "surface", "duration_min", "total_duration_min", "distance_km",
   "avg_hr", "max_hr", "avg_power", "max_power", "weighted_avg_power", "avg_cadence", "max_cadence",
   "elevation_gain_m", "elevation_loss_m", "pace", "calories", "notes", "profile_json", "source",
-  "hr_histogram_json", "power_histogram_json", "power_curve_json", "gear_id", "gear_name", "route_polyline",
+  "hr_histogram_json", "power_histogram_json", "power_curve_json", "gear_id", "gear_name", "route_polyline", "rpe",
 ];
 
 function insertSession(session, source) {
@@ -113,6 +113,8 @@ function insertSession(session, source) {
     hr_histogram_json: session.hr_histogram ? JSON.stringify(session.hr_histogram) : null,
     power_histogram_json: session.power_histogram ? JSON.stringify(session.power_histogram) : null,
     power_curve_json: session.power_curve ? JSON.stringify(session.power_curve) : null,
+    // Een update van Strava schrijft de hele rij opnieuw; wat jij invulde blijft.
+    rpe: session.rpe ?? db.prepare("SELECT rpe FROM cardio_logs WHERE id = ?").get(session.id)?.rpe ?? null,
   };
   db.prepare(
     `INSERT OR REPLACE INTO cardio_logs (${CARDIO_COLUMNS.join(", ")})
@@ -170,6 +172,7 @@ async function importActivity(activityId, { source = "strava", force = false } =
   const existing = strava.findExistingSimilarSession(session);
   let replaced = null;
   if (existing) {
+    session.rpe = existing.rpe;
     db.prepare("DELETE FROM cardio_logs WHERE id = ?").run(existing.id);
     // De geplande training die ermee was afgevinkt gaat mee naar de nieuwe rij.
     db.prepare("UPDATE planned_sessions SET completed_cardio_log_id = ? WHERE completed_cardio_log_id = ?")

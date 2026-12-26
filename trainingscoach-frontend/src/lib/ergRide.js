@@ -6,11 +6,14 @@
  * testable in a millisecond.
  */
 
+const RAMP_FACTOR = 0.75;         // FTP as a share of the best minute of a ramp test
 const STILL_AFTER_MS = 4000;      // this long without pedalling pauses the ride
 const RAMP_MS = 8000;             // getting back up to target after a stop
 const REST_FACTOR = 0.5;          // resistance while paused, relative to target
 const STALE_MS = 3000;            // a measurement older than this no longer counts
 const MAX_STEP_MS = 10000;        // a longer gap means the device was asleep
+const TEST_MIN_RPM = 50;          // slower than this during a test step means you are done
+const TEST_GRACE_MS = 10000;
 const FREE_PCT = 50;              // "vrij rijden", same as the exported file
 
 const LABELS = {
@@ -31,7 +34,7 @@ export function toSegments(blokken, ftp) {
     }
     const pct = b.soort === "vrij" ? FREE_PCT : b.pctFtp;
     const end = b.soort === "vrij" ? FREE_PCT : b.pctFtpTot ?? b.pctFtp;
-    segments.push({ label: LABELS[b.soort] || b.soort, seconds: b.minuten * 60, from: watts(pct), to: watts(end), pct: Math.max(pct, end), text: b.tekst || null });
+    segments.push({ label: b.label || LABELS[b.soort] || b.soort, ...(b.stap ? { stap: true } : {}), seconds: b.minuten * 60, from: watts(pct), to: watts(end), pct: Math.max(pct, end), text: b.tekst || null });
   });
   return segments;
 }
@@ -40,14 +43,18 @@ export class ErgRide {
   /**
    * @param segments  from toSegments(), or null for a free ride at a fixed wattage
    * @param watts     the starting target of a free ride
+   * @param test      a ramp test: ends its own steps once you can no longer hold the cadence
    * @param cooldownWatts what to hold once the plan is finished
    */
-  constructor({ segments = null, watts = 100, cooldownWatts = 100 }) {
+  constructor({ segments = null, watts = 100, cooldownWatts = 100, test = false }) {
     this.segments = segments;
     this.planSeconds = segments ? segments.reduce((sum, s) => sum + s.seconds, 0) : null;
     this.watts = watts;
     this.cooldownWatts = cooldownWatts;
     this.scale = 100;
+    this.test = test;
+    this.stepSeconds = 0;  // ridden inside the steps of a test
+    this.slowSince = null;
     this.position = 0;     // seconds into the plan; skipping a block jumps ahead
     this.ridden = 0;       // seconds actually ridden
     this.samples = [];     // [second, watts, rpm, bpm]
@@ -107,6 +114,30 @@ export class ErgRide {
     if (b) this.position = b.start + b.seconds;
   }
 
+  /** Leaves the steps of a test for the cool-down behind them. */
+  endTest() {
+    if (!this.test || !this.block()?.stap) return;
+    let start = 0;
+    for (const s of this.segments) {
+      if (start > this.position && !s.stap) break;
+      start += s.seconds;
+    }
+    this.position = start;
+  }
+
+  /** Best minute and the FTP that follows from it, or null after fewer than three steps. */
+  testResult() {
+    if (!this.test || this.stepSeconds < 180) return null;
+    const watts = this.samples.map((s) => s[1] ?? 0);
+    let sum = 0;
+    let best = 0;
+    watts.forEach((w, i) => {
+      sum += w - (i >= 60 ? watts[i - 60] : 0);
+      if (i >= 59) best = Math.max(best, sum / 60);
+    });
+    return { minute: Math.round(best), ftp: Math.round(best * RAMP_FACTOR) };
+  }
+
   get planDone() {
     return !!this.segments && this.position >= this.planSeconds;
   }
@@ -145,6 +176,14 @@ export class ErgRide {
       if (pedalling) { this.status = "rijdt"; this.resumedAt = now; }
       return;
     }
+    if (this.test && this.block()?.stap) {
+      // Only on a real measurement: a lost connection is not exhaustion.
+      const rpm = this.current("cadence", now);
+      if (rpm === null || rpm >= TEST_MIN_RPM) this.slowSince = null;
+      else if (this.slowSince === null) this.slowSince = now;
+      const stopped = rpm !== null && now - this.lastPedal >= STILL_AFTER_MS;
+      if (stopped || (this.slowSince !== null && now - this.slowSince >= TEST_GRACE_MS)) this.endTest();
+    }
     if (now - this.lastPedal >= STILL_AFTER_MS) {
       this.status = "wacht";
       return;
@@ -152,6 +191,7 @@ export class ErgRide {
     if (step <= 0 || step > MAX_STEP_MS) return;
 
     this.ridden += step / 1000;
+    if (this.test && this.block()?.stap) this.stepSeconds += step / 1000;
     if (this.segments) this.position = Math.min(this.planSeconds, this.position + step / 1000);
     // One sample per ridden second, also when a throttled timer skipped a few.
     for (let t = this.samples.length; t <= Math.floor(this.ridden); t += 1) {

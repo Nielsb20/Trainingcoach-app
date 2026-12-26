@@ -10,6 +10,9 @@ const { getGoals } = require("./schemaProposal");
 const { vormOp } = require("../lib/vorm");
 const { vermogenVoorCoach } = require("../lib/vermogen");
 const { weekGrens } = require("../lib/planBelasting");
+const { pauzesVoorCoach } = require("../lib/pauze");
+const { gevoelPerRit } = require("../lib/gevoel");
+const { vormVooruit } = require("../lib/vormVooruit");
 const { recenteOordelen } = require("../lib/sessieOordeel");
 const calc = require("../lib/calculations");
 const { buildCoachSystemPrompt } = require("../lib/coachPrompt");
@@ -248,6 +251,9 @@ function buildCoachPayload({ question = null } = {}) {
     };
   }
 
+  const gevoel = gevoelPerRit();
+  const vooruit = vormVooruit();
+
   return {
     vandaag: calc.todayStr(),
     vandaagWeekdag: calc.weekdayNameForDate(calc.todayStr()),
@@ -266,9 +272,15 @@ function buildCoachPayload({ question = null } = {}) {
     lichaamsgewicht: weightSummary,
     herstel,
     krachtcontext,
+    pauzes: pauzesVoorCoach(),
     planVersusGedaan: getPlanVersusGedaan(21),
     eerdereOordelen: recenteOordelen(),
     huidigePlanning: getUpcomingPlan(14),
+    vormVooruit: vooruit && {
+      perDag: vooruit.dagen.slice(1, 15).map((d) => ({ datum: d.date, vorm: d.vorm, gepland: d.punten })),
+      evenement: vooruit.evenement,
+      planningGevuldTot: vooruit.gevuldTot,
+    },
     // De afgesproken lange lijn; null als er nog geen is.
     blokplan: huidigBlokplan(db),
     recenteVerplaatsingen: getRecentMoves(14),
@@ -320,6 +332,7 @@ function buildCoachPayload({ question = null } = {}) {
         watt_per_kg: calc.computeWattsPerKg(c.avg_power, calc.getWeightAtDate(weightLogs, c.date)),
         tss: tssResult ? tssResult.tss : null, intensiteitsfactor: tssResult ? tssResult.intensityFactor : null, tssMethode: tssResult ? tssResult.method : null,
         gem_cadans: c.avg_cadence, max_cadans: c.max_cadence, hoogtemeters_omhoog: c.elevation_gain_m, hoogtemeters_omlaag: c.elevation_loss_m, tempo: c.pace, notities: c.notes,
+        rpe: c.rpe ?? null, rpeNormaalBijZoNRit: gevoel.get(c.id)?.normaal ?? null,
         // Samengevat, niet uitgeschreven. De volledige tijdreeks van acht
         // ritten was 46.000 tokens — zevenennegentig procent van alles wat de
         // coach kreeg — om twee dingen te laten aflezen die hier beter zijn

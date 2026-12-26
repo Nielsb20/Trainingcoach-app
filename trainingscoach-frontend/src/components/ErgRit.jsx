@@ -5,6 +5,7 @@ import { Trainer, bluetoothSupport, connectHeartRate } from "../lib/trainer";
 import { connectClick } from "../lib/zwiftClick";
 import { ErgRide, toSegments, averages, rememberedWatts, rememberWatts, storeRide, clearStoredRide } from "../lib/ergRide";
 import BlokkenGrafiek from "./shared/BlokkenGrafiek";
+import { TEST_ZONDER_FTP } from "../lib/standaardTrainingen";
 import { todayStr } from "../lib/calculations";
 import { uid, defaultTimeOfDay } from "../lib/uiHelpers";
 
@@ -25,12 +26,16 @@ const clock = (seconds) => {
  * het scherm afbreken, en daarmee de verbinding en je rit.
  *
  * @param plan  een geplande training met blokken, of null om vrij te rijden
+ * @param onFtp zet de uitslag van een FTP-test in je profiel
  */
-export default function ErgRit({ plan = null, ftp, onClose, onSaved }) {
+export default function ErgRit({ plan = null, ftp: ingevuldeFtp, onClose, onSaved, onFtp }) {
+  const test = !!plan?.test;
+  const ftp = ingevuldeFtp || (test ? TEST_ZONDER_FTP : null);
   const metPlan = !!plan?.structuur?.length;
   const [ride] = useState(() => new ErgRide({
     segments: metPlan && ftp ? toSegments(plan.structuur, ftp) : null,
     watts: rememberedWatts(ftp),
+    test,
     cooldownWatts: ftp ? Math.round(ftp * 0.5) : 100,
   }));
   const [, redraw] = useState(0);
@@ -39,6 +44,7 @@ export default function ErgRit({ plan = null, ftp, onClose, onSaved }) {
   const [hartslag, setHartslag] = useState(null); // naam van de gekoppelde band
   const [knoppen, setKnoppen] = useState(false); // Zwift Click gekoppeld
   const [stoppen, setStoppen] = useState(false);
+  const [neemOver, setNeemOver] = useState(true);
   const [bewaren, setBewaren] = useState(false);
   const [strava, setStrava] = useState(null); // de koppeling, zodra die bekend is
   const [naarStrava, setNaarStrava] = useState(() => {
@@ -174,10 +180,10 @@ export default function ErgRit({ plan = null, ftp, onClose, onSaved }) {
   const opKnop = useRef(() => {});
   opKnop.current = (knop) => {
     if (stoppen || !trainer.current) return; // op het eindscherm start een duw per ongeluk niets
-    if (knop === "plus") pasAan(5);
-    if (knop === "min" || knop === "b") pasAan(-5);
+    if (!test && knop === "plus") pasAan(5);
+    if (!test && (knop === "min" || knop === "b")) pasAan(-5);
     if (knop === "a") wisselPauze();
-    if (knop === "y" && ride.startedAt !== null) slaOver();
+    if (knop === "y" && !test && ride.startedAt !== null) slaOver();
   };
 
   function wisselPauze() {
@@ -213,6 +219,8 @@ export default function ErgRit({ plan = null, ftp, onClose, onSaved }) {
       const sessie = await api.saveTrainerRide(rit);
       afgerond.current = true;
       clearStoredRide();
+      const uitslag = ride.testResult();
+      if (uitslag && neemOver) onFtp?.(uitslag.ftp);
       if (!strava?.canUpload || !naarStrava) return await onSaved(sessie);
       // De rit is hier al veilig. De upload krijgt daarom een eigen scherm en
       // kan het opslaan niet meer laten mislukken.
@@ -270,12 +278,23 @@ export default function ErgRit({ plan = null, ftp, onClose, onSaved }) {
 
   if (stoppen) {
     const kort = ride.ridden < 60;
+    const uitslag = ride.testResult();
     return (
       <Venster naam={naam}>
         <div className="tc-detail-stats">
           <Cijfer label="Gereden" waarde={clock(ride.ridden)} />
           <Cijfer label="Gemiddeld" waarde={gemiddeld.power ?? "–"} eenheid="watt" />
         </div>
+        {test && !kort && (uitslag ? (
+          <div className="tc-card tc-tile-paars">
+            <p>Je beste minuut was {uitslag.minute} W. Daarvan is 75% je FTP: <strong>{uitslag.ftp} W</strong>.</p>
+            <label className="tc-erg-strava">
+              <input type="checkbox" checked={neemOver} disabled={bewaren} onChange={(e) => setNeemOver(e.target.checked)} />
+              Zet mijn FTP op {uitslag.ftp} W{ingevuldeFtp ? ` (nu ${ingevuldeFtp} W)` : ""}
+            </label>
+            <p className="tc-import-help">Je zones en trainingen op vermogen rekenen daar dan mee. Stopte je eerder dan nodig, laat het vinkje dan weg.</p>
+          </div>
+        ) : <p className="tc-import-help">De test duurde te kort voor een uitslag. Je FTP blijft zoals hij was.</p>)}
         {kort && <p className="tc-import-help">Korter dan een minuut, dus er valt niets op te slaan.</p>}
         {melding && <p className="tc-warning-box">{melding}</p>}
         {!kort && strava?.canUpload && (
@@ -321,7 +340,7 @@ export default function ErgRit({ plan = null, ftp, onClose, onSaved }) {
         <Cijfer label="Cadans" waarde={waarde("cadence")} eenheid="rpm" gemiddeld={gemiddeld.cadence} />
         <Cijfer label="Hartslag" waarde={waarde("hr")} eenheid="bpm" gemiddeld={gemiddeld.hr} />
         <Cijfer label="Gereden" waarde={clock(ride.ridden)} />
-        {ride.segments && <Cijfer label="Nog te gaan" waarde={clock(ride.planSeconds - ride.position)} />}
+        {ride.segments && !test && <Cijfer label="Nog te gaan" waarde={clock(ride.planSeconds - ride.position)} />}
       </div>
 
       {ride.segments && (
@@ -355,9 +374,12 @@ export default function ErgRit({ plan = null, ftp, onClose, onSaved }) {
             {(ride.status === "klaar" || ride.status === "pauze")
               ? <button className="tc-btn tc-btn-cardio tc-btn-lg" onClick={wisselPauze}><Play size={18} /> {bezig ? "Verder" : "Start"}</button>
               : <button className="tc-btn tc-btn-ghost tc-btn-lg" onClick={wisselPauze}><Pause size={18} /> Pauze</button>}
-            <button className="tc-btn tc-btn-ghost tc-btn-lg" aria-label="Lichter" onClick={() => pasAan(-5)}><Minus size={18} /> 5{ride.segments ? "%" : " W"}</button>
-            <button className="tc-btn tc-btn-ghost tc-btn-lg" aria-label="Zwaarder" onClick={() => pasAan(5)}><Plus size={18} /> 5{ride.segments ? "%" : " W"}</button>
-            {bezig && blok && <button className="tc-btn tc-btn-ghost tc-btn-lg" onClick={slaOver}><SkipForward size={18} /> Volgend blok</button>}
+            {bezig && blok?.stap && (
+              <button className="tc-btn tc-btn-ghost tc-btn-lg" onClick={() => { ride.endTest(); redraw((n) => n + 1); }}>Ik kan niet meer</button>
+            )}
+            {!test && <><button className="tc-btn tc-btn-ghost tc-btn-lg" aria-label="Lichter" onClick={() => pasAan(-5)}><Minus size={18} /> 5{ride.segments ? "%" : " W"}</button>
+            <button className="tc-btn tc-btn-ghost tc-btn-lg" aria-label="Zwaarder" onClick={() => pasAan(5)}><Plus size={18} /> 5{ride.segments ? "%" : " W"}</button></>}
+            {bezig && blok && !test && <button className="tc-btn tc-btn-ghost tc-btn-lg" onClick={slaOver}><SkipForward size={18} /> Volgend blok</button>}
             {bezig && <button className="tc-btn tc-btn-ghost tc-btn-lg" onClick={() => { ride.pause(); setStoppen(true); }}><Square size={16} /> Stop</button>}
           </div>
           <p className="tc-import-help">Verbonden met {trainer.current.name}{hartslag && ` en ${hartslag}`}.</p>
@@ -365,7 +387,7 @@ export default function ErgRit({ plan = null, ftp, onClose, onSaved }) {
       )}
       {knoppen && (
         <p className="tc-import-help">
-          Zwift Click: <strong>+</strong> zwaarder, <strong>B</strong> of <strong>−</strong> lichter, <strong>A</strong> pauze en verder{ride.segments && <>, <strong>Y</strong> volgend blok</>}.
+          Zwift Click: {!test && <><strong>+</strong> zwaarder, <strong>B</strong> of <strong>−</strong> lichter, </>}<strong>A</strong> pauze en verder{ride.segments && !test && <>, <strong>Y</strong> volgend blok</>}.
         </p>
       )}
       <div className="tc-actionbar" style={{ gap: 8, flexWrap: "wrap" }}>

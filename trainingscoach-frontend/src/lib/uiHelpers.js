@@ -31,3 +31,9 @@ export const komma = (n) => String(n).replace(".", ",");
 
 /** Een doelgewicht bij een krachtoefening: 0 is niet "niets", maar je eigen gewicht. */
 export const gewichtTekst = (w) => (Number(w) === 0 ? "eigen gewicht" : `${komma(w)} kg`);
+
+/** Een vorm of verandering met zijn teken: +5, −12, 0. */
+export const metTeken = (n) => `${Math.round(n) > 0 ? "+" : Math.round(n) < 0 ? "−" : ""}${Math.abs(Math.round(n))}`;
+
+/** Vorm in woorden; dezelfde grenzen als op de meter van Vandaag. */
+export const vormNaam = (tsb) => (tsb < -30 ? "zwaar belast" : tsb < -10 ? "licht belast" : tsb <= 5 ? "in balans" : "fris");

@@ -15,6 +15,7 @@ const calc = require("../lib/calculations");
 const { serialize: serializeCardio } = require("./cardioLogs");
 const { bewaardOordeel, vraagOordeel } = require("../lib/sessieOordeel");
 const { vormOp } = require("../lib/vorm");
+const { gevoelPerRit } = require("../lib/gevoel");
 const { VORM_UITLEG } = require("../lib/coachPrompt");
 
 const router = express.Router();
@@ -163,6 +164,7 @@ router.get("/:id", (req, res) => {
       tss: tss?.tss ?? null,
       intensiteitsfactor: tss?.intensityFactor ?? null,
       tssMethode: tss?.method ?? null,
+      rpeNormaal: gevoelPerRit().get(row.id)?.normaal ?? null,
       wattPerKg: calc.computeWattsPerKg(session.avg_power, weightKg),
       gewichtKg: weightKg,
       variabiliteit:
@@ -314,6 +316,8 @@ router.post("/:id/feedback", async (req, res) => {
       tss: tss?.tss ?? null,
       intensiteitsfactor: tss?.intensityFactor ?? null,
       notities: session.notes,
+      rpe: session.rpe ?? null,
+      rpeNormaalBijZoNRit: gevoelPerRit().get(row.id)?.normaal ?? null,
       verloop: session.profile
         ? session.profile.map((p) => ({
             minuut: p.tMin, hartslag: p.gemHartslag, snelheid_kmu: p.gemSnelheidKmu,
@@ -353,6 +357,7 @@ router.post("/:id/feedback", async (req, res) => {
     "Let op oplopende hartslag bij gelijkblijvend vermogen (cardiac drift), maar controleer eerst of dat niet gewoon oplopend terrein is. " +
     "vormVooraf is de vorm waarmee de cliënt aan deze training begon, zonder deze training zelf. " + VORM_UITLEG +
     "Gebruik het om te verklaren waarom iets zwaarder of lichter ging dan verwacht, bijvoorbeeld na een korte nacht, maar alleen als de cijfers dat dragen. Is het null, noem het dan niet. " +
+    "rpe is hoe zwaar de cliënt de sessie zelf vond (1 tot 10) en rpeNormaalBijZoNRit wat vergelijkbare eigen ritten kregen; noem een verschil van anderhalve punt of meer. " +
     "Hoort er een evenement bij, beoordeel de uitvoering dan ook tegen het gestelde doel. " +
     "Antwoord UITSLUITEND met geldig JSON, zonder markdown: " +
     '{"analyse": string, "tips": string[]}. ' +

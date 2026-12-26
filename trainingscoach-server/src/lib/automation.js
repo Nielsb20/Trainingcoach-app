@@ -55,6 +55,9 @@ const DEFAULTS = {
   // Missing the occasional session is normal; a pattern is worth discussing.
   missedSessionsIn7Days: 2,
 
+  // Twee trainingen op rij die zoveel RPE-punten zwaarder voelden dan normaal.
+  feltHarderBy: 1.5,
+
   // Close enough to an event that the plan should be tapering.
   eventWithinDays: 14,
 };
@@ -78,7 +81,7 @@ function averageOf(rows, key) {
  * @param {object} [input.thresholds]
  * @returns {Array<{code: string, reason: string, severity: 'hoog'|'gemiddeld'}>}
  */
-function detectSignals({ loadSeries, vorm = null, wellness = [], plans = [], events = [], today, thresholds = {} }) {
+function detectSignals({ loadSeries, vorm = null, wellness = [], plans = [], events = [], gevoel = [], today, thresholds = {} }) {
   const t = { ...DEFAULTS, ...thresholds };
   const signals = [];
 
@@ -224,6 +227,19 @@ function detectSignals({ loadSeries, vorm = null, wellness = [], plans = [], eve
       code: "gemiste_sessies",
       severity: "gemiddeld",
       reason: `${missed.length} geplande sessies niet gedaan in de afgelopen week — het plan sluit misschien niet aan.`,
+    });
+  }
+
+  /* ------------------------------ hoe het voelt ------------------------- */
+
+  const tienDagenTerug = new Date(today + "T00:00:00");
+  tienDagenTerug.setDate(tienDagenTerug.getDate() - 10);
+  const laatsteTwee = gevoel.filter((g) => g.date >= calc.toDateStr(tienDagenTerug)).slice(-2);
+  if (laatsteTwee.length === 2 && laatsteTwee.every((g) => g.verschil >= t.feltHarderBy)) {
+    signals.push({
+      code: "voelt_zwaar",
+      severity: "gemiddeld",
+      reason: `Je laatste twee trainingen voelden zwaarder dan normaal: RPE ${laatsteTwee.map((g) => `${g.rpe} tegen ${g.normaal}`).join(" en ")}.`.replace(/(\d)\.(\d)/g, "$1,$2"),
     });
   }
 

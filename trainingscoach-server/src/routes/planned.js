@@ -14,6 +14,7 @@ const { db } = require("../db/db");
 const calc = require("../lib/calculations");
 const { normalizeStructure, renderWorkoutFile, describeStructure } = require("../lib/workoutFile");
 const { normalizeStrengthTargets } = require("../lib/strengthTargets");
+const { inPauze, allePauzes } = require("../lib/pauze");
 
 const router = express.Router();
 
@@ -64,6 +65,8 @@ function serialize(row) {
     // while the session is still open — once it's done or skipped it is
     // history, and history is never stale.
     verouderd: !!row.superseded_by && row.status === "gepland",
+    // Valt in een pauze: telt niet als gepland en niet als overgeslagen.
+    inPauze: row.status !== "gedaan" && inPauze(row.date),
   };
 }
 
@@ -382,8 +385,8 @@ router.get("/", (req, res) => {
     };
   });
   const done = plans.filter((p) => p.status === "gedaan").length;
-  const missed = plans.filter((p) => p.status === "overgeslagen").length;
-  const upcoming = plans.filter((p) => p.status === "gepland").length;
+  const missed = plans.filter((p) => p.status === "overgeslagen" && !p.inPauze).length;
+  const upcoming = plans.filter((p) => p.status === "gepland" && !p.inPauze).length;
 
   // Strength sessions aren't planned here (they follow a fixed schema), but
   // they belong in the week view: a plan that hides half your training week
@@ -468,6 +471,7 @@ router.get("/", (req, res) => {
 
   res.json({
     plans,
+    pauzes: allePauzes(),
     krachttrainingen: strength,
     evenementen: eventsWithLogs,
     volgendEvenement,
@@ -573,6 +577,11 @@ const createProposalsFromCoachEntry = db.transaction((coachEntryId) => {
     const date = p.discipline === "kracht" && !opVerzoek
       ? opVasteWeekdag(genoemdeDag, vasteDagen.get(String(p.schemaDag || "").trim().toLowerCase()) || [])
       : genoemdeDag;
+
+    if (inPauze(date)) {
+      skipped.push({ dag: p.dag, datum: date, reden: "je hebt dan een pauze" });
+      return;
+    }
 
     // Two proposals for the same discipline on one day means the advice was
     // ambiguous. Keep the first and flag it rather than stacking silently.
@@ -890,6 +899,8 @@ router.post("/from-schema", (req, res) => {
   while (cursor <= end) {
     const iso = toIso(cursor);
     const weekday = calc.weekdayNameForDate(iso);
+    cursor.setDate(cursor.getDate() + 1);
+    if (inPauze(iso)) continue;
 
     strengthDays.forEach((d) => {
       const days = (d.weekdays || "").split(",").filter(Boolean);
@@ -909,8 +920,6 @@ router.post("/from-schema", (req, res) => {
       taken.add(`${iso}|cardio`);
       created.push({ date: iso, discipline: "cardio", type: c.type });
     });
-
-    cursor.setDate(cursor.getDate() + 1);
   }
 
   refreshCompletions();
@@ -969,6 +978,12 @@ router.patch("/:id/move", (req, res) => {
       ? `Er stond al een ${clash.discipline === "kracht" ? "krachttraining" : "cardiosessie"} op ${date}.`
       : null,
   });
+});
+
+/** GET /api/planned/vooruit - je vorm op de dagen die komen, uit deze planning. */
+router.get("/vooruit", (req, res) => {
+  const { vormVooruit } = require("../lib/vormVooruit");
+  res.json(vormVooruit());
 });
 
 /** POST /api/planned - add a session yourself, without going via the coach. */
@@ -1270,7 +1285,8 @@ function getPlanVersusGedaan(days = 21) {
       `SELECT * FROM planned_sessions
        WHERE status IN ('gedaan', 'overgeslagen') AND date >= ? AND date <= ? ORDER BY date`
     )
-    .all(calc.toDateStr(from), calc.todayStr());
+    .all(calc.toDateStr(from), calc.todayStr())
+    .filter((r) => r.status === "gedaan" || !inPauze(r.date));
   if (!rijen.length) return null;
 
   const cardio = db.prepare("SELECT * FROM cardio_logs WHERE id = ?");
@@ -1295,7 +1311,7 @@ function getPlanVersusGedaan(days = 21) {
     const log = cardio.get(plan.completedCardioLogId);
     return log && {
       type: log.type, duurMin: log.duration_min, gemHartslag: log.avg_hr,
-      gemVermogen: log.avg_power, genormaliseerdVermogen: log.weighted_avg_power, notities: log.notes,
+      gemVermogen: log.avg_power, genormaliseerdVermogen: log.weighted_avg_power, rpe: log.rpe, notities: log.notes,
     };
   };
 
@@ -1333,7 +1349,8 @@ function getUpcomingPlan(days = 14) {
       "SELECT * FROM planned_sessions WHERE status = 'gepland' AND date >= ? AND date <= ? ORDER BY date"
     )
     .all(today, calc.toDateStr(until))
-    .map(serialize);
+    .map(serialize)
+    .filter((p) => !p.inPauze);
 }
 
 module.exports = { router, resolveDate, weekdayMismatch, refreshCompletions, getUpcomingPlan, getRecentDeclines, getRecentMoves, getPlanVersusGedaan, createProposalsFromCoachEntry, markSupersededSessions, opVasteWeekdag, vasteWeekdagenVan };

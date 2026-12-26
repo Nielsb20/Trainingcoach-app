@@ -81,6 +81,16 @@ export const createEvent = (entry) => request("/events", { method: "POST", body:
 export const updateEvent = (id, entry) => request(`/events/${id}`, { method: "PUT", body: JSON.stringify(entry) });
 export const deleteEvent = (id) => request(`/events/${id}`, { method: "DELETE" });
 
+/* ------------------------- pauzes, vooruit en week ---------------------- */
+
+export const savePauze = (id, pauze) => request(`/pauzes/${id}`, { method: "PUT", body: JSON.stringify(pauze) });
+export const deletePauze = (id) => request(`/pauzes/${id}`, { method: "DELETE" });
+/** Je vorm op de dagen die komen, uit je planning; null zonder trainingen. */
+export const getVormVooruit = () => request("/planned/vooruit");
+export const getWeek = (datum) => request(`/week?datum=${datum}`);
+export const getWeekOordeel = (datum, force) =>
+  request(`/week/${datum}/oordeel`, { method: "POST", body: JSON.stringify({ force }) });
+
 /* --------------------------------- coach ------------------------------- */
 
 export const getCoachHistory = () => request("/coach/history");
@@ -197,6 +207,9 @@ export const workoutFileUrl = (id, formaat = "zwo") =>
 /** Op welke fiets; corrigeert ook geïmporteerde historie. */
 export const setCardioSubType = (id, subType) =>
   request(`/cardio-logs/${id}/ondersoort`, { method: "PATCH", body: JSON.stringify({ subType }) });
+/** Hoe zwaar het voelde, 1 tot 10; null haalt het weg. */
+export const setCardioRpe = (id, rpe) =>
+  request(`/cardio-logs/${id}/rpe`, { method: "PATCH", body: JSON.stringify({ rpe }) });
 /** Waar je reed. Losse as: dezelfde MTB gaat het bos in én de weg op. */
 export const setCardioSurface = (id, surface) =>
   request(`/cardio-logs/${id}/ondersoort`, { method: "PATCH", body: JSON.stringify({ surface }) });
