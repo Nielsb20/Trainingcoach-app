@@ -375,6 +375,7 @@ function Slaap({ nachten, herstel, vandaag, onClick }) {
         </span>
       )}
       {vakjes.length > 0 && <span className="tc-vorm-drie">{vakjes.map((v) => <span key={v.naam}><strong>{v.waarde}</strong>{v.naam}{v.tegen && <em>{v.tegen}</em>}</span>)}</span>}
+      {vakjes.some((v) => v.tegen) && <span className="tc-tile-tekst">Normaal is je gemiddelde van de vier weken ervoor.</span>}
     </Tegel>
   );
 }

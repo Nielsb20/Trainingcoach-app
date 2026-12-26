@@ -908,6 +908,9 @@ describe("Herstelsignaal", () => {
     const o = herstelOverzicht(reeks(25, (i, n) => (i === n - 1 ? { sleepingHr: 60, hrvMs: 45 } : {})));
     expect(o.signalen.map((t) => t.id).sort()).toEqual(["hartslag", "hrv"]);
     expect(o.tegels.find((t) => t.id === "hartslag").label).toBe("Nachthartslag");
+    const t = o.tegels.find((x) => x.id === "hartslag");
+    expect(t.verschil).toBe(`+${60 - Number(t.normaal)} t.o.v. normaal`);
+    expect(t.bereik).toMatch(/^\d+ tot \d+$/);
   });
 
   it("blijft rustig bij een normale nacht", () => {

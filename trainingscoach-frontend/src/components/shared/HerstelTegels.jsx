@@ -18,6 +18,7 @@ export default function HerstelTegels({ overzicht, compact = false }) {
               {t.eenheid && <span className="tc-recovery-unit">{t.eenheid}</span>}
             </span>
             <span className="tc-recovery-diff">{t.verschil}</span>
+            {!compact && <span className="tc-recovery-normaal">normaal <strong>{t.normaal}</strong>, meestal {t.bereik}</span>}
             {!compact && (
               <Sparkline values={t.reeks} band={t.band}
                 color={t.afwijkend ? "var(--strength)" : "var(--cardio)"} />
@@ -25,7 +26,7 @@ export default function HerstelTegels({ overzicht, compact = false }) {
           </div>
         ))}
       </div>
-      {!compact && <p className="tc-recovery-legend"><span className="tc-recovery-swatch" /> grijze band = jouw normale bereik (laatste 4 weken)</p>}
+      {!compact && <p className="tc-recovery-legend"><span className="tc-recovery-swatch" /> normaal = je gemiddelde van de vier weken ervoor; de grijze band is waar je meestal zit</p>}
     </div>
   );
 }
