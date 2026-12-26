@@ -896,25 +896,65 @@ export function computeCardioHistorySummary(cardioLogs) {
   };
 }
 
-export function computeStrengthHistorySummary(workoutLogs) {
+/** Oefeningen waarbij je jezelf optilt: daar hoort je lichaamsgewicht bij het gewicht. */
+export const EIGEN_GEWICHT = /pull[\s-]?up|chin[\s-]?up|\bdips?\b|optrek/i;
+
+/** Geschat maximum voor één herhaling (Epley), zodat 3x3 en 3x10 te vergelijken zijn. */
+export function estimateOneRepMax(kg, reps) {
+  return kg * (1 + (reps || 0) / 30);
+}
+
+/**
+ * Word je sterker? Per oefening het beste van de laatste vier weken naast het
+ * beste van de acht weken ervoor.
+ *
+ * Eerder stond hier het zwaarste gewicht van je eerste en van je laatste keer.
+ * Dan leek een bewust lichte training achteruitgang, en meer herhalingen met
+ * hetzelfde gewicht stilstand.
+ */
+export function computeStrengthHistorySummary(workoutLogs, lichaamsgewicht = null, vandaag = todayStr()) {
   if (!workoutLogs || workoutLogs.length === 0) return null;
   const sorted = [...workoutLogs].sort((a, b) => (a.date < b.date ? -1 : 1));
-  const exerciseNames = new Set();
-  workoutLogs.forEach((l) => l.exercises.forEach((e) => e.sets.length && exerciseNames.add(e.name)));
+  const dagTerug = (n) => {
+    const d = new Date(vandaag + "T00:00:00");
+    d.setDate(d.getDate() - n);
+    return toDateStr(d);
+  };
+  const [grens4, grens12] = [dagTerug(28), dagTerug(84)];
+
+  const perOefening = new Map();
+  sorted.forEach((l) => l.exercises.forEach((e) => {
+    if (!e.sets.length) return;
+    if (!perOefening.has(e.name)) perOefening.set(e.name, []);
+    perOefening.get(e.name).push({ date: l.date, sets: e.sets });
+  }));
+
   const voortgang = [];
-  exerciseNames.forEach((name) => {
-    const logsWithEx = sorted.filter((l) => l.exercises.some((e) => e.name === name && e.sets.length));
-    if (logsWithEx.length < 2) return;
-    const first = logsWithEx[0].exercises.find((e) => e.name === name);
-    const last = logsWithEx[logsWithEx.length - 1].exercises.find((e) => e.name === name);
-    const firstMax = Math.max(...first.sets.map((s) => s.weight));
-    const lastMax = Math.max(...last.sets.map((s) => s.weight));
-    voortgang.push({ oefening: name, eersteLog: firstMax, laatsteLog: lastMax, verschil: Math.round((lastMax - firstMax) * 10) / 10 });
+  perOefening.forEach((keren, oefening) => {
+    const tilt = EIGEN_GEWICHT.test(oefening) && lichaamsgewicht ? lichaamsgewicht : 0;
+    // Zonder gewicht zijn de herhalingen de enige maat.
+    const opHerhalingen = !tilt && keren.every((k) => k.sets.every((s) => !(s.weight > 0)));
+    const waarde = (s) => (opHerhalingen ? s.reps : estimateOneRepMax((s.weight || 0) + tilt, s.reps));
+    const beste = (lijst) => {
+      const v = lijst.flatMap((k) => k.sets).filter((s) => s.reps > 0).map(waarde);
+      return v.length ? Math.round(Math.max(...v) * 10) / 10 : null;
+    };
+    const nu = beste(keren.filter((k) => k.date > grens4));
+    const daarvoor = beste(keren.filter((k) => k.date <= grens4 && k.date > grens12));
+    if (nu === null && daarvoor === null) return;
+    voortgang.push({
+      oefening,
+      maat: opHerhalingen ? "herhalingen" : tilt ? "geschat maximum in kg, met lichaamsgewicht" : "geschat maximum in kg",
+      laatste4Weken: nu,
+      de8WekenErvoor: daarvoor,
+      verschilProcent: nu && daarvoor ? Math.round((nu / daarvoor - 1) * 100) : null,
+      laatsteKeer: keren[keren.length - 1].date,
+    });
   });
   return {
     totaalAantalSessiesOoit: workoutLogs.length,
     periode: `${formatDateNL(sorted[0].date)} t/m ${formatDateNL(sorted[sorted.length - 1].date)}`,
-    voortgangPerOefeningSindsEersteLog: voortgang,
+    voortgangPerOefening: voortgang,
   };
 }
 
@@ -1107,16 +1147,17 @@ export function computePowerCurve(timeSec, watts) {
 }
 
 /**
- * Estimates FTP from a power curve. Prefers a real 60-minute effort when one
- * exists, otherwise falls back to the conventional 95% of best 20-minute
- * power. Returns null when there's nothing long enough to judge from.
+ * De bekende rekenregels van een vermogenscurve naar FTP, elk met de duur
+ * waarover je het vermogen vasthield. Ze gelden alleen als dat voluit was; of
+ * dat zo is, bepaalt vermogen.js aan de hand van je hartslag.
  */
-export function estimateFtpFromCurve(curve) {
-  if (!curve) return null;
-  if (curve[3600]) return { ftp: curve[3600], basis: "60 minuten (gemeten)" };
-  if (curve[1200]) return { ftp: Math.round(curve[1200] * 0.95), basis: "95% van beste 20 minuten" };
-  if (curve[480]) return { ftp: Math.round(curve[480] * 0.9), basis: "90% van beste 8 minuten (ruwe schatting)" };
-  return null;
+export function ftpCandidates(curve) {
+  if (!curve) return [];
+  return [
+    curve[3600] && { ftp: curve[3600], duurSec: 3600, basis: "je beste 60 minuten" },
+    curve[1200] && { ftp: Math.round(curve[1200] * 0.95), duurSec: 1200, basis: "95% van je beste 20 minuten" },
+    curve[480] && { ftp: Math.round(curve[480] * 0.9), duurSec: 480, basis: "90% van je beste 8 minuten (ruwe schatting)" },
+  ].filter(Boolean);
 }
 
 /** Best value per duration across many sessions — the all-time power curve. */

@@ -8,6 +8,9 @@ const { serialize: serializeCardioLog } = require("./cardioLogs");
 const { getUpcomingPlan, getRecentDeclines, getRecentMoves, getPlanVersusGedaan, resolveDate } = require("./planned");
 const { getGoals } = require("./schemaProposal");
 const { vormOp } = require("../lib/vorm");
+const { vermogenVoorCoach } = require("../lib/vermogen");
+const { weekGrens } = require("../lib/planBelasting");
+const { recenteOordelen } = require("../lib/sessieOordeel");
 const calc = require("../lib/calculations");
 const { buildCoachSystemPrompt } = require("../lib/coachPrompt");
 const { callCoachModel, describeProvider, beschikbareModellen } = require("../lib/llmProvider");
@@ -124,7 +127,7 @@ function buildCoachPayload({ question = null } = {}) {
   const hrZones = schema.profile.maxHr ? calc.computeHrZones(schema.profile.maxHr, schema.profile.restingHr) : null;
   const upcomingEvents = events.filter((e) => calc.daysUntil(e.date) >= 0).slice(0, 5);
   const cardioHistorySummary = calc.computeCardioHistorySummary(cardioLogs);
-  const strengthHistorySummary = calc.computeStrengthHistorySummary(workoutLogs);
+  const strengthHistorySummary = calc.computeStrengthHistorySummary(workoutLogs, weightLogs.at(-1)?.weight_kg ?? null);
   const vorm = vormOp();
   const trainingLoadSeries = vorm?.reeks ?? null;
   const currentLoad = trainingLoadSeries ? trainingLoadSeries[trainingLoadSeries.length - 1] : null;
@@ -259,10 +262,12 @@ function buildCoachPayload({ question = null } = {}) {
     doelen: doelenVoorCoach(),
     eerderGesprek: getRecentConversation(),
     hartslagzones: hrZones ? hrZones.map((z) => ({ zone: z.zone, naam: z.naam, van: z.vanBpm, tot: z.totBpm })) : null,
+    vermogen: vermogenVoorCoach(),
     lichaamsgewicht: weightSummary,
     herstel,
     krachtcontext,
     planVersusGedaan: getPlanVersusGedaan(21),
+    eerdereOordelen: recenteOordelen(),
     huidigePlanning: getUpcomingPlan(14),
     // De afgesproken lange lijn; null als er nog geen is.
     blokplan: huidigBlokplan(db),
@@ -274,6 +279,7 @@ function buildCoachPayload({ question = null } = {}) {
           atlVermoeidheid: currentLoad.atl,
           tsbVorm: currentLoad.tsb,
           vormVandaag: calc.describeForm(vorm),
+          puntenPerWeek: weekGrens(trainingLoadSeries),
           tsbEenWeekGeleden: loadWeekAgo ? loadWeekAgo.tsb : null,
           methode: schema.profile.ftp ? "vermogen (FTP-gebaseerd, nauwkeurig)" : "hartslag (schatting)",
         }
@@ -345,8 +351,12 @@ function leesAntwoord(rawText) {
  * niet klopt komt als waarschuwing bij het antwoord te staan.
  */
 async function metControle(antwoord, payload) {
+  const workoutLogs = serializeWorkoutLogs(db.prepare("SELECT * FROM workout_logs ORDER BY date DESC, created_at DESC").all());
   const context = {
-    workoutLogs: serializeWorkoutLogs(db.prepare("SELECT * FROM workout_logs ORDER BY date DESC, created_at DESC").all()),
+    workoutLogs,
+    reeks: vormOp()?.reeks,
+    gebruikelijk: calc.usualStrengthSession(workoutLogs),
+    evenementen: payload.geplandeEvenementen.map((e) => e.datum),
     planning: payload.huidigePlanning,
     datumVan: (dag) => resolveDate(dag),
   };

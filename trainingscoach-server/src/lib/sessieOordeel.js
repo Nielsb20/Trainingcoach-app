@@ -8,6 +8,7 @@
  * elke vraag kost geld.
  */
 const { db } = require("../db/db");
+const calc = require("./calculations");
 
 /** Het bewaarde oordeel over een sessie (cardio of kracht), of null. */
 function bewaardOordeel(id) {
@@ -20,6 +21,22 @@ function bewaardOordeel(id) {
         date: rij.created_at,
       }
     : null;
+}
+
+/** Wat de coach de laatste vier weken over losse trainingen zei, oudste eerst. */
+function recenteOordelen(limiet = 6) {
+  const vanaf = new Date(calc.todayStr() + "T00:00:00");
+  vanaf.setDate(vanaf.getDate() - 28);
+  const kort = (t, n) => (t && t.length > n ? `${t.slice(0, n)}…` : t);
+  return db
+    .prepare("SELECT date, analyse, tips_json FROM session_feedback WHERE date >= ? AND analyse IS NOT NULL ORDER BY date DESC LIMIT ?")
+    .all(calc.toDateStr(vanaf), limiet)
+    .reverse()
+    .map((r) => ({
+      datum: r.date,
+      oordeel: kort(r.analyse, 400),
+      tips: (r.tips_json ? JSON.parse(r.tips_json) : []).slice(0, 3).map((t) => kort(t, 160)),
+    }));
 }
 
 async function vraagOordeel({ id, date, systemPrompt, payload }) {
@@ -64,4 +81,4 @@ async function vraagOordeel({ id, date, systemPrompt, payload }) {
   return { ...entry, date: new Date().toISOString(), uitCache: false };
 }
 
-module.exports = { bewaardOordeel, vraagOordeel };
+module.exports = { bewaardOordeel, recenteOordelen, vraagOordeel };

@@ -240,7 +240,7 @@ function buildProposalPayload({ question = null } = {}) {
       })),
     },
     watDeClientEchtDoet: realiteit,
-    langetermijnSamenvattingKracht: calc.computeStrengthHistorySummary(workoutLogs),
+    langetermijnSamenvattingKracht: calc.computeStrengthHistorySummary(workoutLogs, weightLogs.at(-1)?.weight_kg ?? null),
     langetermijnSamenvattingCardio: calc.computeCardioHistorySummary(cardioLogs),
     recenteKrachttrainingen: workoutLogs.slice(0, 5).map((l) => ({
       datum: l.date,

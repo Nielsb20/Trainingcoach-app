@@ -9,6 +9,7 @@
  * dat hoeft de sporter niet te doen.
  */
 const calc = require("./calculations");
+const { geplandePunten, weekGrens } = require("./planBelasting");
 
 const sleutel = (s) => String(s || "").trim().toLowerCase();
 const dagenTussen = (a, b) => Math.abs(new Date(b + "T00:00:00") - new Date(a + "T00:00:00")) / 86400000;
@@ -50,8 +51,7 @@ const HISTORIE_DAGEN = 90;
 // Vanaf dit deel van je beste prestatie zijn de benen de dag erna niet fris.
 const DEEL_ZWAAR = 0.85;
 
-/** Geschat 1RM (Epley), zodat 3x3 en 3x10 te vergelijken zijn. */
-const kracht1RM = (kg, reps) => kg * (1 + (reps || 0) / 30);
+const kracht1RM = calc.estimateOneRepMax;
 
 function besteRecente(naam, workoutLogs) {
   const sets = workoutLogs
@@ -118,15 +118,52 @@ function benenVoorIntervallen(krachtNieuw, krachtBlijft, cardio, planning, { wor
 }
 
 /**
+ * Zeven dagen achter elkaar met veel meer belasting dan de sporter gewend is.
+ * Vooral na een rustige periode: de benen zijn fris, de belastbaarheid is weg.
+ */
+function teSnelOpbouwen(kracht, cardio, planning, { reeks, gebruikelijk, evenementen = [], datumVan }) {
+  const grens = weekGrens(reeks);
+  if (!grens) return [];
+  const nieuw = [
+    ...(kracht || []).map((k) => ({ discipline: "kracht", type: k.schemaDag, description: k.invulling, date: datumVan(k.dag) })),
+    ...(cardio || []).map((c) => ({ discipline: "cardio", type: c.type, description: c.invulling, structuur: c.blokken, date: datumVan(c.dag) })),
+  ].filter((s) => s.date).map((s) => ({ ...s, nieuw: true }));
+  const blijft = planning.filter((p) => !nieuw.some((n) => n.date === p.date && n.discipline === p.discipline));
+  const sessies = [...nieuw, ...blijft]
+    // De dag van het evenement hoort zwaar te zijn.
+    .filter((s) => !evenementen.includes(s.date))
+    .map((s) => ({ ...s, punten: geplandePunten(s, gebruikelijk) }))
+    .sort((a, b) => (a.date > b.date ? 1 : -1));
+
+  let zwaarste = null;
+  sessies.forEach((s) => {
+    const week = sessies.filter((x) => x.date >= s.date && dagenTussen(s.date, x.date) < 7);
+    const totaal = week.reduce((som, x) => som + x.punten, 0);
+    if (week.some((x) => x.nieuw) && (!zwaarste || totaal > zwaarste.totaal)) zwaarste = { van: s.date, tot: week.at(-1).date, totaal };
+  });
+  if (!zwaarste || zwaarste.totaal <= grens.maximaal) return [];
+  return [{
+    soort: "opbouw",
+    melding: `Van ${calc.formatDateNL(zwaarste.van)} tot en met ${calc.formatDateNL(zwaarste.tot)} staat er ongeveer ${zwaarste.totaal} punten belasting. Je bent nu ongeveer ${grens.gewend} per week gewend, dus dat is een grote stap.`,
+    opdracht:
+      `Van ${zwaarste.van} tot en met ${zwaarste.tot} telt de planning op tot ongeveer ${zwaarste.totaal} punten, terwijl de cliënt nu ongeveer ${grens.gewend} per week gewend is. ` +
+      `Breng die week terug tot hooguit ${grens.maximaal}: kortere of rustigere sessies, minder sets, of een sessie minder. Laat vaste krachtdagen en vastgezette sessies staan, tenzij de cliënt er zelf om vroeg.`,
+  }];
+}
+
+/**
  * @param {Array} voorstellen  krachtVoorstel uit het antwoord
  * @param {Array} cardio       cardioVoorstel uit het antwoord
  * @param {object} context
  * @param {Array} context.workoutLogs  nieuwste eerst
  * @param {Array} context.planning     wat er al gepland staat
  * @param {function} context.datumVan  van "zaterdag 2026-12-26" naar een datum
+ * @param {Array} [context.reeks]        belasting per dag; zonder wordt de opbouw niet nagekeken
+ * @param {object} [context.gebruikelijk] eigen mediaan van RPE en duur bij kracht
+ * @param {Array} [context.evenementen]  datums die zwaar mogen zijn
  * @returns {Array<{soort, melding, opdracht}>}  melding is voor de sporter, opdracht voor de coach
  */
-function controleerVoorstel(voorstellen, cardio, { workoutLogs = [], planning = [], datumVan }) {
+function controleerVoorstel(voorstellen, cardio, { workoutLogs = [], planning = [], datumVan, ...rest }) {
   const punten = [];
   const nieuw = (voorstellen || []).map((v) => ({ datum: datumVan(v.dag), naam: v.schemaDag, oefeningen: v.oefeningen || [] }));
   // Staat er op die datum al kracht, dan vervangt het voorstel die training.
@@ -159,7 +196,8 @@ function controleerVoorstel(voorstellen, cardio, { workoutLogs = [], planning = 
   });
   punten.push(
     ...gewichtssprongen(nieuw, workoutLogs),
-    ...benenVoorIntervallen(nieuw, blijft, cardio || [], planning, { workoutLogs, datumVan })
+    ...benenVoorIntervallen(nieuw, blijft, cardio || [], planning, { workoutLogs, datumVan }),
+    ...teSnelOpbouwen(voorstellen, cardio, planning, { ...rest, datumVan })
   );
   return punten;
 }

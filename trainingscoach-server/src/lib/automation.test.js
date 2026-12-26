@@ -145,6 +145,17 @@ console.log("\nte lang uitgerust telt ook als signaal, maar pas na 10 dagen");
   console.log("  ok  4 rustdagen na een zwaar blok -> geen signaal");
 }
 
+console.log("\nde grenzen schalen mee met je fitheid");
+{
+  const codes = (loadSeries) => detectSignals({ loadSeries, wellness: [], plans: [], events: [], today: TODAY }).map((s) => s.code);
+  const dagen = (n, d) => Array.from({ length: n }, (_, i) => ({ date: daysBefore(n - 1 - i), ...d }));
+  assert.deepStrictEqual(codes(dagen(10, { ctl: 13, atl: 5, tsb: 8 })), ["tsb_hoog"], "lage fitheid en weken weinig gedaan");
+  assert.deepStrictEqual(codes(dagen(10, { ctl: 40, atl: 32, tsb: 8 })), [], "bij een hoge fitheid is +8 gewoon");
+  assert.deepStrictEqual(codes([{ date: TODAY, ctl: 26, atl: 46.3, tsb: -20.3 }]), ["tsb_laag"], "ineens drie keer zoveel");
+  assert.deepStrictEqual(codes([{ date: TODAY, ctl: 13, atl: 25, tsb: -12 }]), [], "een gewone trainingsweek is geen alarm");
+  console.log("  ok  signalen passen bij je niveau");
+}
+
 console.log("\ngemiste sessies en naderende evenementen");
 {
   const plans = [
