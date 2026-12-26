@@ -558,6 +558,7 @@ html, body, #root {
 .tc-recovery-value .tc-mono { font-size:34px; line-height:1.05; letter-spacing:-0.03em; font-weight:600; }
 .tc-recovery-unit { font-size:12px; color: var(--text-muted); }
 .tc-recovery-diff { font-size:12px; color: var(--text-muted); }
+.tc-recovery-normaal { font-size: 12.5px; color: #d6def3; }
 .tc-recovery-flag .tc-recovery-diff { color: var(--strength); font-weight:600; }
 .tc-sparkline { display:block; margin-top:4px; }
 .tc-recovery-legend { display:flex; align-items:center; gap:8px; font-size:12px; color: var(--text-muted); margin: 8px 0 0; }

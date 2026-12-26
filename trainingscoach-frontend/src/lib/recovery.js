@@ -29,6 +29,12 @@ const afgerond = (n, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
 export const minutenAlsDuur = (min) =>
   min === null || min === undefined ? "–" : `${Math.floor(min / 60)}u${String(Math.round(min % 60)).padStart(2, "0")}`;
 
+/** Eerst afronden, dan aftrekken: anders klopt het verschil niet met de getallen die ernaast staan. */
+const verschilMetNormaal = ({ laatste, basis }) => {
+  const d = Math.round(laatste) - Math.round(basis);
+  return d === 0 ? "gelijk aan normaal" : `${d > 0 ? "+" : "−"}${Math.abs(d)} t.o.v. normaal`;
+};
+
 const METRIEKEN = [
   {
     id: "hartslag",
@@ -39,10 +45,7 @@ const METRIEKEN = [
     eenheid: "bpm",
     richting: "hoger",
     signaal: ({ laatste, basis, week }) => laatste >= basis + 10 || (week !== null && week >= basis + 5),
-    verschil: ({ laatste, basis }) => {
-      const d = Math.round(laatste - basis);
-      return d === 0 ? "gelijk aan normaal" : `${d > 0 ? "+" : "−"}${Math.abs(d)} t.o.v. normaal`;
-    },
+    verschil: verschilMetNormaal,
   },
   {
     id: "hrv",
@@ -51,10 +54,7 @@ const METRIEKEN = [
     eenheid: "ms",
     richting: "lager",
     signaal: ({ laatste, basis, week }) => laatste <= basis * 0.8 || (week !== null && week <= basis * 0.9),
-    verschil: ({ laatste, basis }) => {
-      const pct = Math.round(((laatste - basis) / basis) * 100);
-      return pct === 0 ? "gelijk aan normaal" : `${pct > 0 ? "+" : "−"}${Math.abs(pct)}% t.o.v. ${Math.round(basis)}`;
-    },
+    verschil: verschilMetNormaal,
   },
   {
     id: "slaap",
@@ -77,10 +77,7 @@ const METRIEKEN = [
     eenheid: "max",
     richting: "lager",
     signaal: ({ laatste, basis, sd }) => sd > 0 && laatste < basis - 1.5 * sd,
-    verschil: ({ laatste, basis }) => {
-      const d = Math.round(laatste - basis);
-      return Math.abs(d) < 3 ? "normaal" : `${d > 0 ? "+" : "−"}${Math.abs(d)} t.o.v. normaal`;
-    },
+    verschil: verschilMetNormaal,
   },
 ];
 
@@ -108,18 +105,23 @@ export function herstelOverzicht(logs) {
     const week = weekReeks.length >= 3 ? gemiddelde(weekReeks) : null;
     const ctx = { laatste, basis, sd, week };
 
+    // De band rond je normaal: ± één standaardafwijking, en minstens een
+    // beetje breed zodat een heel stabiele reeks geen streep wordt.
+    const marge = Math.max(sd, basis * 0.02);
+    const toon = (v) => (m.formatteer ? m.formatteer(v) : String(Math.round(v)));
+
     tegels.push({
       id: m.id,
       label: m.label(veld),
       eenheid: m.eenheid,
       datum: laatsteLog.date,
-      waarde: m.formatteer ? m.formatteer(laatste) : String(afgerond(laatste, 0)),
+      waarde: toon(laatste),
       verschil: m.verschil(ctx),
       afwijkend: m.signaal(ctx),
       basis: afgerond(basis),
-      // De band rond je normaal: ± één standaardafwijking, en minstens een
-      // beetje breed zodat een heel stabiele reeks geen streep wordt.
-      band: [basis - Math.max(sd, basis * 0.02), basis + Math.max(sd, basis * 0.02)],
+      band: [basis - marge, basis + marge],
+      normaal: toon(basis),
+      bereik: `${toon(basis - marge)} tot ${toon(basis + marge)}`,
       reeks: metWaarde.slice(-30).map((l) => l[veld]),
     });
   }
