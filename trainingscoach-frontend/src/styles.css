@@ -307,7 +307,11 @@ html, body, #root {
 
 /* Week planner: one row per day, so the shape of the training week is
    readable at a glance rather than as a flat list. */
-.tc-planner { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:start; }
+.tc-planner { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.tc-planner-weekkop { display:flex; flex-direction:column; gap:8px; }
+.tc-planner-weekkop h2 { margin:6px 0 0; font-size:17px; font-weight:600; }
+.tc-planner-weekkop h2 span { margin-left:6px; font-size:13px; font-weight:400; color:var(--text-muted); }
+.tc-planner-meer { display:none; }
 .tc-planner-kolom { display:flex; flex-direction:column; gap:8px; min-width:0; }
 @media (max-width: 1100px) {
   .tc-planner { grid-template-columns:minmax(0,1fr); gap:8px; }
@@ -362,7 +366,6 @@ html, body, #root {
 
 /* Logged strength sessions in the week view: same row shape as cardio, but
    the strength accent so the two are distinguishable at a glance. */
-.tc-planner-cardio { border-left: 3px solid var(--cardio); }
 .tc-planner-strength { border-left: 3px solid var(--strength); }
 
 /* Planner navigation: the coach plans further ahead than one screen holds. */
@@ -666,6 +669,43 @@ html, body, #root {
 .tc-planner-schets { border: 1px dashed #56648f !important; background: transparent !important; opacity: 0.9; }
 .tc-badge-schets { font-size: 10.5px; color: var(--text-muted); border: 1px dashed var(--border); background: transparent; margin-left: 6px; }
 
+/* Planning op een breed scherm: twee weken naast elkaar, elke dag even hoog en
+   maandag tegenover maandag. Een training is één titel en één regel; klikken
+   opent de analyse, of de hele tekst als hij nog moet gebeuren. */
+@media (min-width: 1101px) {
+  .tc-planner { grid-template-rows:auto repeat(7,minmax(78px,auto)); gap:8px 16px; }
+  .tc-planner-kolom { display:grid; grid-row:1 / span 8; grid-template-rows:subgrid; }
+  .tc-planner-day { align-items:stretch; }
+  .tc-planner-daylabel, .tc-planner-empty { align-self:center; }
+  .tc-planner-sessions { display:grid; grid-template-columns:repeat(auto-fit,minmax(205px,1fr)); align-items:stretch; }
+  .tc-planner-session { position:relative; align-items:center; min-width:0; padding:8px 12px; }
+  .tc-planner-session:has(.tc-menu) { z-index:5; }
+  .tc-planner-session.tc-open, .tc-planner-session.tc-status-voorgesteld { grid-column:1 / -1; }
+  .tc-planner-session:not(.tc-open, .tc-status-voorgesteld) :is(.tc-planner-type, .tc-event-notes, .tc-planner-result, .tc-history-detail) {
+    display:block; margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .tc-planner-session .tc-event-notes { margin:0; font-size:12.5px; }
+  .tc-planner-session .tc-planner-result { font-size:12.5px; }
+  .tc-planner-session:not(.tc-open) :is(.tc-planner-targets, .tc-actionbar, .tc-event-notes + .tc-planner-moment),
+  .tc-planner-session:has(.tc-planner-result) .tc-event-notes,
+  .tc-event-done .tc-history-detail { display:none !important; }
+  .tc-planner-session .tc-done-btn { width:36px; height:36px; }
+  .tc-planner-session .tc-planned-actions { flex-wrap:nowrap; }
+  .tc-planner-session .tc-menu-btn { width:28px; }
+  .tc-planner-meer, .tc-planner-session .tc-planner-analyse {
+    display:block; position:absolute; inset:0; width:100%; height:100%; margin:0; padding:0; border:none; border-radius:inherit; background:none; font-size:0; cursor:pointer;
+  }
+  .tc-planner-meer:hover, .tc-planner-session .tc-planner-analyse:hover { background:rgba(255,255,255,.06); }
+  .tc-planner-meer:focus-visible, .tc-planner-session .tc-planner-analyse:focus-visible { outline:2px solid #fff; outline-offset:-2px; }
+  .tc-planner-session:has(.tc-planner-analyse) { padding-right:28px; }
+  .tc-planner-session .tc-planner-analyse::after {
+    content:""; position:absolute; right:14px; top:50%; width:7px; height:7px; margin-top:-4px;
+    border:solid var(--text-muted); border-width:2px 2px 0 0; transform:rotate(45deg);
+  }
+  /* Wat zelf een knop of veld is, ligt boven het klikvlak. */
+  .tc-planner-session :is(.tc-planned-actions, .tc-actionbar, .tc-move-row, .tc-workoutfile) { position:relative; z-index:1; }
+}
+
 /* ------------------------------------------------------------------ */
 /* Rit op de trainer. Groot, want je leest dit bezweet op armlengte. */
 .tc-erg-main { display:flex; align-items:baseline; gap:20px; flex-wrap:wrap; margin-top:10px; }
@@ -841,13 +881,18 @@ button.tc-tile:hover { filter:brightness(1.08); }
   .tc-dash-col:first-child { grid-column:1 / -1; }
   .tc-dash-duo { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
-/* Een telefoon: alles onder elkaar, met de week meteen na de kop. */
+/* Een telefoon: alles onder elkaar: eerst hoe je ervoor staat, dan wat je deed, dan wat er komt. */
 @media (max-width: 760px) {
   .tc-dash { display:flex; flex-direction:column; }
   .tc-dash-col { display:contents; }
-  .tc-dash-kop, .tc-tile-leisteen, .tc-dash-col > .tc-tile-oranje { order:-1; }
+  .tc-dash-duo { display:contents; }
+  .tc-dash .tc-tile-rood { order:1; }
+  .tc-dash-duo > :first-child { order:2; }
+  .tc-dash .tc-tile-teal { order:3; }
+  .tc-dash-duo > :last-child { order:4; }
+  .tc-dash .tc-tile-oranje { order:5; }
+  .tc-dash .tc-tile-leisteen { order:6; }
   .tc-tile-groei { flex:none; }
-  .tc-dash-duo { gap:16px; grid-template-columns:minmax(0,1fr); }
   .tc-tile { border-radius:20px; padding:16px; }
 }
 
