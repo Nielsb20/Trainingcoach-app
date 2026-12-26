@@ -6,7 +6,8 @@ import { herstelOverzicht } from "../lib/recovery";
 import { krachtBezig } from "../lib/krachtsessie";
 import { kleurVan } from "../lib/kleuren";
 import { todayStr, formatDateNL, daysUntil, computeForm, baseSportOf } from "../lib/calculations";
-import { gewichtTekst } from "../lib/uiHelpers";
+import { gewichtTekst, metTeken, vormNaam } from "../lib/uiHelpers";
+import RpeKeuze from "./shared/RpeKeuze";
 import {
   afstandVan, belastingPerDag, dagenRust, dagenTussen, duur, fietsweken, getal, laatsteRit, langsteRit, langsteSinds,
   maandagVan, perSport, plusDagen, routePunten, wanneer, weekritme,
@@ -29,6 +30,7 @@ export default function TodayTab({
 }) {
   const vandaag = todayStr();
   const [plans, setPlans] = useState([]);
+  const [pauze, setPauze] = useState(null);
   const [nachten, setNachten] = useState([]);
   const [laden, setLaden] = useState(true);
 
@@ -41,7 +43,9 @@ export default function TodayTab({
       api.getWellnessLogs(40),
     ]).then(([p, w]) => {
       if (weg) return;
-      setPlans(p.status === "fulfilled" ? p.value.plans : []);
+      // Wat in een pauze valt hoef je vandaag niet te doen en heb je niet gemist.
+      setPlans(p.status === "fulfilled" ? p.value.plans.filter((x) => !x.inPauze) : []);
+      setPauze(p.status === "fulfilled" ? (p.value.pauzes || []).find((x) => x.van <= vandaag && x.tot >= vandaag) || null : null);
       setNachten(w.status === "fulfilled" ? w.value : []);
       setLaden(false);
     });
@@ -63,8 +67,8 @@ export default function TodayTab({
   return (
     <div className="tc-dash">
       <div className="tc-dash-col">
-        <Kop {...{ vandaag, plans, herstel, laden, vorm, rit, evenement, cardioLogs, workoutLogs,
-          onNavigate, onStartStrength, onStartTrainer, onStravaImported, onOpgehaald }} />
+        <Kop {...{ vandaag, plans, pauze, herstel, laden, vorm, rit, evenement, cardioLogs, workoutLogs,
+          onNavigate, onStartStrength, onStartTrainer, onStravaImported, onOpgehaald, onRpe: onStravaImported }} />
         <div className="tc-dash-duo">
           <Fietsweek cardioLogs={cardioLogs} vandaag={vandaag} onClick={() => onNavigate("voortgang", "cardio")} />
           <LaatsteRit rit={rit} onOpen={onOpenSession} />
@@ -83,8 +87,6 @@ export default function TodayTab({
   );
 }
 
-const vormNaam = (tsb) => (tsb < -30 ? "zwaar belast" : tsb < -10 ? "licht belast" : tsb <= 5 ? "in balans" : "fris");
-
 function Tegel({ kleur, titel, rechts, onClick, label, className = "", children }) {
   const Element = onClick ? "button" : "section";
   return (
@@ -101,8 +103,9 @@ function Tegel({ kleur, titel, rechts, onClick, label, className = "", children 
 /* ---------------------------------- kop ---------------------------------- */
 
 /** De ene zin van vandaag. De belangrijkste reden wint: eerst je lijf, dan je plan. */
-function kopregel({ vandaag, sessies, herstel, vorm, rit, cardioLogs, volgende }) {
+function kopregel({ vandaag, sessies, pauze, herstel, vorm, rit, cardioLogs, volgende }) {
   const signaal = herstel?.datum >= plusDagen(vandaag, -1) ? herstel.signalen[0] : null;
+  if (pauze) return ["Je hebt pauze.", `Tot en met ${dagNaam(pauze.tot, { weekday: "long", day: "numeric", month: "long" })}`];
   if (signaal) return ["Doe vandaag rustig aan.", `${signaal.label} ${signaal.verschil}`];
   if (vorm?.totaal < -30) return ["Doe vandaag rustig aan.", `Je vorm is ${metTeken(vorm.totaal)}`];
   const open = sessies.find((s) => s.status === "gepland");
@@ -116,14 +119,15 @@ function kopregel({ vandaag, sessies, herstel, vorm, rit, cardioLogs, volgende }
 }
 
 function Kop({
-  vandaag, plans, herstel, laden, vorm, rit, evenement, cardioLogs, workoutLogs,
-  onNavigate, onStartStrength, onStartTrainer, onStravaImported, onOpgehaald,
+  vandaag, plans, pauze, herstel, laden, vorm, rit, evenement, cardioLogs, workoutLogs,
+  onNavigate, onStartStrength, onStartTrainer, onStravaImported, onOpgehaald, onRpe,
 }) {
+  const zonderRpe = ritZonderRpe(cardioLogs, vandaag);
   const sessies = weekritme(plans, cardioLogs, workoutLogs, vandaag).find((d) => d.datum === vandaag).sessies;
   const open = sessies.filter((s) => s.status === "gepland").map((s) => plans.find((p) => p.id === s.id));
   const volgende = plans.filter((p) => p.status === "gepland" && p.date > vandaag).sort((a, b) => (a.date > b.date ? 1 : -1))[0];
   const voorstellen = plans.filter((p) => p.status === "voorgesteld").length;
-  const [zin, accent] = laden ? ["Vandaag", ""] : kopregel({ vandaag, sessies, herstel, vorm, rit, cardioLogs, volgende });
+  const [zin, accent] = laden ? ["Vandaag", ""] : kopregel({ vandaag, sessies, pauze, herstel, vorm, rit, cardioLogs, volgende });
 
   return (
     <header className="tc-dash-kop">
@@ -162,6 +166,13 @@ function Kop({
         );
       })}
 
+      {zonderRpe && (
+        <div className="tc-dash-sessie">
+          <RpeKeuze key={zonderRpe.id} sessieId={zonderRpe.id} waarde={null}
+            vraag={`Hoe zwaar voelde ${zonderRpe.type.toLowerCase()} ${wanneer(zonderRpe.date, vandaag)}?`} onBewaard={onRpe} />
+        </div>
+      )}
+
       {voorstellen > 0 && (
         <button className="tc-dash-link" onClick={() => onNavigate("planning")}>
           {voorstellen} voorstel{voorstellen === 1 ? "" : "len"} van de coach {voorstellen === 1 ? "wacht" : "wachten"} op je <ChevronRight size={14} aria-hidden="true" />
@@ -173,6 +184,12 @@ function Kop({
       </div>
     </header>
   );
+}
+
+/** De laatste cardio van vandaag of gisteren, als je nog niet zei hoe zwaar die was. */
+function ritZonderRpe(cardioLogs, vandaag) {
+  const laatste = cardioLogs.filter((c) => c.date <= vandaag).sort((a, b) => (a.date > b.date ? -1 : 1))[0];
+  return laatste && laatste.date >= plusDagen(vandaag, -1) && laatste.rpe == null ? laatste : null;
 }
 
 function StravaVerversen({ onImported }) {
@@ -231,8 +248,6 @@ function GarminVerversen({ onOpgehaald }) {
 }
 
 /* --------------------------------- tegels -------------------------------- */
-
-const metTeken = (n) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(Math.round(n))}`;
 
 /** Wat slaap en herstel aan je vorm doen, in een zin: "slaap −6, HRV −3". */
 function herstelTekst(herstel) {

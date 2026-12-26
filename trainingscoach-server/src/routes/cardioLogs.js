@@ -9,7 +9,7 @@ const router = express.Router();
 const COLUMNS = [
   "id", "date", "time_of_day", "type", "sub_type", "surface", "duration_min", "total_duration_min", "distance_km",
   "avg_hr", "max_hr", "avg_power", "max_power", "weighted_avg_power", "avg_cadence", "max_cadence",
-  "elevation_gain_m", "elevation_loss_m", "pace", "calories", "notes", "profile_json", "source",
+  "elevation_gain_m", "elevation_loss_m", "pace", "calories", "notes", "profile_json", "source", "rpe",
 ];
 
 function toRow(entry, source) {
@@ -37,6 +37,7 @@ function toRow(entry, source) {
     notes: entry.notes ?? null,
     profile_json: entry.profile ? JSON.stringify(entry.profile) : null,
     source: source || entry.source || "manual",
+    rpe: entry.rpe ?? null,
   };
 }
 
@@ -65,6 +66,7 @@ function serialize(row) {
     notes: row.notes,
     profile: row.profile_json ? JSON.parse(row.profile_json) : null,
     source: row.source,
+    rpe: row.rpe,
   };
 }
 
@@ -200,6 +202,18 @@ router.patch("/:id/ondersoort", (req, res) => {
   if (heeftFiets) db.prepare("UPDATE cardio_logs SET sub_type = ? WHERE id = ?").run(subType || null, row.id);
   if (heeftOndergrond) db.prepare("UPDATE cardio_logs SET surface = ? WHERE id = ?").run(surface || null, row.id);
   res.json(serialize(db.prepare("SELECT * FROM cardio_logs WHERE id = ?").get(row.id)));
+});
+
+// PATCH /api/cardio-logs/:id/rpe - hoe zwaar het voelde. Dit meet geen apparaat,
+// dus anders dan de rest van een sessie vul je het achteraf in. Leeg mag ook.
+router.patch("/:id/rpe", (req, res) => {
+  const rpe = req.body?.rpe ?? null;
+  if (rpe !== null && !(typeof rpe === "number" && rpe >= 1 && rpe <= 10)) {
+    return res.status(400).json({ error: "RPE is een getal van 1 tot en met 10." });
+  }
+  const { changes } = db.prepare("UPDATE cardio_logs SET rpe = ? WHERE id = ?").run(rpe, req.params.id);
+  if (!changes) return res.status(404).json({ error: "Sessie niet gevonden" });
+  res.json({ id: req.params.id, rpe });
 });
 
 // POST /api/cardio-logs/bulk - array of entries (CSV import or multi-file GPX batch)

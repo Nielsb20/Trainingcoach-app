@@ -75,6 +75,8 @@ app.use("/api/coach", coachRoutes);
 app.use("/api/coach", schemaProposalRoutes); // /api/coach/goals, /api/coach/schema-proposals
 app.use("/api/analysis", analysisRoutes);
 app.use("/api/planned", plannedRoutes);
+app.use("/api/pauzes", require("./routes/pauzes"));
+app.use("/api/week", require("./routes/week"));
 app.use("/api/wellness", wellnessRoutes);
 app.use("/api/automation", automationRoutes);
 app.use("/api/garmin", require("./routes/garmin"));

@@ -889,3 +889,22 @@ button.tc-tile:hover { filter:brightness(1.08); }
 .tc-slot form { width:min(380px, 100%); display:block; padding:28px; }
 .tc-slot .tc-title { margin:14px 0 18px; }
 .tc-slot .tc-btn { margin-top:14px; width:100%; justify-content:center; }
+
+/* Hoe zwaar het voelde: tien knoppen, op een telefoon twee rijen van vijf. */
+.tc-rpe { display:flex; flex-direction:column; gap:8px; width:100%; font-size:14px; font-weight:600; }
+.tc-rpe-rij { display:grid; grid-template-columns:repeat(10,minmax(0,1fr)); gap:6px; }
+.tc-rpe-rij button { min-height:44px; border:1px solid rgba(255,255,255,.22); border-radius:12px; background:rgba(255,255,255,.06); color:var(--text); font:600 15px "Figtree",system-ui,sans-serif; cursor:pointer; }
+.tc-rpe-rij button:hover { background:rgba(255,255,255,.14); }
+.tc-rpe-rij button[aria-pressed="true"] { background:#fff; color:#0b1024; }
+.tc-rpe-schaal { display:flex; justify-content:space-between; font-size:12px; font-weight:400; color:var(--text-muted); }
+@media (max-width: 620px) { .tc-rpe-rij { grid-template-columns:repeat(5,minmax(0,1fr)); } .tc-rpe-schaal { display:none; } }
+
+.tc-in-pauze { opacity:.6; }
+
+/* De weekterugblik. */
+.tc-weeklijst { list-style:none; padding:0; margin-bottom:0; font-size:14.5px; line-height:1.45; display:flex; flex-direction:column; gap:12px; margin-top:12px; }
+.tc-weeklijst li { display:flex; gap:10px; align-items:flex-start; }
+.tc-weeklijst li > svg { flex-shrink:0; margin-top:3px; color:var(--text-muted); }
+.tc-weeklijst .tc-week-gedaan > svg, .tc-weeklijst .tc-week-extra > svg { color:var(--cardio); }
+.tc-weeklijst small { display:block; font-size:13px; line-height:1.45; color:var(--text-muted); }
+.tc-week .tc-cijfers { margin-bottom:16px; }

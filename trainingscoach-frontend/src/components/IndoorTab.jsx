@@ -4,7 +4,7 @@ import * as api from "../api/client";
 import BlokkenGrafiek from "./shared/BlokkenGrafiek";
 import WorkoutFilePanel from "./shared/WorkoutFilePanel";
 import { toSegments, rememberedWatts, rememberWatts } from "../lib/ergRide";
-import { STANDAARD_TRAININGEN } from "../lib/standaardTrainingen";
+import { FTP_TEST, STANDAARD_TRAININGEN } from "../lib/standaardTrainingen";
 import { baseSportOf, formatDateNL, toDateStr, todayStr } from "../lib/calculations";
 
 const DAGEN_VOORUIT = 14;
@@ -27,7 +27,7 @@ export default function IndoorTab({ ftp, cardioLogs, onStart }) {
     tot.setDate(tot.getDate() + DAGEN_VOORUIT);
     try {
       const { plans } = await api.getPlannedRange(vandaag, toDateStr(tot));
-      setGepland(plans.filter((p) => p.status === "gepland" && p.discipline !== "kracht" && baseSportOf(p.type) === "Fietsen"));
+      setGepland(plans.filter((p) => p.status === "gepland" && !p.inPauze && p.discipline !== "kracht" && baseSportOf(p.type) === "Fietsen"));
       setFout("");
     } catch (err) {
       // Vrij fietsen en de vaste trainingen blijven dan gewoon bruikbaar.
@@ -49,6 +49,7 @@ export default function IndoorTab({ ftp, cardioLogs, onStart }) {
       <p className="tc-sub">Rij in ERG-modus op je slimme trainer: de trainer houdt het vermogen vast, jij trapt.</p>
 
       <div className="tc-indoor-raster">
+      <div>
       <section className="tc-card tc-tile-teal">
         <h2 className="tc-day-name">Vrij fietsen</h2>
         <p className="tc-import-help">Rijden op een vast vermogen, zo lang je wilt. Tijdens de rit kun je het aanpassen.</p>
@@ -59,6 +60,19 @@ export default function IndoorTab({ ftp, cardioLogs, onStart }) {
           <button className="tc-btn tc-btn-cardio" onClick={() => onStart(null)}><Play size={16} /> Start vrije rit</button>
         </div>
       </section>
+
+      <section className="tc-card tc-tile-paars" aria-label="FTP-test">
+        <div className="tc-card-head">
+          <h2 className="tc-day-name">FTP-test</h2>
+          <button className="tc-btn tc-btn-cardio" onClick={() => onStart(FTP_TEST)}><Play size={16} /> Start test</button>
+        </div>
+        <p className="tc-import-help">
+          Vijf minuten inrijden, daarna wordt het elke minuut zwaarder tot je niet meer kunt. Met uitrijden ben je
+          ongeveer 25 minuten bezig. Je ziet daarna je nieuwe FTP{ftp ? ` naast de ${ftp} W van nu` : ""} en kunt hem meteen overnemen.
+        </p>
+        <p className="tc-import-help">Doe hem uitgerust. Sla hem over als je ziek of geblesseerd bent, en stop bij pijn op de borst of duizeligheid.</p>
+      </section>
+      </div>
 
       <section>
       <h2 className="tc-day-name tc-indoor-kop">Gepland</h2>

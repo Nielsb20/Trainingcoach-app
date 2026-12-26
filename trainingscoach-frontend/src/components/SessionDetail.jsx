@@ -6,7 +6,9 @@ import {
 import { X, Loader2, TrendingDown, Flag } from "lucide-react";
 import * as api from "../api/client";
 import CoachOordeel from "./shared/CoachOordeel";
+import RpeKeuze from "./shared/RpeKeuze";
 import Stat from "./shared/Stat";
+import { komma } from "../lib/uiHelpers";
 import { AS, KLEUR, RASTER, TOOLTIP } from "../lib/kleuren";
 import { formatDateNL, subTypesFor, surfacesFor } from "../lib/calculations";
 
@@ -25,7 +27,7 @@ const formatDuration = (min) => {
  * you read on screen is exactly what the coach is handed — no chance of the
  * two drifting apart.
  */
-export default function SessionDetail({ sessionId, onClose }) {
+export default function SessionDetail({ sessionId, onClose, onRpe }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -161,6 +163,16 @@ export default function SessionDetail({ sessionId, onClose }) {
             {labelBusy && <Loader2 size={14} className="tc-spin" />}
           </div>
         ) : null}
+
+        <div className="tc-card">
+          <RpeKeuze sessieId={sessie.id} waarde={sessie.rpe} vraag="Hoe zwaar voelde het?" onBewaard={() => { load(); onRpe?.(); }} />
+          {berekend.rpeNormaal != null && sessie.rpe != null && (
+            <p className="tc-import-help">
+              Vergelijkbare trainingen gaf je gemiddeld een {komma(berekend.rpeNormaal)}.
+              {sessie.rpe - berekend.rpeNormaal >= 1.5 && " Deze voelde dus zwaarder dan normaal, vaak een teken dat je nog moe was."}
+            </p>
+          )}
+        </div>
 
         {/* ------------------------------ key figures ------------------------------ */}
         <div className="tc-detail-stats">

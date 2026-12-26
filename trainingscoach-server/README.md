@@ -547,6 +547,23 @@ bent plus 30% (en minstens 100 punten), dan moet de coach het lichter maken.
 drempelniveau zat, of als je meer leverde dan je ingevulde FTP
 (`lib/vermogen.js`). Uit rustige ritten volgt geen schatting.
 
+**Hoe zwaar het voelde (RPE).** Ook bij cardio in te vullen. Een rit wordt
+vergeleken met minstens drie eigen ritten van dezelfde sport, zwaarte en duur
+(`lib/gevoel.js`); twee keer op rij minstens 1,5 punt zwaarder is een signaal.
+Is er niets gemeten, dan telt de belasting als uren x RPE x 10.
+
+**Pauze.** Een periode zonder training (Planning, knop Pauze). De geplande
+trainingen blijven staan maar tellen niet als overgeslagen, de coach plant er
+niets in en signalen staan dan stil (`lib/pauze.js`).
+
+**Vorm vooruit.** `GET /api/planned/vooruit` rekent met de planning en de schets
+van het blokplan uit met welke vorm je elke dag begint, tot het eerstvolgende
+evenement (`lib/vormVooruit.js`). Zonder slaap, want die is niet te voorspellen.
+
+**Weekterugblik.** `GET /api/week?datum=` geeft plan, uitvoering, belasting en
+krachtrecords; `POST /api/week/:datum/oordeel` vraagt de coach om een oordeel en
+bewaart het. Dat telt mee in je daglimiet.
+
 **Vorm is training plus herstel.** Bij fitheid min vermoeidheid (TSB) komt wat je
 slaap, nachthartslag en HRV eraan veranderen ten opzichte van je eigen normaal
 van vier weken: van -20 tot +5 punten. Startpagina, coach, signalen en het

@@ -53,7 +53,7 @@ export default function App() {
   const [tab, setTab] = useState("vandaag");
   const [logKind, setLogKind] = useState("kracht");
   const [settingsPage, setSettingsPage] = useState("schema");
-  const [voortgangSub, setVoortgangSub] = useState("kracht");
+  const [voortgangSub, setVoortgangSub] = useState("week");
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
@@ -517,7 +517,8 @@ export default function App() {
         <ErrorBoundary resetKey="rit">
           <Suspense fallback={<TabLoading />}>
             <ErgRit plan={rit.plan} ftp={schema.profile?.ftp || null}
-              onClose={() => setRit(null)} onSaved={naTrainerrit} />
+              onClose={() => setRit(null)} onSaved={naTrainerrit}
+              onFtp={(ftp) => setSchema((s) => ({ ...s, profile: { ...s.profile, ftp } }))} />
           </Suspense>
         </ErrorBoundary>
       )}
@@ -533,7 +534,7 @@ export default function App() {
       {detailSessionId && (
         <ErrorBoundary resetKey={detailSessionId}>
           <Suspense fallback={<TabLoading />}>
-            <SessionDetail sessionId={detailSessionId} onClose={() => setDetailSessionId(null)} />
+            <SessionDetail sessionId={detailSessionId} onRpe={refreshCardioLogs} onClose={() => setDetailSessionId(null)} />
           </Suspense>
         </ErrorBoundary>
       )}

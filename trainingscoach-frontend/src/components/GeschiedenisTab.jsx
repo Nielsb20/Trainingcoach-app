@@ -9,12 +9,14 @@ import WorkoutLogEditor from "./WorkoutLogEditor";
 import AnalyseTab from "./AnalyseTab";
 import WeightTab from "./WeightTab";
 import WellnessTab from "./WellnessTab";
+import WeekTab from "./WeekTab";
 import * as api from "../api/client";
 import useVorm from "../lib/useVorm";
 import { sportenIn, sportVan } from "../lib/dashboard";
 import { AS, kleurVan, KLEUR, RASTER, TOOLTIP } from "../lib/kleuren";
 
 const ONDERTITEL = {
+  week: "terugblik en vooruitblik",
   kracht: "per oefening", cardio: "al je sessies", belasting: "fitness en vermoeidheid",
   analyse: "wat je kunt", gewicht: "je lichaam", herstel: "slaap en hartslag",
 };
@@ -139,6 +141,7 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
     <div>
       <h1 className="tc-title">Voortgang <em>{ONDERTITEL[sub]}</em></h1>
       <div className="tc-subtabs" ref={subRij}>
+        <button className={"tc-subtab" + (sub === "week" ? " active-event" : "")} onClick={() => setSub("week")}>Week</button>
         <button className={"tc-subtab" + (sub === "kracht" ? " active-strength" : "")} onClick={() => setSub("kracht")}>Kracht</button>
         <button className={"tc-subtab" + (sub === "cardio" ? " active-cardio" : "")} onClick={() => setSub("cardio")}>Cardio</button>
         <button className={"tc-subtab" + (sub === "belasting" ? " active-event" : "")} onClick={() => setSub("belasting")}>Belasting</button>
@@ -146,6 +149,8 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
         <button className={"tc-subtab" + (sub === "gewicht" ? " active-event" : "")} onClick={() => setSub("gewicht")}>Gewicht</button>
         <button className={"tc-subtab" + (sub === "herstel" ? " active-cardio" : "")} onClick={() => setSub("herstel")}>Herstel</button>
       </div>
+
+      {sub === "week" && <WeekTab />}
 
       {sub === "kracht" && (
         <div>
@@ -262,9 +267,9 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
                           {/* Onder elkaar, niet ernaast: naast de sport duwden
                               deze labels de tabel breder dan het scherm en
                               vielen de knoppen rechts eraf. */}
-                          {(c.subType || c.surface) && (
+                          {(c.subType || c.surface || c.rpe) && (
                             <div className="tc-table-sublabel">
-                              {[subTypeLabel(c.subType), surfaceLabel(c.surface)].filter(Boolean).join(" · ")}
+                              {[subTypeLabel(c.subType), surfaceLabel(c.surface), c.rpe && `RPE ${komma(c.rpe)}`].filter(Boolean).join(" · ")}
                             </div>
                           )}
                         </td>

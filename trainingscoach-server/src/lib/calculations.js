@@ -582,6 +582,11 @@ function computeSessionTSS(session, ftp, hrZones, thresholdPaceSecPerKm = null) 
     };
   }
 
+  // Niets gemeten, wel een gevoel: dan zoals bij kracht, uren x RPE x 10.
+  if (session.rpe) {
+    return { tss: Math.round(durationHours * session.rpe * 10), intensityFactor: null, method: "gevoel (RPE)" };
+  }
+
   return null;
 }
 

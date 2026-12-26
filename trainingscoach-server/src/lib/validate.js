@@ -39,6 +39,7 @@ const RANGES = {
   elevation_gain_m: [0, 20000],
   elevation_loss_m: [0, 20000],
   calories: [0, 20000],
+  rpe: [1, 10],
 };
 
 function checkNumber(entry, field, [min, max]) {

@@ -1,13 +1,15 @@
 import { useState, useEffect, useMemo, Fragment } from "react";
-import { Check, X, Clock, Plus, Trash2, Loader2, Lock, Unlock, ArrowRight, Dumbbell, Activity, ChevronLeft, ChevronRight, CalendarPlus, Flag, CalendarClock, Trophy, Moon, MoreVertical, FileDown, SkipForward, RotateCcw } from "lucide-react";
+import { Check, X, Clock, Plus, Trash2, Loader2, Lock, Unlock, ArrowRight, Dumbbell, Activity, ChevronLeft, ChevronRight, CalendarPlus, Flag, CalendarClock, Trophy, Moon, MoreVertical, FileDown, SkipForward, RotateCcw, Palmtree } from "lucide-react";
 import * as api from "../api/client";
 import CollapsibleCard from "./shared/CollapsibleCard";
 import CijferTegels from "./shared/CijferTegels";
 import WorkoutFilePanel from "./shared/WorkoutFilePanel";
+import PauzePaneel from "./shared/PauzePaneel";
+import VormVooruit from "./shared/VormVooruit";
 import { WeekKop, BlokplanKnop, maandagVan } from "./shared/Blokplan";
 import { CARDIO_TYPES } from "../lib/constants";
 import { todayStr, formatDateNL, weekdayNameForDate, subTypeLabel, surfaceLabel } from "../lib/calculations";
-import { gewichtTekst } from "../lib/uiHelpers";
+import { gewichtTekst, metTeken } from "../lib/uiHelpers";
 
 /**
  * Interactive week planner.
@@ -53,6 +55,8 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
   const [rustUitgeklapt, setRustUitgeklapt] = useState(false);
   // De lange lijn van de coach; elke week ervan staat als kop in de lijst.
   const [blokplan, setBlokplan] = useState(null);
+  const [vooruit, setVooruit] = useState(null);
+  const [toonPauze, setToonPauze] = useState(false);
 
   const DAYS_PER_BLOCK = 14;
   const rangeStart = useMemo(() => {
@@ -79,6 +83,9 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
     } finally {
       setLoading(false);
     }
+    // Hangt af van de planning, dus na elke wijziging opnieuw. Lukt het niet,
+    // dan staat de planning er gewoon zonder.
+    api.getVormVooruit().then(setVooruit, () => setVooruit(null));
   }
 
   useEffect(() => { setLoading(true); load(); }, [blockOffset]);
@@ -193,6 +200,8 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
 
   // Show the next event even when it falls outside the visible fortnight —
   // that's exactly when it's easy to forget it's coming.
+  const pauzes = data?.pauzes || [];
+  const vormOpDag = new Map((vooruit?.dagen || []).slice(1).map((d) => [d.date, d.vorm]));
   const upcomingEvent = data?.volgendEvenement || null;
   const changes = proposals.filter((p) => p.replacesId);
   const additions = proposals.filter((p) => !p.replacesId);
@@ -307,6 +316,9 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
         <button className="tc-btn tc-btn-ghost tc-btn-sm" onClick={() => setShowAdd(!showAdd)}>
           <Plus size={14} /> Zelf een training inplannen
         </button>
+        <button className="tc-btn tc-btn-ghost tc-btn-sm" aria-expanded={toonPauze} onClick={() => setToonPauze(!toonPauze)}>
+          <Palmtree size={14} /> Pauze
+        </button>
         <BlokplanKnop heeftPlan={!!blokplan} onFout={setError}
           onKlaar={async () => { await laadBlokplan(); await load(); }} />
       </div>
@@ -314,6 +326,14 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
       {fillMessage && <p className="tc-import-help" style={{ marginTop: -8 }}>{fillMessage}</p>}
 
       {showAdd && <AddSessionForm onAdded={() => { setShowAdd(false); load(); }} onError={setError} />}
+
+      {toonPauze && <PauzePaneel pauzes={pauzes} onGewijzigd={load} onFout={setError} />}
+
+      {vooruit && (
+        <CollapsibleCard id="planner-vorm-vooruit" title="Vorm vooruit" subtitle="hoe fris je bent als je dit plan volgt" defaultOpen>
+          <VormVooruit vooruit={vooruit} />
+        </CollapsibleCard>
+      )}
 
       <div className="tc-planner">
         {[0, DAGEN_PER_KOLOM].map((start) => (
@@ -360,6 +380,10 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
                 <span className="tc-planner-weekday">{day.weekday}</span>
                 <span className="tc-planner-date">{formatDateNL(day.date)}</span>
                 {day.isToday && <span className="tc-hint-badge tc-badge-strength">vandaag</span>}
+                {pauzes.some((p) => p.van <= day.date && p.tot >= day.date) && <span className="tc-hint-badge tc-badge-event">pauze</span>}
+                {vormOpDag.has(day.date) && !empty && (
+                  <span className="tc-planner-date" title="De vorm waarmee je deze dag begint">vorm {metTeken(vormOpDag.get(day.date))}</span>
+                )}
               </div>
 
               <div className="tc-planner-sessions">
@@ -436,8 +460,8 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
                 ))}
 
                 {day.committed.map((p) => (
-                  <div className={`tc-planner-session tc-disc-${p.discipline === "kracht" ? "kracht" : "cardio"} tc-status-${p.status}`} key={p.id}>
-                    <StatusIcon status={p.status} />
+                  <div className={`tc-planner-session tc-disc-${p.discipline === "kracht" ? "kracht" : "cardio"} tc-status-${p.status}${p.inPauze ? " tc-in-pauze" : ""}`} key={p.id}>
+                    <StatusIcon status={p.inPauze ? "pauze" : p.status} />
                     <div className="tc-gpxbatch-info">
                       <span className="tc-planner-type">
                         {p.discipline === "kracht"
@@ -729,6 +753,7 @@ function AddSessionForm({ onAdded, onError }) {
 
 function StatusIcon({ status }) {
   if (status === "gedaan") return <Check size={16} style={{ color: "var(--cardio)", flexShrink: 0 }} />;
+  if (status === "pauze") return <Palmtree size={16} aria-label="pauze" style={{ color: "var(--text-muted)", flexShrink: 0 }} />;
   if (status === "overgeslagen") return <X size={16} style={{ color: "var(--alarm)", flexShrink: 0 }} />;
   return <Clock size={16} style={{ color: "var(--text-muted)", flexShrink: 0 }} />;
 }

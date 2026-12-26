@@ -16,6 +16,9 @@
 const { db } = require("../db/db");
 const { vormOp } = require("./vorm");
 const calc = require("./calculations");
+const { inPauze } = require("./pauze");
+const { gevoelPerRit } = require("./gevoel");
+const { plusDagen } = require("./vormVooruit");
 const { detectSignals, shouldConsult, isWeeklySlotDue } = require("./automation");
 
 const CHECK_INTERVAL_MS = 15 * 60 * 1000; // every 15 minutes is plenty for this
@@ -37,13 +40,13 @@ function gatherState() {
   const vorm = vormOp();
 
   const wellness = db.prepare("SELECT * FROM wellness_logs ORDER BY date DESC LIMIT 30").all();
-  const plans = db.prepare("SELECT * FROM planned_sessions").all();
+  const plans = db.prepare("SELECT * FROM planned_sessions").all().filter((p) => !inPauze(p.date));
   const events = db
     .prepare("SELECT * FROM events ORDER BY date")
     .all()
     .map((e) => ({ name: e.name, date: e.date, daysUntil: calc.daysUntil(e.date) }));
 
-  return { loadSeries: vorm?.reeks ?? null, vorm, wellness, plans, events, today: calc.todayStr() };
+  return { loadSeries: vorm?.reeks ?? null, vorm, wellness, plans, events, gevoel: [...gevoelPerRit().values()], today: calc.todayStr() };
 }
 
 /**
@@ -62,6 +65,13 @@ async function consultCoach({ question, triggerType, triggerReason }) {
 }
 
 async function runWeekly(settings) {
+  const vandaag = calc.todayStr();
+  if (Array.from({ length: 7 }, (_, i) => plusDagen(vandaag, i)).every(inPauze)) {
+    db.prepare("UPDATE coach_automation SET last_weekly_run = ? WHERE id = 1").run(new Date().toISOString());
+    console.log("[coach] wekelijkse planning overgeslagen: de hele week is pauze");
+    return;
+  }
+
   const question =
     "Plan mijn komende week in op basis van mijn schema, recente trainingen, herstel en trainingsbelasting. " +
     "Houd rekening met wat er al gepland staat en wijzig dat alleen als daar een duidelijke reden voor is. " +
@@ -83,6 +93,8 @@ async function runWeekly(settings) {
 }
 
 async function runSignalCheck(settings) {
+  // In een pauze valt er niets bij te sturen, en ziek zijn is geen nieuws.
+  if (inPauze(calc.todayStr())) return;
   const state = gatherState();
   const signals = detectSignals(state);
   const decision = shouldConsult({
