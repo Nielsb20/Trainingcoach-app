@@ -9,6 +9,7 @@ import {
   computeCardioHistorySummary, computeStrengthHistorySummary, computeWeeklyStrengthLoad,
 } from "../lib/calculations";
 import useVorm from "../lib/useVorm";
+import Uitleg from "./shared/Uitleg";
 
 export default function CoachTab({ schema, workoutLogs, cardioLogs, events, weightLogs, coachHistory, onCoachAnswered, deleteCoachEntry, onSchemaReplaced }) {
   const [question, setQuestion] = useState("");
@@ -185,6 +186,7 @@ export default function CoachTab({ schema, workoutLogs, cardioLogs, events, weig
               </div>
             )}
           </div>
+          <Uitleg begrippen={["srpe", "vorm", "fitheid", "vermoeidheid"]} />
         </CollapsibleCard>
       )}
 

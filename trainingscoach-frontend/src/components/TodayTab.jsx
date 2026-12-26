@@ -14,6 +14,7 @@ import {
   dagenRust, dagenTussen, duur, getal, getild, krachtNaam, krachtVergelijking, laatsteTraining, langsteSinds,
   maandagVan, perSport, plusDagen, routePunten, sportVan, wanneer, weekritme,
 } from "../lib/dashboard";
+import Uitleg from "./shared/Uitleg";
 
 /**
  * Vandaag: het scherm waar de app opent.
@@ -94,6 +95,9 @@ export default function TodayTab({
         <Weekritme {...{ plans, cardioLogs, workoutLogs, vandaag, onOpenSession, onOpenKracht }} onPlanning={() => onNavigate("planning")} />
       </div>
     </div>
+    <Uitleg begrippen={["vorm", "fitheid", "vermoeidheid", "herstelpunten", "normaal", "nachthartslag", "hrv", "slaapscore", "slaapfasen", "vorigeKeer", "rpe"]}>
+      <p>Het advies komt uit vaste regels over je herstel, planning en doelen. Alleen het blokje "Coach" is geschreven door de AI-coach.</p>
+    </Uitleg>
     {/* Buiten .tc-dash: daar gelden de volgorde en knopstijlen van de tegels. */}
     {sportPopup && (
       <SportDetail {...sportPopup} {...{ cardioLogs, workoutLogs, vandaag, onOpenSession, onOpenKracht }} onClose={() => setSportPopup(null)} />

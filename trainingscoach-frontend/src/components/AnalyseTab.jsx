@@ -9,6 +9,7 @@ import ProfielPaneel from "./ProfielPaneel";
 import { formatDateNL } from "../lib/calculations";
 import CijferTegels from "./shared/CijferTegels";
 import { AS, KLEUR, RASTER, TOOLTIP, ZONE_COLORS } from "../lib/kleuren";
+import Uitleg from "./shared/Uitleg";
 
 // One colour per zone, cool (easy) to warm (hard), so the stacked bars read
 // as intensity at a glance.
@@ -34,6 +35,7 @@ export default function AnalyseTab({ embedded = false, schema, setSchema, schema
       <ProfielPaneel schema={schema} setSchema={setSchema} />
       <PowerCurve versie={schemaBewaard} />
       <ZoneDistribution versie={schemaBewaard} />
+      <Uitleg begrippen={["ftp", "geschatteFtp", "hartslagzones", "vermogenszones", "besteVermogen", "wattPerKg"]} />
     </div>
   );
 }
@@ -179,7 +181,7 @@ function PowerCurve({ versie }) {
         <div className="tc-warning-box">
           Je ingevulde FTP ({data.ingevuldeFtp} W) wijkt af van wat je vermogensdata suggereert
           ({data.ftpSchatting.ftp} W). Overweeg de waarde bovenaan dit scherm bij te werken —
-          die voedt ook je vermogenszones en de TSS-berekening.
+          die voedt ook je vermogenszones en je belasting.
         </div>
       )}
 

@@ -7,6 +7,7 @@ import * as api from "../api/client";
 import { todayStr, formatDateNL } from "../lib/calculations";
 import { komma } from "../lib/uiHelpers";
 import { herstelOverzicht } from "../lib/recovery";
+import Uitleg from "./shared/Uitleg";
 
 /**
  * Daily recovery metrics. Manual entry is the primary path: the Garmin
@@ -122,12 +123,7 @@ export default function WellnessTab() {
       ) : (
         <>
           {overzicht && <HerstelTegels overzicht={overzicht} />}
-          {hasNacht && (
-            <p className="tc-import-help">
-              Nachthartslag is het gemiddelde over je slaapvenster en ligt vast zodra je wakker bent;
-              rust-HR is de dagwaarde van je horloge en kan later op de dag nog zakken.
-            </p>
-          )}
+          <Uitleg begrippen={["normaal", "meestal", hasNacht ? "nachthartslag" : null, "rusthartslag", "hrv", "slaapscore", hasFasen ? "slaapfasen" : null, "oranjeTegel"].filter(Boolean)} />
 
           <div className="tc-tabel-tegel">
           <div className="tc-table-scroll">

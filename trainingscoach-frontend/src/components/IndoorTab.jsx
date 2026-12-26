@@ -6,6 +6,7 @@ import WorkoutFilePanel from "./shared/WorkoutFilePanel";
 import { toSegments, rememberedWatts, rememberWatts } from "../lib/ergRide";
 import { FTP_TEST, STANDAARD_TRAININGEN } from "../lib/standaardTrainingen";
 import { baseSportOf, formatDateNL, toDateStr, todayStr } from "../lib/calculations";
+import Uitleg from "./shared/Uitleg";
 
 const DAGEN_VOORUIT = 14;
 
@@ -86,6 +87,7 @@ export default function IndoorTab({ ftp, cardioLogs, onStart }) {
         <p className="tc-import-help">Doe hem uitgerust. Sla hem over als je ziek of geblesseerd bent, en stop bij pijn op de borst of duizeligheid.</p>
       </Training>
       </div>
+      <Uitleg titel="Wat betekenen deze trainingen?" begrippen={["ftp", "erg", "blokken", "sweetspot", "drempel", "vo2max"]} />
     </div>
   );
 }

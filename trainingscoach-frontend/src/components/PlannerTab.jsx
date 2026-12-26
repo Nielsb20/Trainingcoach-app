@@ -11,6 +11,7 @@ import { WeekKop, BlokplanKnop, maandagVan } from "./shared/Blokplan";
 import { CARDIO_TYPES } from "../lib/constants";
 import { todayStr, formatDateNL, weekdayNameForDate, subTypeLabel, surfaceLabel } from "../lib/calculations";
 import { gewichtTekst, metTeken } from "../lib/uiHelpers";
+import Uitleg from "./shared/Uitleg";
 
 /**
  * Interactive week planner.
@@ -738,6 +739,7 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
           ]} />
         </div>
       )}
+      <Uitleg titel="Hoe lees je de planning?" begrippen={["voorspeldeVorm", "vorm", "belasting", "afvinken", "extra", "opgevolgd", "blokplan"]} />
     </div>
   );
 }

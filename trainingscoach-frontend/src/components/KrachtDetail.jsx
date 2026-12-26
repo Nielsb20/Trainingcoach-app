@@ -8,6 +8,7 @@ import { formatDateNL } from "../lib/calculations";
 import { srpePunten } from "../lib/dashboard";
 import { AS, KLEUR, RASTER, TOOLTIP } from "../lib/kleuren";
 import { komma, setsTekst, timeOfDayLabel } from "../lib/uiHelpers";
+import Uitleg from "./shared/Uitleg";
 
 const klok = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 
@@ -153,6 +154,8 @@ function Inhoud({ data, onClose }) {
           </div>
         </>
       )}
+
+      <Uitleg begrippen={["belasting", "volume", "rpe"]} />
 
       <CoachOordeel bewaard={feedback} vraag={(force) => api.getKrachtFeedback(sessie.id, force)}
         uitleg="Vraag de coach om deze training te beoordelen. Hij legt je sets naast het plan en de vorige keer, en kijkt naar je RPE en hartslag." />

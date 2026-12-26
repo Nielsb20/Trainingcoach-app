@@ -33,7 +33,7 @@ export default function RpeKeuze({ sessieId, waarde, vraag, onBewaard }) {
           <button key={n} aria-pressed={gekozen === n} aria-label={UITLEG[n] ? `${n}, ${UITLEG[n]}` : String(n)} onClick={() => kies(n)}>{n}</button>
         ))}
       </div>
-      <span className="tc-rpe-schaal" aria-hidden="true"><span>heel licht</span><span>maximaal</span></span>
+      <span className="tc-rpe-schaal" aria-hidden="true"><span>heel licht</span><span>stevig</span><span>maximaal</span></span>
       {fout && <span role="alert">{fout}</span>}
     </div>
   );
