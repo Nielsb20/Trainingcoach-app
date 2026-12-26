@@ -1,6 +1,6 @@
 "use strict";
 
-/** Garmin ophalen: de knop en status in Instellingen, en de vragen van het script. */
+/** Garmin ophalen: de knop en status bij Loggen > Cardio, en de vragen van het script. */
 const express = require("express");
 const garmin = require("../lib/garminOphalen");
 

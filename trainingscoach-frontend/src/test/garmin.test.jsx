@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import CardioTab from "../components/CardioTab";
 import GarminPanel from "../components/GarminPanel";
 import * as api from "../api/client";
 
@@ -34,4 +35,10 @@ describe("Garmin ophalen", () => {
     expect(screen.getByLabelText("Regel voor crontab").value).toContain("--op-verzoek");
     expect(screen.queryByRole("button", { name: "Nu ophalen" })).toBeNull();
   });
+});
+
+it("staat bij Loggen, Cardio", async () => {
+  vi.spyOn(api, "getGarmin").mockResolvedValue(basis);
+  render(<CardioTab cardioLogs={[]} weightLogs={[]} addCardioLog={vi.fn()} addCardioLogsBulk={vi.fn()} />);
+  expect(await screen.findByRole("button", { name: /Garmin ophalen/ })).toBeInTheDocument();
 });
