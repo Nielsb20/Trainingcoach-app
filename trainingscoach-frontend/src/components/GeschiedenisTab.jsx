@@ -1,11 +1,12 @@
 import { useState, useEffect, useMemo, useRef, Fragment } from "react";
-import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { TrendingUp, Search, Pencil, Loader2 } from "lucide-react";
 import ConfirmDeleteButton from "./shared/ConfirmDeleteButton";
-import { formatDateNL, computeAvgSpeedKmh, computeForm, getWeightAtDate, computeSessionRpe, computeWeeklyStrengthLoad, subTypeLabel, surfaceLabel } from "../lib/calculations";
+import { formatDateNL, todayStr, computeAvgSpeedKmh, computeForm, getWeightAtDate, computeSessionRpe, subTypeLabel, surfaceLabel } from "../lib/calculations";
 import { komma, timeOfDayLabel } from "../lib/uiHelpers";
 import CijferTegels from "./shared/CijferTegels";
 import WorkoutLogEditor from "./WorkoutLogEditor";
+import KrachtOverzicht from "./KrachtOverzicht";
 import AnalyseTab from "./AnalyseTab";
 import WeightTab from "./WeightTab";
 import WellnessTab from "./WellnessTab";
@@ -18,7 +19,7 @@ import { AS, kleurVan, KLEUR, RASTER, TOOLTIP } from "../lib/kleuren";
 
 const ONDERTITEL = {
   week: "je week op een rij",
-  kracht: "per oefening", cardio: "al je sessies", belasting: "fitness en vermoeidheid",
+  kracht: "je week en je oefeningen", cardio: "al je sessies", belasting: "fitness en vermoeidheid",
   analyse: "wat je kunt", gewicht: "je lichaam", herstel: "slaap en hartslag",
 };
 
@@ -38,22 +39,21 @@ const metPlus = (n) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${komma(Math.abs(n))}
 function HerstelOpbouw({ herstel, onHerstel }) {
   if (!herstel) return <p className="tc-import-help">Herstel telt nog niet mee: daarvoor zijn minstens acht nachten nodig, met een meting van gisteren of vannacht.</p>;
   const toon = (o, v) => (o.id === "slaap" ? minutenAlsDuur(v) : `${v} ${o.eenheid}`);
+  const vannacht = herstel.onderdelen.every((o) => o.datum === todayStr());
   const som = herstel.onderdelen.reduce((s, o) => s + o.punten, 0);
   return (
     <section className="tc-tabel-tegel" aria-label="Opbouw van je herstel">
-      <table className="tc-table">
-        <thead><tr><th>Herstel</th><th>Laatste nachten</th><th>Normaal</th><th>Punten</th></tr></thead>
+      <table className="tc-table tc-table-smal">
+        <thead><tr><th /><th>{vannacht ? "Vannacht" : "Laatste nacht"}</th><th>3 nachten</th><th>Normaal</th><th>Punten</th></tr></thead>
         <tbody>
           {herstel.onderdelen.map((o) => (
-            <tr key={o.id}><td>{o.naam[0].toUpperCase() + o.naam.slice(1)}</td><td className="tc-mono">{toon(o, o.gebruikt)}</td><td className="tc-mono">{toon(o, o.normaal)}</td><td className="tc-mono">{metPlus(o.punten)}</td></tr>
+            <tr key={o.id}><td>{o.naam[0].toUpperCase() + o.naam.slice(1)}</td><td className="tc-mono">{toon(o, o.laatste)}</td><td className="tc-mono">{toon(o, o.drie)}</td><td className="tc-mono">{toon(o, o.normaal)}</td><td className="tc-mono">{metPlus(o.punten)}</td></tr>
           ))}
-          <tr><td><strong>Samen</strong></td><td /><td /><td className="tc-mono"><strong>{metPlus(herstel.punten)}</strong></td></tr>
+          <tr><td><strong>Samen</strong></td><td /><td /><td /><td className="tc-mono"><strong>{metPlus(herstel.punten)}</strong></td></tr>
         </tbody>
       </table>
       <p className="tc-import-help">
-        Vannacht telt voor de helft, het gemiddelde van je laatste drie nachten voor de andere helft. Kleine verschillen
-        met normaal geven geen punten. {som !== herstel.punten ? `Opgeteld is het ${metPlus(som)}, maar herstel` : "Herstel"} geeft
-        hooguit +5 en trekt hooguit 20 af.{" "}
+        {som !== herstel.punten && `Opgeteld is het ${metPlus(som)}, maar herstel geeft hooguit +5 en trekt hooguit 20 af. `}
         <button className="tc-link-btn" onClick={onHerstel}>Bekijk je nachten</button>
       </p>
     </section>
@@ -113,6 +113,7 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
     return Array.from(names);
   }, [schema, workoutLogs]);
   const [selectedEx, setSelectedEx] = useState(allExerciseNames[0] || "");
+  const verloop = useRef(null);
 
   useEffect(() => {
     if (!selectedEx && allExerciseNames.length) setSelectedEx(allExerciseNames[0]);
@@ -124,10 +125,12 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
       .map((l) => {
         const ex = l.exercises.find((e) => e.name === selectedEx);
         const maxWeight = Math.max(...ex.sets.map((s) => s.weight));
-        return { date: l.date, label: formatDateNL(l.date), maxWeight };
+        return { date: l.date, label: formatDateNL(l.date), maxWeight, herhalingen: Math.max(...ex.sets.map((s) => s.reps || 0)) };
       })
       .sort((a, b) => (a.date > b.date ? 1 : -1));
   }, [workoutLogs, selectedEx]);
+  // Zonder gewicht (plank, pull-up) is een lijn op 0 kg leeg; dan zeggen de herhalingen iets.
+  const inHerhalingen = exChartData.length > 0 && exChartData.every((d) => !d.maxWeight);
 
   // Een wandeling van 5 km na een rit van 60 km leek in één lijn op een inzinking.
   // Elke sport heeft daarom zijn eigen lijn, en je kunt er één uitkiezen.
@@ -149,20 +152,8 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
     ? trainingLoadSeries.slice(-90).map((d) => ({ ...d, label: korteDatum(d.date) }))
     : null;
 
-  // Strength load lives on its own scale (sRPE, not TSS) and so gets its own
-  // chart rather than a second line on the PMC — mixing the two units would
-  // suggest a relationship the numbers don't have.
-  const weeklyStrengthLoad = useMemo(() => computeWeeklyStrengthLoad(workoutLogs, 12), [workoutLogs]);
-  const thisWeekSRpe = weeklyStrengthLoad?.at(-1) || null;
-  const prevWeekSRpe = weeklyStrengthLoad?.at(-2) || null;
-  // Nog niets gedaan deze week is geen daling van 100%, maar een week die loopt.
-  const sRpeChangePct =
-    thisWeekSRpe?.sRpe > 0 && prevWeekSRpe?.sRpe > 0
-      ? Math.round(((thisWeekSRpe.sRpe - prevWeekSRpe.sRpe) / prevWeekSRpe.sRpe) * 100)
-      : null;
-  // Sessions logged without RPE/duration are invisible in the load numbers;
-  // say so explicitly rather than letting them read as rest.
-  const unratedSessions = workoutLogs.filter((l) => computeSessionRpe(l) === null).length;
+  // Zonder duur of RPE is er geen belasting te berekenen; dat moet je kunnen zien.
+  const zonderRpe = workoutLogs.filter((l) => computeSessionRpe(l) === null).length;
 
   const editingLog = editingLogId ? workoutLogs.find((l) => l.id === editingLogId) : null;
 
@@ -187,7 +178,14 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
             <div className="tc-empty"><p>Nog geen krachtdata gelogd.</p></div>
           ) : (
             <>
-              <select className="tc-input tc-select-inline" value={selectedEx} onChange={(e) => setSelectedEx(e.target.value)}>
+              {workoutLogs.length > 0 && (
+                <KrachtOverzicht workoutLogs={workoutLogs} gekozen={selectedEx} onKies={(naam) => {
+                  setSelectedEx(naam);
+                  verloop.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+                }} />
+              )}
+              <h2 className="tc-section-title" ref={verloop}>Verloop per oefening</h2>
+              <select className="tc-input tc-select-inline" aria-label="Oefening" value={selectedEx} onChange={(e) => setSelectedEx(e.target.value)}>
                 {allExerciseNames.map((n) => <option key={n} value={n}>{n}</option>)}
               </select>
               <div className="tc-duo">
@@ -200,9 +198,10 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
                         niets toe en drukt een opbouw van 80 naar 90 kg plat
                         tot een streep bovenin. Rond de echte waarden schalen
                         laat zien waar het hier om gaat. */}
-                    <YAxis stroke={AS} fontSize={12} unit="kg" domain={["dataMin - 5", "dataMax + 5"]} />
+                    <YAxis stroke={AS} fontSize={12} unit={inHerhalingen ? "×" : "kg"} allowDecimals={!inHerhalingen}
+                      domain={inHerhalingen ? [(min) => Math.max(0, min - 2), "dataMax + 2"] : [(min) => Math.max(0, min - 5), "dataMax + 5"]} />
                     <Tooltip contentStyle={TOOLTIP} />
-                    <Line type="monotone" dataKey="maxWeight" stroke={KLEUR.oranje} strokeWidth={2} dot={{ fill: KLEUR.oranje, r: 3 }} name="Max gewicht (kg)" />
+                    <Line type="monotone" dataKey={inHerhalingen ? "herhalingen" : "maxWeight"} stroke={KLEUR.oranje} strokeWidth={2} dot={{ fill: KLEUR.oranje, r: 3 }} name={inHerhalingen ? "Meeste herhalingen" : "Max gewicht (kg)"} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
@@ -384,9 +383,7 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
       )}
 
       {sub === "belasting" && (
-        <div className="tc-helften">
-          <section>
-          <h2 className="tc-section-title">Fitheid, vermoeidheid en vorm</h2>
+        <>
           {!trainingLoadSeries && !schema.profile?.ftp && !schema.profile?.maxHr ? (
             <div className="tc-empty">
               <p>Vul je FTP en/of max. hartslag in bij <button className="tc-link-btn" onClick={() => setSub("analyse")}>Zones en FTP</button> om trainingsbelasting (TSS/CTL/ATL) te berekenen.</p>
@@ -395,19 +392,20 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
             <div className="tc-empty"><p>Nog geen trainingen om belasting uit te berekenen.</p></div>
           ) : (
             <>
-              <p className="tc-sub">
-                Vorm = fitheid − vermoeidheid + herstel. Fitheid en vermoeidheid komen uit al je trainingen: cardio telt als TSS,
-                kracht als uren × RPE × 10. Herstel komt uit je nachten.
-              </p>
-              {/* Zelfde kleuren als de lijnen eronder; onder de -10 wordt vorm rood. */}
+              {/* Van links naar rechts een som, in de kleuren van de lijnen eronder; onder de -10 wordt vorm rood. */}
               <CijferTegels tegels={[
                 { kleur: "paars", titel: "Fitheid", waarde: komma(vorm.ctl), tekst: "gemiddelde van 42 dagen" },
-                { kleur: "teal", titel: "Vermoeidheid", waarde: komma(vorm.atl), tekst: "gemiddelde van 7 dagen" },
-                { kleur: vorm.totaal < -10 ? "rood" : "oranje", titel: "Vorm",
-                  waarde: metPlus(vorm.totaal),
-                  tekst: `fitheid min vermoeidheid ${metPlus(vorm.training)}${vorm.herstel ? `, herstel ${metPlus(vorm.herstel.punten)}` : ""}` },
+                { kleur: "teal", titel: "Vermoeidheid", waarde: `−${komma(vorm.atl)}`, tekst: "gemiddelde van 7 dagen" },
+                { kleur: "blauw", titel: "Herstel", waarde: vorm.herstel ? metPlus(vorm.herstel.punten) : "–", tekst: vorm.herstel ? "uit je nachten" : "telt nog niet mee" },
+                { kleur: vorm.totaal < -10 ? "rood" : "oranje", titel: "Vorm", waarde: metPlus(vorm.totaal), tekst: "alles samen" },
               ]} />
-              <HerstelOpbouw herstel={vorm.herstel} onHerstel={() => setSub("herstel")} />
+              <div className="tc-helften">
+                <section>
+                  <h2 className="tc-section-title">Herstel per meting</h2>
+                  <HerstelOpbouw herstel={vorm.herstel} onHerstel={() => setSub("herstel")} />
+                </section>
+                <section>
+                  <h2 className="tc-section-title">Verloop</h2>
               <div className="tc-chart-wrap">
                 <ResponsiveContainer width="100%" height={240}>
                   <LineChart data={recentLoadSeries} margin={{ top: 5, right: 40, left: 0, bottom: 0 }}>
@@ -422,66 +420,27 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
                   </LineChart>
                 </ResponsiveContainer>
               </div>
-              <p className="tc-import-help">
-                De lijn voor vorm toont alleen het trainingsdeel; slaap en herstel tellen mee in het getal van vandaag.
-                Vuistregel: vorm rond 0 = in balans, sterk negatief (onder -20/-30) = hoog vermoeidheidsrisico, sterk positief = uitgerust/getaperd (goed vóór een wedstrijd, maar te lang te positief kan op detraining wijzen).
-                {!schema.profile?.ftp && schema.profile?.maxHr && " Zonder FTP is dit een schatting op basis van hartslag, minder nauwkeurig dan met vermogensdata."}
-              </p>
-            </>
-          )}
-
-          </section>
-
-          <section>
-          <h2 className="tc-section-title">Kracht — weekbelasting (sRPE)</h2>
-          {!weeklyStrengthLoad ? (
-            <div className="tc-empty"><p>Nog geen krachttraining gelogd.</p></div>
-          ) : unratedSessions === workoutLogs.length ? (
-            <div className="tc-empty">
-              <p>
-                Je hebt {workoutLogs.length} krachtsessie{workoutLogs.length === 1 ? "" : "s"} gelogd, maar zonder duur en RPE.
-                Vul die bij het loggen in — of corrigeer ze via het potlood in de Kracht-tab — om je krachtbelasting te zien.
-              </p>
-            </div>
-          ) : (
-            <>
-              <p className="tc-sub">
-                sRPE = duur × RPE, per week opgeteld. Zo zie je je krachtwerk los. In je vorm telt het al mee,
-                omgerekend naar dezelfde punten als een rit.
-              </p>
-              <CijferTegels tegels={[
-                { kleur: "oranje", titel: "Deze week", waarde: thisWeekSRpe.sRpe ?? "–", tekst: "sRPE tot nu toe" },
-                prevWeekSRpe && { kleur: "blauw", titel: "Vorige week", waarde: prevWeekSRpe.sRpe ?? "–", tekst: "sRPE" },
-                sRpeChangePct !== null && { kleur: sRpeChangePct > 30 ? "rood" : "teal", titel: "Verschil",
-                  waarde: `${sRpeChangePct > 0 ? "+" : ""}${sRpeChangePct}`, eenheid: "%", tekst: "met vorige week" },
-              ]} />
-              <div className="tc-chart-wrap">
-                <ResponsiveContainer width="100%" height={220}>
-                  <BarChart data={weeklyStrengthLoad} margin={{ top: 5, right: 40, left: 0, bottom: 0 }}>
-                    <CartesianGrid stroke={RASTER} strokeDasharray="3 3" />
-                    <XAxis dataKey="label" stroke={AS} fontSize={11} />
-                    <YAxis stroke={AS} fontSize={12} />
-                    <Tooltip
-                      contentStyle={TOOLTIP}
-                      formatter={(value, name, entry) => [
-                        `${value} sRPE (${entry.payload.sessionsRated} van ${entry.payload.sessions} sessies beoordeeld)`,
-                        "Weekbelasting",
-                      ]}
-                      labelFormatter={(label) => `Week van ${label}`}
-                    />
-                    <Bar dataKey="sRpe" fill={KLEUR.oranje} name="Weekbelasting (sRPE)" radius={[3, 3, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
+                </section>
               </div>
-              <p className="tc-import-help">
-                Vuistregel: een stijging van meer dan ongeveer 30% ten opzichte van de week ervoor is een flinke sprong —
-                nuttig als je bewust opbouwt, maar reden om cardio die week wat rustiger te plannen.
-                {unratedSessions > 0 && ` ${unratedSessions} sessie${unratedSessions === 1 ? "" : "s"} zonder duur of RPE ${unratedSessions === 1 ? "telt" : "tellen"} hier niet in mee.`}
-              </p>
+              <details className="tc-import-help">
+                <summary>Hoe wordt dit berekend?</summary>
+                <p>
+                  Fitheid en vermoeidheid komen uit al je trainingen: cardio telt als TSS, kracht als uren × RPE × 10.
+                  {zonderRpe > 0 && ` ${zonderRpe} krachttraining${zonderRpe === 1 ? "" : "en"} zonder duur of RPE ${zonderRpe === 1 ? "telt" : "tellen"} niet mee.`}
+                  {!schema.profile?.ftp && schema.profile?.maxHr && " Zonder FTP is dit een schatting op basis van hartslag, minder nauwkeurig dan met vermogensdata."}
+                </p>
+                <p>
+                  Voor herstel telt de laatste nacht voor de helft en het gemiddelde van je laatste drie nachten voor de andere helft.
+                  Kleine verschillen met normaal geven geen punten. Herstel geeft hooguit +5 en trekt hooguit 20 af.
+                </p>
+                <p>
+                  Vorm rond 0 is in balans, onder −20 loop je risico op overbelasting en ruim boven 0 ben je uitgerust.
+                  De lijn voor vorm toont alleen het trainingsdeel, zonder herstel.
+                </p>
+              </details>
             </>
           )}
-          </section>
-        </div>
+        </>
       )}
 
       {sub === "analyse" && <AnalyseTab embedded schema={schema} setSchema={setSchema} schemaBewaard={schemaBewaard} />}

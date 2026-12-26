@@ -795,26 +795,13 @@ describe("Blokplan in de planner", () => {
 describe("Opbouw van het herstel in je vorm", () => {
   it("laat per meting zien waar de punten vandaan komen", async () => {
     const dag = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString("sv-SE"); };
-    const nachten = Array.from({ length: 20 }, (_, i) => ({ date: dag(i), sleepMinutes: 440, sleepingHr: i < 3 ? 50 : 55 }));
+    const nachten = Array.from({ length: 20 }, (_, i) => ({ date: dag(i), sleepMinutes: 440, sleepingHr: i === 0 ? 47 : i < 3 ? 50 : 55 }));
     vi.spyOn(api, "getWellnessLogs").mockResolvedValue(nachten);
     render(<GeschiedenisTab schema={{ days: [], cardioDays: [], profile: { maxHr: 190 } }} cardioLogs={[]} weightLogs={[]}
       workoutLogs={[{ id: "w1", date: dag(1), durationMin: 60, rpe: 6, exercises: [] }]} sub="belasting" onSubChange={() => {}} />);
     const opbouw = await screen.findByRole("region", { name: "Opbouw van je herstel" });
-    expect(opbouw).toHaveTextContent("Slaap7u207u200");
-    expect(opbouw).toHaveTextContent(/Nachthartslag50 bpm54 bpm\+\d/);
-  });
-});
-
-describe("Krachtbelasting per week", () => {
-  it("laat een week zonder training niet weg", () => {
-    const d = new Date();
-    d.setDate(d.getDate() - 21);
-    const datum = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    render(<GeschiedenisTab schema={{ days: [], cardioDays: [], profile: {} }} cardioLogs={[]} weightLogs={[]}
-      workoutLogs={[{ id: "w1", date: datum, durationMin: 71, rpe: 10, exercises: [] }]} sub="belasting" onSubChange={() => {}} />);
-    expect(screen.getByText("Deze week").parentElement).toHaveTextContent("0sRPE tot nu toe");
-    expect(screen.getByText("Vorige week").parentElement).toHaveTextContent("0sRPE");
-    expect(screen.queryByText("Verschil")).not.toBeInTheDocument();
+    expect(opbouw).toHaveTextContent("Slaap7u207u207u200");
+    expect(opbouw).toHaveTextContent(/Vannacht3 nachten.*Nachthartslag47 bpm49 bpm54 bpm\+\d/);
   });
 });
 
@@ -972,5 +959,21 @@ describe("Model van de coach", () => {
 
     fireEvent.change(keuze, { target: { value: "" } });
     await waitFor(() => expect(bewaar).toHaveBeenLastCalledWith(null));
+  });
+});
+
+describe("Voortgang, Kracht", () => {
+  it("toont je oefeningen met het verschil sinds vier weken, en opent het verloop", async () => {
+    vi.spyOn(api, "getWellnessLogs").mockResolvedValue([]);
+    const dag = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString("sv-SE"); };
+    const log = (id, n, squat, extra = []) => ({ id, date: dag(n), durationMin: 60, rpe: 5, exercises: [{ name: "Squat", sets: [{ weight: squat, reps: 6 }] }, ...extra] });
+    render(<GeschiedenisTab schema={{ days: [], cardioDays: [], profile: {} }} cardioLogs={[]} weightLogs={[]}
+      workoutLogs={[log("a", 0, 90, [{ name: "Plank", sets: [{ weight: 0, reps: 40 }] }]), log("b", 7, 87.5), log("c", 35, 80)]} sub="kracht" onSubChange={() => {}} />);
+    const lijst = screen.getByRole("region", { name: "Je oefeningen" });
+    expect(lijst).toHaveTextContent(/90 kg × 6\+10 kgsinds/);
+    expect(lijst).toHaveTextContent("40 herh.eerste keer");
+    expect(screen.getByText("Belasting", { selector: ".tc-tile-title" }).parentElement).toHaveTextContent(/300deze week, normaal \d+/);
+    fireEvent.click(screen.getByRole("button", { name: "Plank" }));
+    expect(screen.getByRole("combobox", { name: "Oefening" })).toHaveValue("Plank");
   });
 });
