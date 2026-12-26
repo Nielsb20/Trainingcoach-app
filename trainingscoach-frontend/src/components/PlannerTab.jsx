@@ -25,6 +25,7 @@ const DAGEN_PER_KOLOM = 7;
 
 const isRustdag = (day) =>
   day.committed.length === 0 && day.proposed.length === 0 && day.strength.length === 0 && day.events.length === 0 &&
+  day.extra.length === 0 &&
   (day.schets || []).length === 0;
 
 const formatDuration = (min) => {
@@ -48,7 +49,7 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
   // achter het menu: dat zijn de handelingen die je zelden doet.
   const [menuId, setMenuId] = useState(null);
   const [fileId, setFileId] = useState(null);
-  // Offset in 2-week blocks from today. The coach happily plans three weeks
+  // Offset in 2-week blocks from this week. The coach happily plans three weeks
   // out, so a fixed window would hide part of its own advice.
   const [blockOffset, setBlockOffset] = useState(0);
   // Reeksen rustdagen staan samengevat; één klik zet ze weer los uit elkaar.
@@ -60,7 +61,9 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
 
   const DAYS_PER_BLOCK = 14;
   const rangeStart = useMemo(() => {
-    const d = new Date(todayStr() + "T00:00:00");
+    // Vanaf maandag en niet vanaf vandaag: anders verdwijnt wat je eerder deze
+    // week deed uit beeld, precies als je vanaf "Ritme van deze week" doorklikt.
+    const d = new Date(maandagVan(todayStr()) + "T00:00:00");
     d.setDate(d.getDate() + blockOffset * DAYS_PER_BLOCK);
     return d;
   }, [blockOffset]);
@@ -118,6 +121,7 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
 
   const plans = data?.plans || [];
   const strengthSessions = data?.krachttrainingen || [];
+  const extraCardio = data?.extraCardio || [];
   const events = data?.evenementen || [];
   const proposals = plans.filter((p) => p.status === "voorgesteld");
   // Trainingen die zijn blijven staan uit advies dat je inmiddels vervangen
@@ -126,7 +130,7 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
   const stale = plans.filter((p) => p.verouderd);
   const committed = plans.filter((p) => p.status !== "voorgesteld" && p.status !== "afgewezen");
 
-  // Two weeks from today, so "what's coming" is always visible even on a
+  // This week and the next, so "what's coming" is always visible even on a
   // Sunday evening when this week is done.
   const days = useMemo(() => {
     const out = [];
@@ -141,6 +145,7 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
         committed: committed.filter((p) => p.date === iso),
         proposed: proposals.filter((p) => p.date === iso),
         strength: strengthSessions.filter((s) => s.date === iso),
+        extra: extraCardio.filter((c) => c.date === iso),
         events: events.filter((e) => e.date === iso),
       });
     }
@@ -158,7 +163,7 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
         : (week.dagen || []).filter((d) => d.datum === day.date && !echt.includes(d.discipline));
     }
     return out;
-  }, [committed, proposals, strengthSessions, events, rangeStart, blokWeken]);
+  }, [committed, proposals, strengthSessions, extraCardio, events, rangeStart, blokWeken]);
 
   /**
    * Waar zitten de aaneengesloten rustdagen?
@@ -208,7 +213,7 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
 
   return (
     <div>
-      <h1 className="tc-title">Planning <em>{blockOffset === 0 ? "de komende twee weken" : `vanaf ${formatDateNL(isoOf(rangeStart))}`}</em></h1>
+      <h1 className="tc-title">Planning <em>{blockOffset === 0 ? "deze en volgende week" : `vanaf ${formatDateNL(isoOf(rangeStart))}`}</em></h1>
       <p className="tc-sub">
         Uitgevoerde sessies worden vanzelf afgevinkt zodra ze binnenkomen.
       </p>
@@ -305,7 +310,7 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
       <div className="tc-actionbar" style={{ marginBottom: 14 }}>
         <button className="tc-btn tc-btn-ghost tc-btn-sm" disabled={busy}
           onClick={() => act(async () => {
-            const r = await api.fillPlanFromSchema(isoOf(rangeStart), isoOf(rangeEnd));
+            const r = await api.fillPlanFromSchema(blockOffset === 0 ? todayStr() : isoOf(rangeStart), isoOf(rangeEnd));
             const parts = [];
             if (r.aangemaakt > 0) parts.push(`${r.aangemaakt} sessies toegevoegd (${r.kracht} kracht, ${r.cardio} cardio)`);
             if (r.bijgewerkt > 0) parts.push(`${r.bijgewerkt} omschrijving(en) bijgewerkt met je oefeningen`);
@@ -453,6 +458,22 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
                         {s.rpe ? ` · RPE ${s.rpe}` : ""}
                       </span>
                       <button className="tc-btn tc-btn-ghost tc-btn-sm tc-planner-analyse" onClick={() => onOpenKracht?.(s.id)}>
+                        Bekijk analyse
+                      </button>
+                    </div>
+                  </div>
+                ))}
+
+                {day.extra.map((c) => (
+                  <div className="tc-planner-session tc-planner-cardio" key={c.id}>
+                    <Activity size={16} style={{ color: "var(--cardio)", flexShrink: 0 }} />
+                    <div className="tc-gpxbatch-info">
+                      <span className="tc-planner-type">{c.type || "Cardio"} <span className="tc-planner-moment">extra</span></span>
+                      <span className="tc-event-notes">
+                        {["gedaan", c.distanceKm && `${c.distanceKm} km`, formatDuration(c.durationMin), c.avgHr && `gem. ${c.avgHr} bpm`]
+                          .filter(Boolean).join(" · ")}
+                      </span>
+                      <button className="tc-btn tc-btn-ghost tc-btn-sm tc-planner-analyse" onClick={() => onOpenSession?.(c.id)}>
                         Bekijk analyse
                       </button>
                     </div>

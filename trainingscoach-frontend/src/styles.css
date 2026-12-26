@@ -362,6 +362,7 @@ html, body, #root {
 
 /* Logged strength sessions in the week view: same row shape as cardio, but
    the strength accent so the two are distinguishable at a glance. */
+.tc-planner-cardio { border-left: 3px solid var(--cardio); }
 .tc-planner-strength { border-left: 3px solid var(--strength); }
 
 /* Planner navigation: the coach plans further ahead than one screen holds. */
@@ -777,6 +778,8 @@ button.tc-tile:hover { filter:brightness(1.08); }
 .tc-vorm-drie > span { background:rgba(255,255,255,.13); border-radius:14px; padding:10px 12px; }
 .tc-vorm-drie strong { display:block; font-size:19px; }
 
+.tc-vorm-drie em { display:block; margin-top:3px; font-size:12px; font-style:normal; color:#d6def3; }
+
 .tc-dash-duo { flex:1; display:grid; gap:16px; }
 .tc-slaap-kop { display:flex; align-items:center; flex-wrap:wrap; gap:6px 16px; }
 .tc-slaap-kop .tc-tile-tekst { flex:1 1 150px; }
@@ -785,12 +788,6 @@ button.tc-tile:hover { filter:brightness(1.08); }
 .tc-fasenamen { display:flex; flex-wrap:wrap; gap:4px 14px; margin-top:8px; font-size:12.5px; }
 .tc-fasenamen > span { display:flex; align-items:center; gap:5px; }
 .tc-fasenamen i { width:9px; height:9px; border-radius:2px; }
-.tc-nachten { display:block; margin-top:auto; }
-.tc-nachten-vlak { position:relative; display:flex; align-items:flex-end; gap:5px; height:60px; }
-.tc-nachten-vlak i { flex:1; border-radius:3px 3px 0 0; background:#5f7fc4; }
-.tc-nachten-vlak i.nu { background:#fff; }
-.tc-nachten-vlak b { position:absolute; left:0; right:0; border-top:2px dashed #ffd2a8; }
-.tc-nachten-as { display:flex; justify-content:space-between; margin-top:5px; font-size:11.5px; color:#d6def3; }
 .tc-oefeningen { flex:1; display:flex; flex-direction:column; justify-content:space-evenly; gap:7px; font-size:13.5px; }
 .tc-oefeningen > span { display:grid; grid-template-columns:minmax(0,1fr) auto 78px; gap:12px; }
 .tc-oefeningen > span > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

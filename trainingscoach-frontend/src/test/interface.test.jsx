@@ -806,21 +806,21 @@ describe("Krachtbelasting per week", () => {
 });
 
 describe("Rustdagen in de planner", () => {
-  // De planner toont veertien dagen vanaf vandaag, dus de testdata loopt mee
+  // De planner toont veertien dagen vanaf maandag, dus de testdata loopt mee
   // met de klok in plaats van met vaste datums.
   const overDagen = (n) => {
     const d = new Date();
-    d.setDate(d.getDate() + n);
-    return d.toISOString().slice(0, 10);
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + n);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   };
   const rit = (n) => ({
     id: `p${n}`, date: overDagen(n), type: "Fietsen", description: "2u duurrit",
     status: "gepland", discipline: "cardio", locked: false,
   });
 
-  function mockPlanning(plans) {
+  function mockPlanning(plans, extraCardio = []) {
     vi.spyOn(api, "getPlannedRange").mockResolvedValue({
-      plans, krachttrainingen: [], evenementen: [],
+      plans, krachttrainingen: [], extraCardio, evenementen: [],
       samenvatting: { opvolgingPercentage: null },
       volgendEvenement: null,
     });
@@ -839,6 +839,15 @@ describe("Rustdagen in de planner", () => {
     fireEvent.click(samenvattingen[0]);
     expect(screen.getAllByText("rustdag")).toHaveLength(12);
     expect(screen.getByRole("button", { name: "Rustdagen weer samenvatten" })).toBeInTheDocument();
+  });
+
+  it("toont een extra wandeling op zijn dag, met de analyse erachter", async () => {
+    mockPlanning([rit(0)], [{ id: "w1", date: overDagen(0), type: "Wandelen", durationMin: 44, distanceKm: 3.5, avgHr: 98 }]);
+    const open = vi.fn();
+    render(<PlannerTab onOpenSession={open} />);
+    expect(await screen.findByText("gedaan · 3.5 km · 44m · gem. 98 bpm")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Bekijk analyse" }));
+    expect(open).toHaveBeenCalledWith("w1");
   });
 
   it("laat een losse rustdag gewoon staan", async () => {
