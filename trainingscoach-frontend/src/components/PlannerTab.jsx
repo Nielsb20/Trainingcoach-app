@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, Fragment } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Check, X, Clock, Plus, Trash2, Loader2, Lock, Unlock, ArrowRight, Dumbbell, Activity, ChevronLeft, ChevronRight, CalendarPlus, Flag, CalendarClock, Trophy, Moon, MoreVertical, FileDown, SkipForward, RotateCcw, Palmtree } from "lucide-react";
 import * as api from "../api/client";
 import CollapsibleCard from "./shared/CollapsibleCard";
@@ -28,6 +28,27 @@ const isRustdag = (day) =>
   day.extra.length === 0 &&
   (day.schets || []).length === 0;
 
+const kortDatum = (iso) => formatDateNL(iso).replace(/ \d{4}$/, "");
+
+/** De naam van een week, gezien vanaf nu. */
+function weekNaam(maandag) {
+  const dagen = Math.round((new Date(maandag) - new Date(maandagVan(todayStr()))) / 86400000);
+  return { "-7": "Vorige week", 0: "Deze week", 7: "Volgende week" }[dagen] || `Week van ${kortDatum(maandag)}`;
+}
+
+/** Of de twee weken naast elkaar staan; dezelfde grens als in styles.css. */
+function useTweeWeken() {
+  const vraag = useMemo(() => window.matchMedia?.("(min-width: 1101px)"), []);
+  const [breed, setBreed] = useState(!!vraag?.matches);
+  useEffect(() => {
+    if (!vraag) return undefined;
+    const bij = () => setBreed(vraag.matches);
+    vraag.addEventListener("change", bij);
+    return () => vraag.removeEventListener("change", bij);
+  }, [vraag]);
+  return breed;
+}
+
 const formatDuration = (min) => {
   if (!min) return "";
   const h = Math.floor(min / 60);
@@ -54,6 +75,12 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
   const [blockOffset, setBlockOffset] = useState(0);
   // Reeksen rustdagen staan samengevat; één klik zet ze weer los uit elkaar.
   const [rustUitgeklapt, setRustUitgeklapt] = useState(false);
+  // Naast elkaar hoort maandag tegenover maandag te staan. Dan krijgt elke dag
+  // zijn eigen regel en valt er niets samen te vatten.
+  const tweeWeken = useTweeWeken();
+  const rustLos = rustUitgeklapt || tweeWeken;
+  // Op een breed scherm staat een training op één regel; deze staat open.
+  const [openId, setOpenId] = useState(null);
   // De lange lijn van de coach; elke week ervan staat als kop in de lijst.
   const [blokplan, setBlokplan] = useState(null);
   const [vooruit, setVooruit] = useState(null);
@@ -344,15 +371,12 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
         {[0, DAGEN_PER_KOLOM].map((start) => (
         <section className="tc-planner-kolom" key={start}
           aria-label={`${formatDateNL(days[start].date)} tot en met ${formatDateNL(days[start + DAGEN_PER_KOLOM - 1].date)}`}>
-        {days.slice(start, start + DAGEN_PER_KOLOM).map((day, i) => {
-          const index = start + i;
-          // Boven de eerste dag van elke week in beeld: wat het blokplan voor
-          // die week wil. Het is één planning, de lange lijn staat er gewoon in.
-          const weekVan = maandagVan(day.date);
-          const kop = (index === 0 || day.weekday === "Maandag") && blokWeken.get(weekVan);
-          const metKop = (el) => (kop
-            ? <Fragment key={day.date}><WeekKop week={kop} huidig={weekVan === maandagVan(todayStr())} />{el}</Fragment>
-            : el);
+          <div className="tc-planner-weekkop">
+            <h2>{weekNaam(days[start].date)} <span>{kortDatum(days[start].date)} t/m {kortDatum(days[start + DAGEN_PER_KOLOM - 1].date)}</span></h2>
+            {/* Wat het blokplan voor deze week wil: één planning, de lange lijn staat er gewoon in. */}
+            {blokWeken.has(days[start].date) && <WeekKop week={blokWeken.get(days[start].date)} huidig={days[start].date === maandagVan(todayStr())} />}
+          </div>
+        {days.slice(start, start + DAGEN_PER_KOLOM).map((day) => {
           const empty = isRustdag(day);
           // Een reeks lege dagen wordt één regel. Twee weken vooruit kijken
           // levert al gauw tien "rustdag"-regels op, en dan staat de vorm van
@@ -360,11 +384,11 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
           // anderhalf scherm uitgesmeerd. Losse rustdagen blijven wél staan:
           // die zijn onderdeel van het ritme, geen opvulling.
           const reeks = rustReeksen.get(day.date);
-          if (empty && !rustUitgeklapt && rustVerborgen.has(day.date)) {
+          if (empty && !rustLos && rustVerborgen.has(day.date)) {
             return null; // zit in de reeks die hierboven al is samengevat
           }
-          if (empty && !rustUitgeklapt && reeks) {
-            return metKop(
+          if (empty && !rustLos && reeks) {
+            return (
               <button
                 className="tc-planner-day tc-planner-rust"
                 key={day.date}
@@ -379,11 +403,11 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
               </button>
             );
           }
-          return metKop(
+          return (
             <div className={"tc-planner-day" + (day.isToday ? " tc-planner-today" : "")} key={day.date}>
               <div className="tc-planner-daylabel">
                 <span className="tc-planner-weekday">{day.weekday}</span>
-                <span className="tc-planner-date">{formatDateNL(day.date)}</span>
+                <span className="tc-planner-date">{kortDatum(day.date)}</span>
                 {day.isToday && <span className="tc-hint-badge tc-badge-strength">vandaag</span>}
                 {pauzes.some((p) => p.van <= day.date && p.tot >= day.date) && <span className="tc-hint-badge tc-badge-event">pauze</span>}
                 {vormOpDag.has(day.date) && !empty && (
@@ -430,7 +454,7 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
                             {e.sessie.avgHr ? `${e.sessie.avgHr}/${e.sessie.maxHr || "–"} bpm` : ""}
                             {e.sessie.avgPower ? ` · ${e.sessie.avgPower} W${e.sessie.normalizedPower ? ` (NP ${e.sessie.normalizedPower})` : ""}` : ""}
                           </span>
-                          <button className="tc-btn tc-btn-ghost tc-btn-sm" style={{ marginTop: 6, alignSelf: "flex-start" }}
+                          <button className="tc-btn tc-btn-ghost tc-btn-sm tc-planner-analyse"
                             onClick={() => onOpenSession && onOpenSession(e.sessie.id)}>
                             Bekijk de rit
                           </button>
@@ -447,10 +471,10 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
                 ))}
 
                 {day.strength.map((s) => (
-                  <div className="tc-planner-session tc-planner-strength" key={s.id}>
-                    <Dumbbell size={16} style={{ color: "var(--strength)", flexShrink: 0 }} />
+                  <div className="tc-planner-session tc-disc-kracht tc-status-gedaan" key={s.id}>
+                    <StatusIcon status="gedaan" />
                     <div className="tc-gpxbatch-info">
-                      <span className="tc-planner-type">{s.dayName || "Krachttraining"}</span>
+                      <span className="tc-planner-type"><Dumbbell size={12} style={{ marginRight: 5, color: "var(--strength)" }} />{s.dayName || "Krachttraining"}</span>
                       <span className="tc-event-notes">
                         gedaan
                         {s.durationMin ? ` · ${s.durationMin} min` : ""}
@@ -465,10 +489,10 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
                 ))}
 
                 {day.extra.map((c) => (
-                  <div className="tc-planner-session tc-planner-cardio" key={c.id}>
-                    <Activity size={16} style={{ color: "var(--cardio)", flexShrink: 0 }} />
+                  <div className="tc-planner-session tc-disc-cardio tc-status-gedaan" key={c.id}>
+                    <StatusIcon status="gedaan" />
                     <div className="tc-gpxbatch-info">
-                      <span className="tc-planner-type">{c.type || "Cardio"} <span className="tc-planner-moment">extra</span></span>
+                      <span className="tc-planner-type"><Activity size={12} style={{ marginRight: 5, color: "var(--cardio)" }} />{c.type || "Cardio"} <span className="tc-planner-moment">extra</span></span>
                       <span className="tc-event-notes">
                         {["gedaan", c.distanceKm && `${c.distanceKm} km`, formatDuration(c.durationMin), c.avgHr && `gem. ${c.avgHr} bpm`]
                           .filter(Boolean).join(" · ")}
@@ -481,7 +505,11 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
                 ))}
 
                 {day.committed.map((p) => (
-                  <div className={`tc-planner-session tc-disc-${p.discipline === "kracht" ? "kracht" : "cardio"} tc-status-${p.status}${p.inPauze ? " tc-in-pauze" : ""}`} key={p.id}>
+                  <div className={`tc-planner-session tc-disc-${p.discipline === "kracht" ? "kracht" : "cardio"} tc-status-${p.status}${p.inPauze ? " tc-in-pauze" : ""}${[openId, movingId, fileId].includes(p.id) ? " tc-open" : ""}`} key={p.id}>
+                    {!p.sessie && (
+                      <button className="tc-planner-meer" aria-expanded={openId === p.id} aria-label={`${p.type}: hele training tonen`}
+                        onClick={() => setOpenId(openId === p.id ? null : p.id)} />
+                    )}
                     <StatusIcon status={p.inPauze ? "pauze" : p.status} />
                     <div className="tc-gpxbatch-info">
                       <span className="tc-planner-type">
@@ -496,7 +524,7 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
                             restant van advies dat je inmiddels hebt vervangen. */}
                         {p.verouderd && <span className="tc-hint-badge tc-badge-warning">ouder advies</span>}
                       </span>
-                      <span className="tc-event-notes">{p.description}</span>
+                      <span className="tc-event-notes" title={p.description}>{p.description}</span>
 
                       {/* Alleen voor een training die nog moet gebeuren: een
                           bestand voor een rit van vorige week maken heeft geen
@@ -693,7 +721,7 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
         </section>
         ))}
       </div>
-      {rustUitgeklapt && rustReeksen.size > 0 && (
+      {rustUitgeklapt && !tweeWeken && rustReeksen.size > 0 && (
         <button className="tc-btn tc-btn-ghost tc-btn-sm" style={{ marginTop: 10 }} onClick={() => setRustUitgeklapt(false)}>
           Rustdagen weer samenvatten
         </button>
