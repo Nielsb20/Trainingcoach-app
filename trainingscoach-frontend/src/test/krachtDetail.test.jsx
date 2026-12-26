@@ -45,7 +45,7 @@ describe("Analyse van een krachttraining", () => {
     render(<GeschiedenisTab schema={{ days: [], profile: {} }} workoutLogs={[log]} cardioLogs={[]} weightLogs={[]} onOpenKracht={open} />);
     fireEvent.click(screen.getByTitle("Deze training bewerken"));
     expect(open).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByText("50×6"));
+    fireEvent.click(screen.getByTitle("Bekijk de analyse"));
     expect(open).toHaveBeenCalledWith("w1");
   });
 });

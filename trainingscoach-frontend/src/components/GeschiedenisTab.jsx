@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef, Fragment } from "react";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
-import { TrendingUp, Search, Pencil, Loader2 } from "lucide-react";
+import { TrendingUp, Search, Loader2 } from "lucide-react";
 import ConfirmDeleteButton from "./shared/ConfirmDeleteButton";
 import { formatDateNL, todayStr, computeAvgSpeedKmh, computeForm, getWeightAtDate, computeSessionRpe, subTypeLabel, surfaceLabel } from "../lib/calculations";
 import { komma, timeOfDayLabel } from "../lib/uiHelpers";
@@ -106,31 +106,6 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
   function seriesOpacity(dataKey) {
     return isolatedSeries === null || isolatedSeries === dataKey ? 1 : 0;
   }
-  const allExerciseNames = useMemo(() => {
-    const names = new Set();
-    schema.days.forEach((d) => d.exercises.forEach((e) => e.name && names.add(e.name)));
-    workoutLogs.forEach((l) => l.exercises.forEach((e) => names.add(e.name)));
-    return Array.from(names);
-  }, [schema, workoutLogs]);
-  const [selectedEx, setSelectedEx] = useState(allExerciseNames[0] || "");
-  const verloop = useRef(null);
-
-  useEffect(() => {
-    if (!selectedEx && allExerciseNames.length) setSelectedEx(allExerciseNames[0]);
-  }, [allExerciseNames]);
-
-  const exChartData = useMemo(() => {
-    return workoutLogs
-      .filter((l) => l.exercises.some((e) => e.name === selectedEx))
-      .map((l) => {
-        const ex = l.exercises.find((e) => e.name === selectedEx);
-        const maxWeight = Math.max(...ex.sets.map((s) => s.weight));
-        return { date: l.date, label: formatDateNL(l.date), maxWeight, herhalingen: Math.max(...ex.sets.map((s) => s.reps || 0)) };
-      })
-      .sort((a, b) => (a.date > b.date ? 1 : -1));
-  }, [workoutLogs, selectedEx]);
-  // Zonder gewicht (plank, pull-up) is een lijn op 0 kg leeg; dan zeggen de herhalingen iets.
-  const inHerhalingen = exChartData.length > 0 && exChartData.every((d) => !d.maxWeight);
 
   // Een wandeling van 5 km na een rit van 60 km leek in één lijn op een inzinking.
   // Elke sport heeft daarom zijn eigen lijn, en je kunt er één uitkiezen.
@@ -174,78 +149,10 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
 
       {sub === "kracht" && (
         <div>
-          {allExerciseNames.length === 0 ? (
+          {workoutLogs.length === 0 ? (
             <div className="tc-empty"><p>Nog geen krachtdata gelogd.</p></div>
           ) : (
-            <>
-              {workoutLogs.length > 0 && (
-                <KrachtOverzicht workoutLogs={workoutLogs} gekozen={selectedEx} onKies={(naam) => {
-                  setSelectedEx(naam);
-                  verloop.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
-                }} />
-              )}
-              <h2 className="tc-section-title" ref={verloop}>Verloop per oefening</h2>
-              <select className="tc-input tc-select-inline" aria-label="Oefening" value={selectedEx} onChange={(e) => setSelectedEx(e.target.value)}>
-                {allExerciseNames.map((n) => <option key={n} value={n}>{n}</option>)}
-              </select>
-              <div className="tc-duo">
-              <div className="tc-chart-wrap">
-                <ResponsiveContainer width="100%" height={280}>
-                  <LineChart data={exChartData} margin={{ top: 5, right: 40, left: 0, bottom: 0 }}>
-                    <CartesianGrid stroke={RASTER} strokeDasharray="3 3" />
-                    <XAxis dataKey="label" stroke={AS} fontSize={12} minTickGap={28} interval="preserveStartEnd" />
-                    {/* Niet vanaf nul: je bankt nooit 0 kg, dus die nul voegt
-                        niets toe en drukt een opbouw van 80 naar 90 kg plat
-                        tot een streep bovenin. Rond de echte waarden schalen
-                        laat zien waar het hier om gaat. */}
-                    <YAxis stroke={AS} fontSize={12} unit={inHerhalingen ? "×" : "kg"} allowDecimals={!inHerhalingen}
-                      domain={inHerhalingen ? [(min) => Math.max(0, min - 2), "dataMax + 2"] : [(min) => Math.max(0, min - 5), "dataMax + 5"]} />
-                    <Tooltip contentStyle={TOOLTIP} />
-                    <Line type="monotone" dataKey={inHerhalingen ? "herhalingen" : "maxWeight"} stroke={KLEUR.oranje} strokeWidth={2} dot={{ fill: KLEUR.oranje, r: 3 }} name={inHerhalingen ? "Meeste herhalingen" : "Max gewicht (kg)"} />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-              <div className="tc-tabel-tegel tc-table-scroll">
-              <table className="tc-table">
-                <thead><tr><th></th><th>Datum</th><th>Moment</th><th>Sets</th><th>Duur</th><th>Gem./Max HR</th><th>RPE</th><th>sRPE</th><th></th></tr></thead>
-                <tbody>
-                  {workoutLogs.filter((l) => l.exercises.some((e) => e.name === selectedEx)).map((l) => {
-                    const ex = l.exercises.find((e) => e.name === selectedEx);
-                    const sRpe = computeSessionRpe(l);
-                    return (
-                      // De hele regel opent de analyse; de knoppen erin doen hun eigen werk.
-                      <tr key={l.id} className="tc-rij-klik"
-                        onClick={(e) => { if (!e.target.closest("button")) onOpenKracht?.(l.id); }}>
-                        {/* Vooraan, zodat hij op een telefoon niet buiten beeld valt. */}
-                        <td>
-                          <button className="tc-icon-btn" title="Analyse en beoordeling" onClick={() => onOpenKracht?.(l.id)}>
-                            <Search size={14} />
-                          </button>
-                          <button className="tc-icon-btn" title="Deze training bewerken"
-                            onClick={() => setEditingLogId(l.id)}>
-                            <Pencil size={14} />
-                          </button>
-                        </td>
-                        <td>{formatDateNL(l.date)}</td>
-                        <td>{l.timeOfDay ? timeOfDayLabel(l.timeOfDay) : "–"}</td>
-                        <td className="tc-mono">{ex.sets.map((s) => `${komma(s.weight)}×${s.reps}`).join(", ")}</td>
-                        <td className="tc-mono">{l.durationMin ? `${l.durationMin} min` : "–"}</td>
-                        <td className="tc-mono">{l.hartslag ? `${l.hartslag.gemiddeld} / ${l.hartslag.max ?? "–"}` : "–"}</td>
-                        <td className="tc-mono">{l.rpe ?? "–"}</td>
-                        <td className="tc-mono">{sRpe ?? "–"}</td>
-                        <td><ConfirmDeleteButton onConfirm={() => deleteWorkoutLog(l.id)} title="Deze training verwijderen" /></td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-              <p className="tc-import-help">
-                Klik op een training voor de analyse, met het verloop van je hartslag en het oordeel van de coach.
-                Met het potlood corrigeer je hem.
-              </p>
-              </div>
-              </div>
-            </>
+            <KrachtOverzicht workoutLogs={workoutLogs} onOpenKracht={onOpenKracht} onBewerk={setEditingLogId} onVerwijder={deleteWorkoutLog} />
           )}
         </div>
       )}
