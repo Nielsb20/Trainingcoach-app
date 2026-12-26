@@ -1039,7 +1039,7 @@ het `pace`-veld werd wel opgeslagen maar nergens gebruikt, en elke hardloopsessi
 terug op de hartslagschatting — terwijl tempo voor een hardloper is wat vermogen voor een
 wielrenner is.
 
-Vul in **Schema → Persoonlijk profiel** je drempeltempo in (het tempo dat je ongeveer een
+Vul in **Voortgang → Zones en FTP** je drempeltempo in (het tempo dat je ongeveer een
 uur volhoudt, in min:sec per km; je 10 km-wedstrijdtempo zit er dicht bij). Daarmee:
 
 - krijg je **tempozones** rond dat drempeltempo, met dezelfde indeling als de

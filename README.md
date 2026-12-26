@@ -189,7 +189,7 @@ bewaar je die ergens anders.
 ## Beveiliging
 
 Zonder wachtwoord kan alles wat deze server kan bereiken je gegevens lezen en
-verwijderen. Stel er een in bij Instellingen → Schema en profiel → Wachtwoord.
+verwijderen. Stel er een in bij Instellingen → Schema en app → Wachtwoord.
 Je vult het één keer per apparaat in. Vergeten? Dan haalt dit het weg:
 
 ```bash

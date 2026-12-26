@@ -59,6 +59,8 @@ export default function App() {
   const [actionError, setActionError] = useState("");
 
   const [schema, setSchema] = useState(EMPTY_SCHEMA);
+  // Telt op na elke opslag, voor schermen waarvan de server het rekenwerk doet.
+  const [schemaBewaard, setSchemaBewaard] = useState(0);
   const [workoutLogs, setWorkoutLogs] = useState([]);
   const [cardioLogs, setCardioLogs] = useState([]);
   const [weightLogs, setWeightLogs] = useState([]);
@@ -93,6 +95,7 @@ export default function App() {
     schemaNogOpslaan.current = null;
     try {
       await api.saveSchema(wacht);
+      setSchemaBewaard((n) => n + 1);
     } catch (err) {
       schemaNogOpslaan.current = schemaNogOpslaan.current || wacht;
       throw new Error("schema opslaan mislukt: " + err.message);
@@ -459,6 +462,8 @@ export default function App() {
         {tab === "voortgang" && (
           <GeschiedenisTab
             schema={schema}
+            setSchema={setSchema}
+            schemaBewaard={schemaBewaard}
             workoutLogs={workoutLogs}
             cardioLogs={cardioLogs}
             weightLogs={weightLogs}
@@ -488,11 +493,11 @@ export default function App() {
         )}
         {tab === "instellingen" && (
           <>
-            <h1 className="tc-title">Instellingen <em>{settingsPage === "schema" ? "schema en profiel" : "waar je naartoe traint"}</em></h1>
+            <h1 className="tc-title">Instellingen <em>{settingsPage === "schema" ? "schema en app" : "waar je naartoe traint"}</em></h1>
             <div className="tc-subtabs" role="tablist" aria-label="Instellingen">
               <button role="tab" aria-selected={settingsPage === "schema"}
                 className={"tc-subtab" + (settingsPage === "schema" ? " active-strength" : "")}
-                onClick={() => setSettingsPage("schema")}>Schema en profiel</button>
+                onClick={() => setSettingsPage("schema")}>Schema en app</button>
               <button role="tab" aria-selected={settingsPage === "evenementen"}
                 className={"tc-subtab" + (settingsPage === "evenementen" ? " active-event" : "")}
                 onClick={() => setSettingsPage("evenementen")}>Evenementen</button>

@@ -855,6 +855,7 @@ button.tc-tile:hover { filter:brightness(1.08); }
    telefoon onder elkaar. */
 .tc-duo { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:16px; align-items:start; }
 .tc-helften { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 24px; align-items:start; }
+.tc-profiel-raster { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr)); gap:24px; align-items:start; }
 .tc-raster, .tc-ex-log-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr)); gap:16px; margin-bottom:16px; }
 .tc-raster > .tc-card, .tc-ex-log-list > .tc-card { margin:0; }
 .tc-indoor-raster { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.5fr); gap:16px 24px; align-items:start; }
