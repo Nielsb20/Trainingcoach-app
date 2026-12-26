@@ -107,10 +107,6 @@ die er niet.
 - **Zwift Click als afstandsbediening:** + zwaarder, B (of −) lichter, A pauze, Y volgend
   blok. Van de Click V2 werkt alleen de rechter; de linker praat pas nadat Zwift hem heeft
   ontgrendeld. Zwift documenteert dit niet, dus een firmware-update kan het breken.
-- **Hartslagband bij kracht:** een band die zijn hartslag uitzendt (zoals de Garmin Cirqa) koppel je
-  bij Loggen → Kracht. Neem je op met een laptop en log je op je telefoon, dan zet de app de
-  opname bij de training van die dag. Op een iPhone kan het alleen met de browser Bluefy en een
-  https-adres; het scherm moet dan aan blijven.
 - **Eén baas tegelijk:** sluit ROUVY, Zwift en andere apps die de trainer besturen.
 
 ## Je schema laten ontwerpen

@@ -3,12 +3,11 @@
 /**
  * krachtHartslag.js — de hartslag van een band of horloge bij krachttraining.
  *
- * Hij komt langs drie wegen: een activiteit die je in Garmin aanzette, wat
- * Garmin de hele dag bijhoudt (zie verwerkDagreeks), of rechtstreeks van de band
- * over bluetooth. Neem je op met hetzelfde apparaat waarop je logt, dan hoort de
- * opname meteen bij die training. Een Garmin-activiteit of een laptop naast het
- * rek weet niet wat je op je telefoon logt; dan wordt bij het lezen gekeken
- * welke training op dat tijdstip was.
+ * Hij komt langs twee wegen: een activiteit die je in Garmin aanzette, of wat
+ * Garmin de hele dag bijhoudt (zie verwerkDagreeks). Een Garmin-activiteit weet
+ * niet wat je op je telefoon logt; bij het lezen wordt gekeken welke training op
+ * dat tijdstip was. Oudere opnames kunnen nog rechtstreeks van een band over
+ * bluetooth komen; die hangen vast aan hun training.
  */
 const { db } = require("../db/db");
 const { buildProfile } = require("./strava");
@@ -54,7 +53,7 @@ const MINIMAAL_METINGEN = 5;
  * De hartslag die Garmin de hele dag bijhoudt, verdeeld over de trainingen
  * waarvan de klok liep. Dit vraagt niets van de sporter: geen koppeling, geen
  * knop op de band. Wel grover, met één meting per twee minuten, dus een
- * Garmin-activiteit of een opname over bluetooth gaat voor.
+ * Garmin-activiteit gaat voor.
  *
  * Nog eens draaien mag. De band levert soms pas later de rest van de training,
  * en dan wordt de opname aangevuld.
