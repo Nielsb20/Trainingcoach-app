@@ -5,6 +5,7 @@ import * as api from "../api/client";
 import CoachOordeel from "./shared/CoachOordeel";
 import Stat from "./shared/Stat";
 import { formatDateNL } from "../lib/calculations";
+import { srpePunten } from "../lib/dashboard";
 import { AS, KLEUR, RASTER, TOOLTIP } from "../lib/kleuren";
 import { komma, setsTekst, timeOfDayLabel } from "../lib/uiHelpers";
 
@@ -79,7 +80,7 @@ function Inhoud({ data, onClose }) {
         <Stat label="Volume" value={berekend.volumeKg ? `${berekend.volumeKg.toLocaleString("nl-NL")} kg` : "–"} unit="gewicht × herhalingen" />
         <Stat label="Hartslag" value={hartslag ? `${hartslag.gemiddeld}/${hartslag.max}` : "–"} unit="gemiddeld/hoogste" />
         <Stat label="RPE" value={sessie.rpe ?? "–"} />
-        <Stat label="Belasting" value={berekend.sRpe ?? "–"} unit="duur × RPE" />
+        <Stat label="Belasting" value={srpePunten(berekend.sRpe) ?? "–"} unit="punten" />
         {berekend.tussenSetsSec && <Stat label="Tussen sets" value={klok(berekend.tussenSetsSec)} unit="gemiddeld, set inbegrepen" />}
       </div>
 

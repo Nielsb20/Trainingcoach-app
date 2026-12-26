@@ -5,7 +5,7 @@ import CijferTegels from "./shared/CijferTegels";
 import ConfirmDeleteButton from "./shared/ConfirmDeleteButton";
 import OefeningDetail from "./OefeningDetail";
 import { computeWeeklyStrengthLoad, todayStr } from "../lib/calculations";
-import { duur, getal, getild, krachtNaam, krachtRegel, maandagVan, oefeningVoortgang, wanneer } from "../lib/dashboard";
+import { duur, getal, getild, krachtNaam, krachtRegel, maandagVan, oefeningVoortgang, srpePunten, wanneer } from "../lib/dashboard";
 import { AS, KLEUR, RASTER, TOOLTIP } from "../lib/kleuren";
 import { datumKort, komma, verschilTekst } from "../lib/uiHelpers";
 
@@ -26,10 +26,10 @@ export default function KrachtOverzicht({ workoutLogs, onOpenKracht, onBewerk, o
   const kilos = week.reduce((s, l) => s + getild(l), 0);
   const trainingen = [...workoutLogs].sort((a, b) => (a.date > b.date ? -1 : 1));
   const laatste = trainingen[0];
-  // Belasting is minuten × RPE; zie computeWeeklyStrengthLoad voor weken zonder RPE.
-  const weken = (computeWeeklyStrengthLoad(workoutLogs, 12) || []).map((w) => ({ ...w, kort: datumKort(w.weekStart) }));
+  // In dezelfde punten als Week en Belasting; zie computeWeeklyStrengthLoad voor weken zonder RPE.
+  const weken = (computeWeeklyStrengthLoad(workoutLogs, 12) || []).map((w) => ({ ...w, punten: srpePunten(w.sRpe), kort: datumKort(w.weekStart) }));
   const ervoor = weken.slice(-5, -1);
-  const normaal = ervoor.length ? Math.round(ervoor.reduce((s, w) => s + (w.sRpe || 0), 0) / ervoor.length) : null;
+  const normaal = ervoor.length ? Math.round(ervoor.reduce((s, w) => s + (w.punten || 0), 0) / ervoor.length) : null;
   const oefeningen = oefeningVoortgang(workoutLogs);
 
   return (
@@ -38,8 +38,8 @@ export default function KrachtOverzicht({ workoutLogs, onOpenKracht, onBewerk, o
         { kleur: "oranje", titel: "Deze week", waarde: week.length, eenheid: week.length === 1 ? "training" : "trainingen",
           tekst: minuten ? `${duur(minuten)} getraind` : week.length ? "zonder duur gelogd" : "nog niets gelogd" },
         { kleur: "paars", titel: "Getild", waarde: getal(kilos), eenheid: "kg", tekst: "deze week, gewicht × herhalingen" },
-        { kleur: "blauw", titel: "Belasting", waarde: weken.at(-1)?.sRpe ?? "–",
-          tekst: normaal === null ? "deze week, minuten × RPE" : `deze week, normaal ${normaal}` },
+        { kleur: "blauw", titel: "Belasting", waarde: weken.at(-1)?.punten ?? "–",
+          tekst: normaal === null ? "punten deze week" : `punten deze week, normaal ${normaal}` },
         { kleur: "teal", titel: "Laatste training", waarde: datumKort(laatste.date), tekst: `${krachtNaam(laatste.dayName)}, ${wanneer(laatste.date, vandaag)}` },
       ]} />
       <div className="tc-helften">
@@ -73,12 +73,12 @@ export default function KrachtOverzicht({ workoutLogs, onOpenKracht, onBewerk, o
                 <YAxis stroke={AS} fontSize={12} />
                 <Tooltip contentStyle={TOOLTIP} labelFormatter={(l) => `Week van ${l}`}
                   formatter={(v, _, x) => [`${v} (${x.payload.sessionsRated} van ${x.payload.sessions} met duur en RPE)`, "Belasting"]} />
-                <Bar dataKey="sRpe" fill={KLEUR.oranje} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="punten" fill={KLEUR.oranje} radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
           <p className="tc-import-help">
-            Belasting is minuten × RPE. Normaal is je gemiddelde van de vier weken ervoor. Trainingen zonder duur of RPE tellen niet mee.
+            Dit zijn dezelfde punten als bij Week en Belasting, maar dan alleen van kracht: uren × RPE × 10. Normaal is je gemiddelde van de vier weken ervoor. Trainingen zonder duur of RPE tellen hier niet mee.
           </p>
           <h2 className="tc-section-title">Laatste trainingen</h2>
           <div className="tc-trainingen">

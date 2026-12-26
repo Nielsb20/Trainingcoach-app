@@ -116,6 +116,12 @@ export function trainingenIn(cardioLogs, workoutLogs, vandaag, dagen) {
 export const getild = (log) =>
   Math.round((log.exercises || []).flatMap((e) => e.sets || []).reduce((s, x) => s + (x.weight || 0) * (x.reps || 0), 0));
 
+/**
+ * sRPE (minuten × RPE) omgerekend naar de punten van je vorm: uren × RPE × 10.
+ * Op het scherm heet overal hetzelfde getal "belasting"; zie computeStrengthLoad.
+ */
+export const srpePunten = (sRpe) => (sRpe == null ? null : Math.round(sRpe / 6));
+
 /** Wat je van een krachttraining wilt weten, op één regel; wat er niet is valt weg. */
 export const krachtRegel = (l) => [
   l.durationMin && `${l.durationMin} min`,
