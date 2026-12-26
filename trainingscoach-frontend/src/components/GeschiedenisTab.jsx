@@ -175,27 +175,29 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
                   </LineChart>
                 </ResponsiveContainer>
               </div>
-              <div className="tc-tabel-tegel">
+              <div className="tc-tabel-tegel tc-table-scroll">
               <table className="tc-table">
-                <thead><tr><th>Datum</th><th>Moment</th><th>Sets</th><th>Duur</th><th>RPE</th><th>sRPE</th><th></th><th></th></tr></thead>
+                <thead><tr><th></th><th>Datum</th><th>Moment</th><th>Sets</th><th>Duur</th><th>Gem./Max HR</th><th>RPE</th><th>sRPE</th><th></th></tr></thead>
                 <tbody>
                   {workoutLogs.filter((l) => l.exercises.some((e) => e.name === selectedEx)).map((l) => {
                     const ex = l.exercises.find((e) => e.name === selectedEx);
                     const sRpe = computeSessionRpe(l);
                     return (
                       <tr key={l.id}>
-                        <td>{formatDateNL(l.date)}</td>
-                        <td>{l.timeOfDay ? timeOfDayLabel(l.timeOfDay) : "–"}</td>
-                        <td className="tc-mono">{ex.sets.map((s) => `${komma(s.weight)}×${s.reps}`).join(", ")}</td>
-                        <td className="tc-mono">{l.durationMin ? `${l.durationMin} min` : "–"}</td>
-                        <td className="tc-mono">{l.rpe ?? "–"}</td>
-                        <td className="tc-mono">{sRpe ?? "–"}</td>
+                        {/* Vooraan, zodat hij op een telefoon niet buiten beeld valt. */}
                         <td>
                           <button className="tc-icon-btn" title="Deze training bewerken"
                             onClick={() => setEditingLogId(l.id)}>
                             <Pencil size={14} />
                           </button>
                         </td>
+                        <td>{formatDateNL(l.date)}</td>
+                        <td>{l.timeOfDay ? timeOfDayLabel(l.timeOfDay) : "–"}</td>
+                        <td className="tc-mono">{ex.sets.map((s) => `${komma(s.weight)}×${s.reps}`).join(", ")}</td>
+                        <td className="tc-mono">{l.durationMin ? `${l.durationMin} min` : "–"}</td>
+                        <td className="tc-mono">{l.hartslag ? `${l.hartslag.gemiddeld} / ${l.hartslag.max ?? "–"}` : "–"}</td>
+                        <td className="tc-mono">{l.rpe ?? "–"}</td>
+                        <td className="tc-mono">{sRpe ?? "–"}</td>
                         <td><ConfirmDeleteButton onConfirm={() => deleteWorkoutLog(l.id)} title="Deze training verwijderen" /></td>
                       </tr>
                     );
@@ -203,7 +205,8 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
                 </tbody>
               </table>
               <p className="tc-import-help">
-                Klik op het potlood om een gelogde training te corrigeren — gewichten, herhalingen, duur, RPE en datum.
+                Klik op het potlood om een gelogde training te bekijken of te corrigeren.
+                Is er een hartslag bekend, van Garmin of van een gekoppelde band, dan zie je daar ook het verloop.
               </p>
               </div>
               </div>

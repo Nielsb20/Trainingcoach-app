@@ -3,6 +3,7 @@
 const express = require("express");
 const { db } = require("../db/db");
 const { validateWorkoutEntry } = require("../lib/validate");
+const { bewaarOpname, hartslagPerTraining, verwerkDagreeks } = require("../lib/krachtHartslag");
 
 const router = express.Router();
 
@@ -16,6 +17,7 @@ function baseFields(row) {
     notes: row.notes,
     rpe: row.rpe,
     durationMin: row.duration_min,
+    startedAt: row.started_at,
   };
 }
 
@@ -70,7 +72,12 @@ function serializeWorkoutLogs(rows) {
     });
   }
 
-  return rows.map((row) => ({ ...baseFields(row), exercises: exercisesByLog.get(row.id) || [] }));
+  const hartslag = hartslagPerTraining();
+  return rows.map((row) => ({
+    ...baseFields(row),
+    hartslag: hartslag.get(row.id) || null,
+    exercises: exercisesByLog.get(row.id) || [],
+  }));
 }
 
 function serializeWorkoutLog(row) {
@@ -83,14 +90,34 @@ router.get("/", (req, res) => {
   res.json(serializeWorkoutLogs(rows));
 });
 
+// POST /api/workout-logs/hartslag  { id, date, timeOfDay, workoutLogId?, metingen: [[sec, bpm]] }
+router.post("/hartslag", (req, res) => {
+  try {
+    bewaarOpname(req.body || {});
+    res.status(201).json({ ok: true });
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.status ? err.message : `Kon de hartslag niet opslaan: ${err.message}` });
+  }
+});
+
+// POST /api/workout-logs/hartslag-dag  { metingen: [[ms, bpm]] }, van scripts/garmin-fetch.py
+router.post("/hartslag-dag", (req, res) => {
+  try {
+    res.json({ trainingen: verwerkDagreeks(req.body?.metingen) });
+  } catch (err) {
+    res.status(500).json({ error: `Kon de hartslag niet verwerken: ${err.message}` });
+  }
+});
+
 // POST /api/workout-logs
 router.post("/", (req, res) => {
   const entry = req.body;
   const insert = db.transaction(() => {
     db.prepare(
-      "INSERT INTO workout_logs (id, date, time_of_day, day_id, day_name, notes, rpe, duration_min) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+      "INSERT INTO workout_logs (id, date, time_of_day, day_id, day_name, notes, rpe, duration_min, started_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
     ).run(entry.id, entry.date, entry.timeOfDay || null, entry.dayId || null, entry.dayName || null,
-          entry.notes || null, entry.rpe ?? null, entry.durationMin ?? null);
+          entry.notes || null, entry.rpe ?? null, entry.durationMin ?? null,
+          Number.isFinite(entry.startedAt) ? entry.startedAt : null);
 
     const insertExercise = db.prepare(
       "INSERT INTO workout_log_exercises (id, workout_log_id, name, sort_order) VALUES (?, ?, ?, ?)"
@@ -196,6 +223,7 @@ router.delete("/:id", (req, res) => {
   const remove = db.transaction(() => {
     db.prepare("UPDATE planned_sessions SET completed_cardio_log_id = NULL, status = 'gepland' WHERE completed_cardio_log_id = ?")
       .run(req.params.id);
+    db.prepare("DELETE FROM kracht_opnames WHERE workout_log_id = ?").run(req.params.id);
     db.prepare("DELETE FROM workout_logs WHERE id = ?").run(req.params.id); // cascades to exercises/sets
   });
   remove();

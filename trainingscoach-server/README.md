@@ -278,6 +278,13 @@ herstelcontext kan de coach alleen naar belasting kijken, niet naar of je die
 belasting aankunt. Onder **Herstel** in de app voer je die gegevens in, en de
 coach vergelijkt ze met je eigen basislijn over de voorgaande drie weken.
 
+Het script haalt ook de hartslag op die je band of horloge de hele dag bijhoudt (één meting per
+twee minuten) en zet die bij krachttrainingen waarvan je in de app de klok hebt gebruikt. Daar is
+geen knop op de band of bluetooth voor nodig. Zet je in Garmin zelf een krachtactiviteit aan (met
+de knop op de band of in Garmin Connect), dan gebruikt de app die: preciezer, en ook zonder klok
+in de app. De app koppelt op tijdstip, of zonder klok op dag en moment. Direct na een training zien? Laat de band eerst
+synchroniseren en draai `npm run garmin -- --days 1`.
+
 ### Handmatig (altijd betrouwbaar)
 
 Vul in wat je hebt. Alleen ingevulde velden worden opgeslagen, dus je kunt een
@@ -372,6 +379,16 @@ Automatisch elke ochtend, via `crontab -e`:
 ```
 0 9 * * * cd ~/Trainingcoach-app/trainingscoach-server && npm run garmin -- --days 3 >> ~/garmin-fetch.log 2>&1
 ```
+
+En om ook een kwartier na een krachttraining op te halen, en met de knop in Instellingen, een
+tweede regel eronder:
+
+```
+* * * * * cd ~/Trainingcoach-app/trainingscoach-server && ./scripts/garmin-venv/bin/python scripts/garmin-fetch.py --days 2 --op-verzoek >> ~/garmin-fetch.log 2>&1
+```
+
+Die vraagt elke minuut aan de app of er iets te doen is en stopt anders meteen, zonder contact met
+Garmin. Hij gebruikt alleen de bewaarde sessie en logt nooit zelf opnieuw in.
 
 Negen uur is bewuster gekozen dan zeven: je horloge synchroniseert de nacht
 meestal pas als je 's ochtends je telefoon oppakt, dus vroeger draaien levert

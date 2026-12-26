@@ -116,6 +116,11 @@ export const getSessionDetail = (id) => request(`/sessions/${id}`);
 export const getSessionFeedback = (id, force = false) =>
   request(`/sessions/${id}/feedback`, { method: "POST", body: JSON.stringify({ force }) });
 
+export const saveKrachtHartslag = (opname) => request("/workout-logs/hartslag", { method: "POST", body: JSON.stringify(opname) });
+
+export const getGarmin = () => request("/garmin");
+export const haalGarminOp = () => request("/garmin/ophalen", { method: "POST" });
+
 /* ------------------------------- automation ----------------------------- */
 
 export const getAutomation = () => request("/automation");

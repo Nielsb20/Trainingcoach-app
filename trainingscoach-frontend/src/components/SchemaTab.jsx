@@ -4,12 +4,13 @@ import { CARDIO_TYPES, TIME_OF_DAY } from "../lib/constants";
 import { WEEKDAYS, todayStr, formatDateNL, computeHrZones, computePowerZones, computePaceZones, formatPace } from "../lib/calculations";
 import { uid } from "../lib/uiHelpers";
 import * as api from "../api/client";
+import GarminPanel from "./GarminPanel";
 import SlotPanel from "./SlotPanel";
 import AutomationPanel from "./AutomationPanel";
 import CoachModelPanel from "./CoachModelPanel";
 import CollapsibleCard from "./shared/CollapsibleCard";
 
-export default function SchemaTab({ schema, setSchema, onRestored, goToCoach }) {
+export default function SchemaTab({ schema, setSchema, onRestored, onOpgehaald, goToCoach }) {
   const [pendingImport, setPendingImport] = useState(null);
   const [importFileError, setImportFileError] = useState("");
   const [restoring, setRestoring] = useState(false);
@@ -632,6 +633,11 @@ export default function SchemaTab({ schema, setSchema, onRestored, goToCoach }) 
       <CoachModelPanel />
       <AutomationPanel />
 
+      </section>
+
+      <section>
+      <h2 className="tc-section-title">Garmin</h2>
+      <GarminPanel onOpgehaald={onOpgehaald} />
       </section>
 
       <section>

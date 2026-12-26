@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-Optional Garmin Connect fetcher — gewicht, rusthartslag, HRV en slaap.
+Optional Garmin Connect fetcher — gewicht, rusthartslag, HRV, slaap en de
+hartslag tijdens krachttraining.
 
 WAAROM PYTHON EN NIET NODE
 --------------------------
@@ -92,7 +93,57 @@ def load_env_file():
 load_env_file()
 
 
+def vraag_app(path, payload):
+    """POST naar de app, zonder uitleg bij fouten: die is aan wie dit aanroept."""
+    sleutel = app_sleutel()
+    req = urllib.request.Request(
+        f"{SERVER_URL}{path}",
+        data=json.dumps(payload).encode(),
+        headers={"Content-Type": "application/json", **({"X-App-Sleutel": sleutel} if sleutel else {})},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return json.loads(resp.read() or "{}")
+
+
+# Pas aan zodra het script echt draait; een test of --dry-run meldt niets.
+_meld_aan_app = False
+
+
+def meld(gelukt, melding):
+    """Laat de app weten hoe het afliep, zodat het in Instellingen staat."""
+    if not _meld_aan_app:
+        return
+    try:
+        vraag_app("/api/garmin/resultaat", {"gelukt": gelukt, "melding": melding})
+    except Exception as err:
+        print(f"  (kon het resultaat niet aan de app melden: {err})")
+
+
+OP_VERZOEK = "--op-verzoek"
+
+
+def moet_ophalen():
+    """Vraagt de app of er iets op te halen valt. Is hij niet bereikbaar, dan niet."""
+    try:
+        return bool(vraag_app("/api/garmin/opdracht", {}).get("ophalen"))
+    except urllib.error.HTTPError as err:
+        print(f"De app weigerde de vraag (HTTP {err.code}).", file=sys.stderr)
+    except Exception:
+        pass  # de app start net opnieuw op; over een minuut weer een kans
+    return False
+
+
+# Vóór het laden van garminconnect: dit draait elke minuut, en die bibliotheek
+# laden kost op een Pi seconden.
+if __name__ == "__main__":
+    if OP_VERZOEK in sys.argv and not moet_ophalen():
+        sys.exit(0)
+    _meld_aan_app = "--dry-run" not in sys.argv
+
+
 def fail(message, hint=None):
+    meld(False, message)
     print(f"FOUT: {message}", file=sys.stderr)
     if hint:
         print(f"      {hint}", file=sys.stderr)
@@ -250,8 +301,13 @@ def is_rate_limited(err):
     return "429" in text or "rate limit" in text or "too many requests" in text
 
 
-def login():
-    """Logs in, reusing cached tokens when possible so we don't hammer Garmin's login."""
+def login(alleen_bewaard=False):
+    """
+    Logs in, reusing cached tokens when possible so we don't hammer Garmin's login.
+
+    Met alleen_bewaard nooit een nieuwe login: op verzoek draait dit vaker op een
+    dag, en juist herhaald inloggen lokt de blokkade van Garmin uit.
+    """
     if not _tokens_look_valid():
         print("Geen bruikbare opgeslagen sessie gevonden; nieuwe login nodig.")
     else:
@@ -264,6 +320,10 @@ def login():
             # Worth reporting: a fresh login is the step that can hit Garmin's
             # rate limiting, so knowing it's coming explains a later failure.
             print(f"Opgeslagen sessie werkte niet ({type(err).__name__}); nieuwe login nodig.")
+
+    if alleen_bewaard:
+        fail("de bewaarde Garmin-sessie werkt niet meer. Draai het script op de server een keer met de "
+             "hand, dan logt het opnieuw in: npm run garmin -- --days 1")
 
     email = os.environ.get("GARMIN_EMAIL")
     password = os.environ.get("GARMIN_PASSWORD")
@@ -622,6 +682,61 @@ def collect(client, day):
     return entry if has_data else None
 
 
+def dagreeks_metingen(dagreeks):
+    """[[tijdstip in ms, bpm], ...] uit de hartslag van een hele dag, zonder de gaten."""
+    if not isinstance(dagreeks, dict):
+        return []
+    return [
+        [s[0], s[1]] for s in dagreeks.get("heartRateValues") or []
+        if isinstance(s, (list, tuple)) and len(s) >= 2
+        and isinstance(s[0], (int, float)) and isinstance(s[1], (int, float)) and s[1] > 0
+    ]
+
+
+def activiteit_metingen(details):
+    """
+    [[tijdstip in ms, bpm], ...] uit de details van een activiteit.
+
+    Garmin geeft een tabel zonder vaste kolommen: metricDescriptors zegt op welke
+    plek de tijd en de hartslag staan, en dat verschilt per soort activiteit.
+    """
+    if not isinstance(details, dict):
+        return []
+    plek = {d.get("key"): d.get("metricsIndex") for d in details.get("metricDescriptors") or []}
+    tijd, hart = plek.get("directTimestamp"), plek.get("directHeartRate")
+    if tijd is None or hart is None:
+        return []
+    uit = []
+    for rij in details.get("activityDetailMetrics") or []:
+        m = rij.get("metrics") or []
+        if len(m) > max(tijd, hart) and m[tijd] and m[hart]:
+            uit.append([m[tijd], m[hart]])
+    return sorted(uit)
+
+
+def collect_kracht(client, start, end):
+    """De krachtactiviteiten die je in Garmin aanzette, met hun hartslag."""
+    activiteiten = safe(lambda: client.get_activities_by_date(start.isoformat(), end.isoformat()), "activiteiten")
+    out = []
+    for act in activiteiten or []:
+        if (act.get("activityType") or {}).get("typeKey") != "strength_training":
+            continue
+        nummer, lokaal = act.get("activityId"), act.get("startTimeLocal") or ""
+        metingen = activiteit_metingen(safe(lambda: client.get_activity_details(nummer), "hartslag van een activiteit"))
+        if len(metingen) < 2 or len(lokaal) < 13:
+            print(f"  (krachtactiviteit van {lokaal or 'onbekende datum'} heeft geen bruikbare hartslag)")
+            continue
+        uur, begin = int(lokaal[11:13]), metingen[0][0]
+        out.append({
+            "id": f"garmin-act-{nummer}",
+            "date": lokaal[:10],
+            "timeOfDay": "ochtend" if uur < 12 else "middag" if uur < 18 else "avond",
+            "startedAt": begin,
+            "metingen": [[round((t - begin) / 1000), bpm] for t, bpm in metingen],
+        })
+    return out
+
+
 def collect_weight(client, start, end):
     """Body composition from an Index scale, if present."""
     data = safe(lambda: client.get_body_composition(start.isoformat(), end.isoformat()), "gewicht")
@@ -646,16 +761,8 @@ def collect_weight(client, start, end):
 
 
 def post(path, payload):
-    sleutel = app_sleutel()
-    req = urllib.request.Request(
-        f"{SERVER_URL}{path}",
-        data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json", **({"X-App-Sleutel": sleutel} if sleutel else {})},
-        method="POST",
-    )
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            return json.loads(resp.read() or "{}")
+        return vraag_app(path, payload)
     except urllib.error.HTTPError as err:
         # The server answered, so "can't reach the server" would be misleading.
         # Show what it actually said — that's what points at the real problem.
@@ -680,9 +787,11 @@ def main():
     parser = argparse.ArgumentParser(description="Haalt Garmin-welzijnsgegevens op en stuurt ze naar Trainingscoach.")
     parser.add_argument("--days", type=int, default=7, help="aantal dagen terug (standaard 7)")
     parser.add_argument("--dry-run", action="store_true", help="alleen tonen, niets versturen")
+    parser.add_argument(OP_VERZOEK, action="store_true",
+                        help="alleen ophalen als de app erom vraagt (voor cron, elke minuut)")
     args = parser.parse_args()
 
-    client = login()
+    client = login(alleen_bewaard=args.op_verzoek)
 
     # Do this before fetching: without it every day-stats call fails with
     # "Display name is not set", and that's not something the user can fix in
@@ -694,17 +803,21 @@ def main():
 
     print(f"\nOphalen van {start} t/m {end}...")
     entries = []
+    hartslag = []
     for offset in range(args.days):
         day = start + timedelta(days=offset)
         print(f"  {day}")
         entry = collect(client, day)
         if entry:
             entries.append(entry)
+        hartslag += dagreeks_metingen(safe(lambda: client.get_heart_rates(day.isoformat()), "hartslag van de dag"))
 
     weights = collect_weight(client, start, end)
+    kracht = collect_kracht(client, start, end)
 
     report_problems()
-    print(f"\nGevonden: {len(entries)} dagen welzijnsdata, {len(weights)} gewichtsmetingen")
+    print(f"\nGevonden: {len(entries)} dagen welzijnsdata, {len(weights)} gewichtsmetingen, {len(hartslag)} hartslagmetingen, "
+          f"{len(kracht)} krachtactiviteiten")
 
     if args.dry_run:
         print(json.dumps({"wellness": entries, "weights": weights}, indent=2))
@@ -713,6 +826,19 @@ def main():
     if entries:
         result = post("/api/wellness/bulk", {"entries": entries})
         print(f"Welzijnsdata verstuurd: {result}")
+
+    # Eerst de activiteiten: die zijn preciezer, en waar er een is slaat de app
+    # de hartslag van de hele dag over.
+    for opname in kracht:
+        try:
+            post("/api/workout-logs/hartslag", opname)
+        except SystemExit:
+            print(f"  (krachtactiviteit van {opname['date']} overgeslagen)")
+
+    # De app zoekt er zelf de krachttrainingen bij waarvan de klok liep.
+    if hartslag:
+        result = post("/api/workout-logs/hartslag-dag", {"metingen": hartslag})
+        print(f"Hartslag gevonden bij {result.get('trainingen', 0)} krachttraining(en).")
 
     sent = 0
     for w in weights:
@@ -726,8 +852,13 @@ def main():
     if weights:
         print(f"{sent} van {len(weights)} gewichtsmetingen verstuurd.")
 
+    meld(True, f"Herstelgegevens van {len(entries)} dag(en), krachtactiviteiten: {len(kracht)}.")
     print("\nKlaar. Klik in de app op 'Ververs gegevens' om ze te zien.")
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as err:
+        meld(False, f"het script liep vast: {err}")
+        raise

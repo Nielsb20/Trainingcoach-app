@@ -199,9 +199,12 @@ export default function App() {
     }
   }
 
-  const addWorkoutLog = (entry) =>
+  // `daarna` is wat bij de training hoort maar hem niet mag tegenhouden, zoals
+  // de hartslag. Vóór het ophalen, zodat die meteen in de lijst staat.
+  const addWorkoutLog = (entry, daarna) =>
     withErrorHandling(async () => {
       await api.createWorkoutLog(entry);
+      await daarna?.();
       setWorkoutLogs(await api.getWorkoutLogs());
     }, "Training opslaan mislukt");
 
@@ -494,7 +497,7 @@ export default function App() {
             </div>
             <div className="tc-embedded">
               {settingsPage === "schema" && (
-                <SchemaTab schema={schema} setSchema={setSchema} onRestored={laadNieuwSchema} goToCoach={() => setTab("coach")} />
+                <SchemaTab schema={schema} setSchema={setSchema} onRestored={laadNieuwSchema} onOpgehaald={loadAll} goToCoach={() => setTab("coach")} />
               )}
               {settingsPage === "evenementen" && (
                 <EventsTab events={events} addEvent={addEvent} updateEvent={updateEvent} deleteEvent={deleteEvent} />

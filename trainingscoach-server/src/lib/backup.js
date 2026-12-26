@@ -41,6 +41,7 @@ const VOOR_HERSTEL_PREFIX = "trainingscoach-voor-herstel-";
 const RUWE_TABELLEN = [
   "planned_sessions", "wellness_logs", "coach_automation", "session_feedback",
   "strava_gear", "strava_imported_activities", "strava_uploads",
+  "kracht_opnames",
 ];
 
 /** Het bestand voor Strava is binair; in JSON gaat het als base64. */
