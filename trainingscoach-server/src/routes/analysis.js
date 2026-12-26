@@ -60,7 +60,8 @@ router.get("/zones", (req, res) => {
   }
 
   const cutoff = new Date();
-  cutoff.setDate(cutoff.getDate() - weeks * 7);
+  // Vanaf een maandag, anders lijkt de eerste week korter dan hij was.
+  cutoff.setDate(cutoff.getDate() - ((cutoff.getDay() + 6) % 7) - (weeks - 1) * 7);
   const cutoffStr = calc.toDateStr(cutoff);
 
   const column = metric === "power" ? "power_histogram_json" : "hr_histogram_json";
@@ -68,7 +69,15 @@ router.get("/zones", (req, res) => {
     .prepare(`SELECT date, ${column} AS hist FROM cardio_logs WHERE date >= ? ORDER BY date`)
     .all(cutoffStr);
 
+  // Elke week krijgt een plek, ook zonder training: een gat in je training moet
+  // je als gat zien en niet als twee weken die op elkaar volgen.
   const byWeek = new Map();
+  for (let i = 0; i < weeks; i++) {
+    const maandag = new Date(cutoff);
+    maandag.setDate(maandag.getDate() + i * 7);
+    const dag = calc.toDateStr(maandag);
+    byWeek.set(isoWeekKey(dag), { week: isoWeekKey(dag), eersteDag: dag, zones: zones.map((z) => ({ zone: z.zone, naam: z.naam, minuten: 0 })) });
+  }
   let sessionsWithData = 0;
 
   rows.forEach((row) => {
@@ -76,11 +85,8 @@ router.get("/zones", (req, res) => {
     sessionsWithData++;
     const hist = JSON.parse(row.hist);
     const inZones = metric === "power" ? calc.timeInPowerZones(hist, zones) : calc.timeInHrZones(hist, zones);
-    const key = isoWeekKey(row.date);
-    if (!byWeek.has(key)) {
-      byWeek.set(key, { week: key, eersteDag: row.date, zones: zones.map((z) => ({ zone: z.zone, naam: z.naam, minuten: 0 })) });
-    }
-    const bucket = byWeek.get(key);
+    const bucket = byWeek.get(isoWeekKey(row.date));
+    if (!bucket) return; // een sessie met een datum in de toekomst
     inZones.forEach((z, i) => {
       bucket.zones[i].minuten += z.minuten;
     });
@@ -95,7 +101,7 @@ router.get("/zones", (req, res) => {
     }));
 
   res.json({
-    available: weken.length > 0,
+    available: sessionsWithData > 0,
     metric,
     zones: zones.map((z) => ({
       zone: z.zone,

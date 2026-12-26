@@ -624,6 +624,11 @@ html, body, #root {
 
 /* Een training in de planning is één titel en één regel; klikken opent de
    analyse, of de hele tekst als hij nog moet gebeuren. */
+/* Kop van een blok op een pagina met meer blokken, met rechts een keuze. */
+.tc-blokkop { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 16px; margin:26px 0 6px; }
+.tc-blokkop h2 { margin:0; font-size:20px; font-weight:600; }
+.tc-blokkop .tc-subtabs { margin:0; }
+
 .tc-planner-knoppen { margin-bottom:14px; }
 .tc-planner-day { align-items:stretch; }
 .tc-planner-daylabel, .tc-planner-empty { align-self:center; }

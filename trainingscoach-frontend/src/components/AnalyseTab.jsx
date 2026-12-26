@@ -6,6 +6,7 @@ import {
 import { Loader2 } from "lucide-react";
 import * as api from "../api/client";
 import ProfielPaneel from "./ProfielPaneel";
+import { formatDateNL } from "../lib/calculations";
 import CijferTegels from "./shared/CijferTegels";
 import { AS, KLEUR, RASTER, TOOLTIP, ZONE_COLORS } from "../lib/kleuren";
 
@@ -27,22 +28,12 @@ function formatMinutes(min) {
  * would just repeat the tab name back at you.
  */
 export default function AnalyseTab({ embedded = false, schema, setSchema, schemaBewaard }) {
-  const [sub, setSub] = useState("zones");
   return (
     <div>
       {!embedded && <h1 className="tc-title">Zones en FTP</h1>}
       <ProfielPaneel schema={schema} setSchema={setSchema} />
-      <div className="tc-subtabs">
-        <button className={"tc-subtab" + (sub === "zones" ? " active-cardio" : "")} onClick={() => setSub("zones")}>
-          Zoneverdeling
-        </button>
-        <button className={"tc-subtab" + (sub === "power" ? " active-event" : "")} onClick={() => setSub("power")}>
-          Vermogenscurve
-        </button>
-      </div>
-
-      {sub === "zones" && <ZoneDistribution versie={schemaBewaard} />}
-      {sub === "power" && <PowerCurve versie={schemaBewaard} />}
+      <PowerCurve versie={schemaBewaard} />
+      <ZoneDistribution versie={schemaBewaard} />
     </div>
   );
 }
@@ -78,19 +69,21 @@ function ZoneDistribution({ versie }) {
 
   return (
     <div>
-      <p className="tc-sub" style={{ marginTop: -8 }}>
-        Hoeveel tijd je per week in elke zone doorbracht. Voor gepolariseerd trainen wil je veel in
-        zone 1–2 en een kleiner deel in zone 4–5, met relatief weinig in het middengebied.
-      </p>
-
-      <div className="tc-subtabs">
-        <button className={"tc-subtab" + (metric === "hr" ? " active-strength" : "")} onClick={() => kies("hr")}>
-          Hartslag
-        </button>
-        <button className={"tc-subtab" + (metric === "power" ? " active-event" : "")} onClick={() => kies("power")}>
-          Vermogen
-        </button>
+      <div className="tc-blokkop">
+        <h2>Tijd per zone</h2>
+        <div className="tc-subtabs">
+          <button className={"tc-subtab" + (metric === "hr" ? " active-strength" : "")} onClick={() => kies("hr")}>
+            Hartslag
+          </button>
+          <button className={"tc-subtab" + (metric === "power" ? " active-event" : "")} onClick={() => kies("power")}>
+            Vermogen
+          </button>
+        </div>
       </div>
+      <p className="tc-sub">
+        Per week, van je laatste twaalf weken. Meestal werkt veel tijd in zone 1 en 2 het best, met een kleiner
+        deel in zone 4 en 5.
+      </p>
 
       {!data.available && (
         <div className="tc-empty">
@@ -109,7 +102,7 @@ function ZoneDistribution({ versie }) {
           <div className="tc-chiprow">
             {data.zones.map((z, i) => (
               <span key={z.zone} className="tc-hint-badge tc-zone-badge" style={{ borderColor: ZONE_COLORS[i] }}>
-                Z{z.zone} {z.naam} · {z.van}{z.tot ? `–${z.tot}` : "+"}
+                Z{z.zone} {z.naam} · {i === 0 ? `tot ${z.tot}` : z.tot ? `${z.van}–${z.tot}` : `${z.van}+`}
               </span>
             ))}
           </div>
@@ -117,16 +110,17 @@ function ZoneDistribution({ versie }) {
           <div className="tc-chart-wrap">
             <ResponsiveContainer width="100%" height={280}>
               <BarChart data={data.weken.map((w) => {
-                const row = { week: w.week.replace(/^\d+-/, "") };
-                w.zones.forEach((z) => { row[`Z${z.zone}`] = z.minuten; });
+                const row = { week: formatDateNL(w.eersteDag).replace(/ \d{4}$/, "") };
+                w.zones.forEach((z) => { row[`Z${z.zone}`] = z.minuten / 60; });
                 return row;
               })}>
                 <CartesianGrid stroke={RASTER} strokeDasharray="3 3" />
                 <XAxis dataKey="week" stroke={AS} fontSize={11} />
-                <YAxis stroke={AS} fontSize={12} unit="m" />
+                <YAxis stroke={AS} fontSize={12} tickFormatter={(u) => `${String(u).replace(".", ",")}u`} />
                 <Tooltip
                   contentStyle={TOOLTIP}
-                  formatter={(value, name) => [formatMinutes(value), name]}
+                  labelFormatter={(dag) => `Week van ${dag}`}
+                  formatter={(value, name) => [formatMinutes(value * 60), name]}
                 />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 {data.zones.map((z, i) => (
@@ -166,7 +160,8 @@ function PowerCurve({ versie }) {
 
   return (
     <div>
-      <p className="tc-sub" style={{ marginTop: -8 }}>
+      <div className="tc-blokkop"><h2>Je vermogen op de fiets</h2></div>
+      <p className="tc-sub">
         Je beste gemiddelde vermogen over elke tijdsduur. De korte kant zegt iets over je sprint, de
         lange kant over je duurvermogen. Ligt de recente lijn onder je aller-tijden lijn, dan heb je
         die inspanning simpelweg nog niet geleverd in deze periode — dat is niet per se vormverlies.
@@ -198,8 +193,8 @@ function PowerCurve({ versie }) {
 
       <div className="tc-duo">
       <div className="tc-chart-wrap">
-        <ResponsiveContainer width="100%" height={280}>
-          <LineChart data={data.punten}>
+        <ResponsiveContainer width="100%" height={380}>
+          <LineChart data={data.punten} margin={{ top: 5, right: 24, bottom: 5, left: 0 }}>
             <CartesianGrid stroke={RASTER} strokeDasharray="3 3" />
             <XAxis dataKey="label" stroke={AS} fontSize={12} />
             <YAxis stroke={AS} fontSize={12} unit="W" />
