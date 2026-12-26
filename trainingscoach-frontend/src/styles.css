@@ -856,8 +856,6 @@ button.tc-tile:hover { filter:brightness(1.08); }
 .tc-profiel-raster { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr)); gap:24px; align-items:start; }
 .tc-raster, .tc-ex-log-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr)); gap:16px; margin-bottom:16px; }
 .tc-raster > .tc-card, .tc-ex-log-list > .tc-card { margin:0; }
-.tc-indoor-raster { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.5fr); gap:16px 24px; align-items:start; }
-.tc-indoor-raster .tc-indoor-kop { margin-top:0; }
 .tc-raster .tc-indoor-training { display:flex; flex-direction:column; }
 .tc-raster .tc-indoor-training .tc-erg-profile { margin-top:auto; }
 .tc-cijfers { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:12px; margin-bottom:16px; }
@@ -867,7 +865,7 @@ button.tc-tile:hover { filter:brightness(1.08); }
 .tc-tabel-tegel .tc-table tbody tr:last-child td { border-bottom:none; }
 .tc-zone-badge { border-left:4px solid; border-radius:6px; background: var(--surface-alt); }
 @media (max-width: 1100px) {
-  .tc-duo, .tc-helften, .tc-indoor-raster { grid-template-columns:minmax(0,1fr); }
+  .tc-duo, .tc-helften { grid-template-columns:minmax(0,1fr); }
 }
 @media (max-width: 760px) {
   .tc-card, .tc-chart-wrap, .tc-feedback-card { border-radius:20px; padding:16px; }

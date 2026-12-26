@@ -48,9 +48,26 @@ export default function IndoorTab({ ftp, cardioLogs, onStart }) {
       <h1 className="tc-title">Indoor training <em>op je slimme trainer</em></h1>
       <p className="tc-sub">Rij in ERG-modus op je slimme trainer: de trainer houdt het vermogen vast, jij trapt.</p>
 
-      <div className="tc-indoor-raster">
-      <div>
-      <section className="tc-card tc-tile-teal">
+      <h2 className="tc-day-name tc-indoor-kop">Gepland</h2>
+      {fout && <p className="tc-warning-box">De planning is niet op te halen: {fout}</p>}
+      {gepland === null && <p className="tc-import-help"><Loader2 size={14} className="tc-spin" /> Laden…</p>}
+      {gepland?.length === 0 && !fout && <p className="tc-import-help">Geen fietstrainingen gepland in de komende twee weken.</p>}
+      <div className="tc-raster">
+      {gepland?.map((p) => (
+        <Training key={p.id} naam={p.type} kop={p.date === vandaag ? "Vandaag" : formatDateNL(p.date)}
+          uitleg={p.description} structuur={p.structuur} ftp={ftp} onStart={() => onStart(p)}>
+          {/* Zonder blokken valt er niets te rijden: hier laat je ze maken en
+              keur je ze goed, net als in de planning. */}
+          {!p.structuur && <WorkoutFilePanel plan={p} onChanged={laad} />}
+        </Training>
+      ))}
+      </div>
+
+      <NaarStrava cardioLogs={cardioLogs} />
+
+      <h2 className="tc-day-name tc-indoor-kop">Standaardtrainingen</h2>
+      <div className="tc-raster">
+      <section className="tc-card tc-tile-leisteen">
         <h2 className="tc-day-name">Vrij fietsen</h2>
         <p className="tc-import-help">Rijden op een vast vermogen, zo lang je wilt. Tijdens de rit kun je het aanpassen.</p>
         <div className="tc-actionbar tc-indoor-vrij">
@@ -60,29 +77,6 @@ export default function IndoorTab({ ftp, cardioLogs, onStart }) {
           <button className="tc-btn tc-btn-cardio" onClick={() => onStart(null)}><Play size={16} /> Start vrije rit</button>
         </div>
       </section>
-      </div>
-
-      <section>
-      <h2 className="tc-day-name tc-indoor-kop">Gepland</h2>
-      {fout && <p className="tc-warning-box">De planning is niet op te halen: {fout}</p>}
-      {gepland === null && <p className="tc-import-help"><Loader2 size={14} className="tc-spin" /> Laden…</p>}
-      {gepland?.length === 0 && !fout && <p className="tc-import-help">Geen fietstrainingen gepland in de komende twee weken.</p>}
-      {gepland?.map((p) => (
-        <Training key={p.id} naam={p.type} kop={p.date === vandaag ? "Vandaag" : formatDateNL(p.date)}
-          uitleg={p.description} structuur={p.structuur} ftp={ftp} onStart={() => onStart(p)}>
-          {/* Zonder blokken valt er niets te rijden: hier laat je ze maken en
-              keur je ze goed, net als in de planning. */}
-          {!p.structuur && <WorkoutFilePanel plan={p} onChanged={laad} />}
-        </Training>
-      ))}
-
-      </section>
-      </div>
-
-      <NaarStrava cardioLogs={cardioLogs} />
-
-      <h2 className="tc-day-name tc-indoor-kop">Standaardtrainingen</h2>
-      <div className="tc-raster">
       {STANDAARD_TRAININGEN.map((t) => (
         <Training key={t.naam} kleur={kleurVoorZwaarte(t.structuur)} naam={t.naam} uitleg={t.uitleg} structuur={t.structuur} ftp={ftp}
           onStart={() => onStart({ type: t.naam, structuur: t.structuur })} />
