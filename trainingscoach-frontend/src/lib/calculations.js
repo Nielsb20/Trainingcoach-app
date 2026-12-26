@@ -736,7 +736,7 @@ export function computeRecoveryEffect(wellnessLogs, vandaag = todayStr()) {
     const z = ((nu - normaal) / Math.max(sd, minSpreiding(normaal))) * (hogerIsBeter ? 1 : -1);
     const buitenRuis = Math.sign(z) * Math.max(0, Math.abs(z) - 0.5);
     const punten = Math.round(Math.max(-2.5, Math.min(1, buitenRuis)) * gewicht);
-    return { id, naam, eenheid, laatste: recent[0], gebruikt: Math.round(nu), normaal: Math.round(normaal), punten: punten || 0 };
+    return { id, naam, eenheid, datum: metingen[0].date, laatste: recent[0], drie: Math.round(gemiddelde(recent)), normaal: Math.round(normaal), punten: punten || 0 };
   };
 
   // Nachthartslag en dagwaarde nooit mengen; zie computeRestingHrBaseline.

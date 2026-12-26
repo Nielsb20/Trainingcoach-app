@@ -226,3 +226,30 @@ export function routePunten(gecodeerd, marge = 6) {
     50 + (ys[k] - (minY + maxY) / 2) * schaal,
   ]);
 }
+
+/**
+ * Per oefening die je hebt gelogd: de beste set van de laatste keer, en hoeveel
+ * dat scheelt met minstens vier weken eerder. Korter geleden zegt weinig over
+ * vooruitgang; is er niets van zo lang terug, dan telt je allereerste keer.
+ * `verschil` is null na één keer. De laatst gedane oefening staat bovenaan.
+ */
+export function oefeningVoortgang(workoutLogs) {
+  const perNaam = new Map();
+  for (const log of [...workoutLogs].sort((a, b) => (a.date > b.date ? -1 : 1))) {
+    for (const e of log.exercises || []) {
+      const sleutel = (e.name || "").trim().toLowerCase();
+      if (!sleutel || !e.sets?.length) continue;
+      if (!perNaam.has(sleutel)) perNaam.set(sleutel, { naam: e.name, keren: [] });
+      perNaam.get(sleutel).keren.push({ datum: log.date, ...besteSet(e) });
+    }
+  }
+  return [...perNaam.values()].map(({ naam, keren }) => {
+    const nu = keren[0];
+    const toen = keren.length < 2 ? null : keren.find((k) => dagenTussen(k.datum, nu.datum) >= 28) || keren[keren.length - 1];
+    const inKg = toen && toen.kg !== nu.kg;
+    return {
+      naam, ...nu, keren: keren.length, sinds: toen?.datum ?? null, eenheid: inKg ? "kg" : "herh.",
+      verschil: toen ? Math.round((inKg ? nu.kg - toen.kg : nu.herh - toen.herh) * 100) / 100 : null,
+    };
+  });
+}
