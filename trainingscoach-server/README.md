@@ -535,6 +535,10 @@ elke krachttraining een rustdag. Ontbreekt de RPE of de duur, dan geldt je eigen
 mediaan (vanaf drie ingevulde trainingen); is die er niet, dan telt de training
 niet mee.
 
+**Zonder vermogensmeter** (wandelen, een rit zonder meter) komt de belasting uit
+je hartslag, gerekend vanaf je rusthartslag. Een uur op je drempel is 100 punten,
+een uur rustig wandelen ongeveer 25. Zonder hartslag telt zo'n training niet mee.
+
 **Vorm is training plus herstel.** Bij fitheid min vermoeidheid (TSB) komt wat je
 slaap, nachthartslag en HRV eraan veranderen ten opzichte van je eigen normaal
 van vier weken: van -20 tot +5 punten. Startpagina, coach, signalen en het

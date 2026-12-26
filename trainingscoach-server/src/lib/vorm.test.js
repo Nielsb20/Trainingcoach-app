@@ -19,6 +19,14 @@ assert.deepStrictEqual(calc.usualStrengthSession(drie), { rpe: 7, duur: 50 });
 assert.deepStrictEqual(calc.usualStrengthSession(drie.slice(1)), { rpe: null, duur: null });
 assert.deepStrictEqual(calc.computeStrengthLoad({}, { rpe: 7, duur: 60 }), { punten: 70, geschat: true });
 
+// Hartslag zonder vermogen: vanaf rust gerekend, zodat wandelen licht telt
+const zones = calc.computeHrZones(185, 50);
+const uur = (avg_hr, z = zones) => calc.computeSessionTSS({ type: "Wandelen", duration_min: 60, avg_hr }, null, z).tss;
+assert.strictEqual(uur(105), 26);
+assert.strictEqual(uur(zones[3].vanBpm), 100, "een uur op je drempel blijft 100");
+assert.strictEqual(uur(45), 0);
+assert.strictEqual(uur(74, calc.computeHrZones(185, null)), 25, "zonder rusthartslag: zoals het was");
+
 // Herstel
 const nachten = (extra = {}, n = 30) => Array.from({ length: n }, (_, i) => ({
   date: terug(i), sleepMinutes: 440 + (i % 5) * 10, sleepingHr: 50 + (i % 3), hrvMs: 58 + (i % 4), ...(extra[i] || {}),

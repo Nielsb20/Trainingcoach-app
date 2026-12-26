@@ -75,9 +75,9 @@ export function computeHrZones(maxHr, restingHr) {
   return HR_ZONE_DEFS.map((z) => {
     if (hasReserve) {
       const reserve = maxHr - restingHr;
-      return { ...z, vanBpm: Math.round(restingHr + reserve * z.van), totBpm: Math.round(restingHr + reserve * z.tot) };
+      return { ...z, rustBpm: restingHr, vanBpm: Math.round(restingHr + reserve * z.van), totBpm: Math.round(restingHr + reserve * z.tot) };
     }
-    return { ...z, vanBpm: Math.round(maxHr * z.van), totBpm: Math.round(maxHr * z.tot) };
+    return { ...z, rustBpm: 0, vanBpm: Math.round(maxHr * z.van), totBpm: Math.round(maxHr * z.tot) };
   });
 }
 
@@ -568,7 +568,10 @@ export function computeSessionTSS(session, ftp, hrZones, thresholdPaceSecPerKm =
 
   if (hrZones && session.avg_hr) {
     const thresholdHr = hrZones[3].vanBpm; // lower bound of zone 4 ("Drempel") as an estimated threshold HR
-    const hrIntensityFactor = session.avg_hr / thresholdHr;
+    // Gerekend vanaf de rusthartslag: die slagen maak je ook op de bank. Vanaf
+    // nul gerekend telde een uur wandelen bijna even zwaar als een uur fietsen.
+    const rust = hrZones[3].rustBpm ?? 0;
+    const hrIntensityFactor = Math.max(0, session.avg_hr - rust) / (thresholdHr - rust);
     return {
       tss: Math.round(durationHours * hrIntensityFactor * hrIntensityFactor * 100),
       intensityFactor: Math.round(hrIntensityFactor * 100) / 100,
