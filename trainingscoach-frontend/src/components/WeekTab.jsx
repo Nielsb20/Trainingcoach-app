@@ -72,7 +72,7 @@ export default function WeekTab({ onOpenSession, onOpenKracht, onPlanning }) {
           kleur: "oranje", titel: "Tijd", waarde: duur(minuten.cardio + minuten.kracht),
           tekst: tegenNormaal(minuten.cardio + minuten.kracht, minuten.normaal, duur, duurVerschil) || `cardio ${duur(minuten.cardio)}, kracht ${duur(minuten.kracht)}`,
         },
-        punten && { kleur: "paars", titel: "Belasting", waarde: punten.week, tekst: tegenNormaal(punten.week, punten.normaal, zelf, metTeken) || "punten" },
+        punten && { kleur: "paars", titel: "Belasting", waarde: punten.week, tekst: tegenNormaal(punten.week, punten.normaal, zelf, metTeken) || "punten, alle sporten samen" },
         fitheid && {
           kleur: "rood", titel: "Fitheid", waarde: komma(fitheid.eind),
           tekst: fitheid.begin === null ? "eerste week" : `${verschilTekst(fitheid.eind - fitheid.begin)} deze week`,

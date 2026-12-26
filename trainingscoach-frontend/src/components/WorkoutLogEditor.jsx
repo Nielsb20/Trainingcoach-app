@@ -2,6 +2,7 @@ import { useState } from "react";
 import { X, Plus, Loader2, Trash2 } from "lucide-react";
 import TimeOfDayPicker from "./shared/TimeOfDayPicker";
 import { formatDateNL, computeSessionRpe } from "../lib/calculations";
+import { srpePunten } from "../lib/dashboard";
 
 /**
  * Edits an already-logged strength session.
@@ -197,7 +198,7 @@ export default function WorkoutLogEditor({ log, schema, onSave, onClose }) {
         </div>
         <p className="tc-import-help" style={{ marginTop: -4 }}>
           {previewSRpe !== null
-            ? `Belasting van deze sessie: ${previewSRpe} sRPE (${durationMin} min × RPE ${rpe}).`
+            ? `Belasting van deze sessie: ${srpePunten(previewSRpe)} punten (${durationMin} min op RPE ${rpe}).`
             : "Vul duur én RPE in om deze sessie mee te laten tellen in je krachtbelasting."}
         </p>
 
