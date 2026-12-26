@@ -3,8 +3,10 @@ import {
   BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer, Legend,
 } from "recharts";
-import { X, Loader2, MessageCircle, TrendingDown, Flag, RefreshCw } from "lucide-react";
+import { X, Loader2, TrendingDown, Flag } from "lucide-react";
 import * as api from "../api/client";
+import CoachOordeel from "./shared/CoachOordeel";
+import Stat from "./shared/Stat";
 import { AS, KLEUR, RASTER, TOOLTIP } from "../lib/kleuren";
 import { formatDateNL, subTypesFor, surfacesFor } from "../lib/calculations";
 
@@ -27,8 +29,6 @@ export default function SessionDetail({ sessionId, onClose }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [feedback, setFeedback] = useState(null);
-  const [askingFeedback, setAskingFeedback] = useState(false);
   const [fiets, setFiets] = useState("");
   const [ondergrond, setOndergrond] = useState("");
   const [labelBusy, setLabelBusy] = useState(false);
@@ -36,7 +36,6 @@ export default function SessionDetail({ sessionId, onClose }) {
   async function load() {
     const d = await api.getSessionDetail(sessionId);
     setData(d);
-    setFeedback(d.feedback);
     setFiets(d.sessie?.subType || "");
     setOndergrond(d.sessie?.surface || "");
     return d;
@@ -48,18 +47,6 @@ export default function SessionDetail({ sessionId, onClose }) {
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   }, [sessionId]);
-
-  async function askFeedback(force = false) {
-    setAskingFeedback(true);
-    setError("");
-    try {
-      setFeedback(await api.getSessionFeedback(sessionId, force));
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setAskingFeedback(false);
-    }
-  }
 
   if (loading) {
     return (
@@ -357,51 +344,9 @@ export default function SessionDetail({ sessionId, onClose }) {
           </>
         )}
 
-        {/* -------------------------------- feedback ------------------------------- */}
-        <h3 className="tc-section-title">Wat vindt de coach ervan?</h3>
-        {error && <div className="tc-error"><span>{error}</span></div>}
-
-        {!feedback ? (
-          <div className="tc-card">
-            <p className="tc-import-help">
-              Vraag de coach om deze sessie te beoordelen. Hij kijkt naar het verloop, de zones en je
-              eerdere sessies van vergelijkbare afstand — met de hoogtemeters erbij, zodat een tragere
-              tijd op een zwaarder parcours niet als vormverlies leest.
-            </p>
-            <div className="tc-actionbar">
-              <button className="tc-btn tc-btn-strength" onClick={() => askFeedback(false)} disabled={askingFeedback}>
-                {askingFeedback ? <Loader2 className="spin" size={15} /> : <MessageCircle size={15} />}
-                {askingFeedback ? "Bezig…" : "Vraag beoordeling"}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="tc-card">
-            {feedback.analyse && <p className="tc-feedback-text">{feedback.analyse}</p>}
-            {feedback.rawFeedback && <p className="tc-feedback-text">{feedback.rawFeedback}</p>}
-            {feedback.tips && feedback.tips.length > 0 && (
-              <ul className="tc-feedback-list">
-                {feedback.tips.map((t, i) => <li key={i}>{t}</li>)}
-              </ul>
-            )}
-            <div className="tc-actionbar">
-              <button className="tc-btn tc-btn-ghost tc-btn-sm" onClick={() => askFeedback(true)} disabled={askingFeedback}>
-                {askingFeedback ? <Loader2 className="spin" size={13} /> : <RefreshCw size={13} />} Opnieuw beoordelen
-              </button>
-            </div>
-          </div>
-        )}
+        <CoachOordeel key={sessie.id} bewaard={data.feedback} vraag={(force) => api.getSessionFeedback(sessionId, force)}
+          uitleg="Vraag de coach om deze sessie te beoordelen. Hij kijkt naar het verloop, de zones en je eerdere sessies van vergelijkbare afstand — met de hoogtemeters erbij, zodat een tragere tijd op een zwaarder parcours niet als vormverlies leest." />
       </div>
-    </div>
-  );
-}
-
-function Stat({ label, value, unit }) {
-  return (
-    <div className="tc-detail-stat">
-      <span className="tc-detail-stat-label">{label}</span>
-      <span className="tc-detail-stat-value">{value}</span>
-      {unit && <span className="tc-detail-stat-unit">{unit}</span>}
     </div>
   );
 }

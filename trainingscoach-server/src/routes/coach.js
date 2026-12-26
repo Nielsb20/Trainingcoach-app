@@ -523,6 +523,7 @@ router.delete("/history/:id", (req, res) => {
 });
 
 module.exports = router;
+module.exports.doelenVoorCoach = doelenVoorCoach;
 module.exports.runCoachConsultation = runCoachConsultation;
 module.exports.buildCoachPayload = buildCoachPayload;
 module.exports.getRecentConversation = getRecentConversation;

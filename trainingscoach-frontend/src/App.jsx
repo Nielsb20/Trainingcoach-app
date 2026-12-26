@@ -27,6 +27,7 @@ const CardioTab = lazy(() => import("./components/CardioTab"));
 const EventsTab = lazy(() => import("./components/EventsTab"));
 const GeschiedenisTab = lazy(() => import("./components/GeschiedenisTab"));
 const CoachTab = lazy(() => import("./components/CoachTab"));
+const KrachtDetail = lazy(() => import("./components/KrachtDetail"));
 const SessionDetail = lazy(() => import("./components/SessionDetail"));
 const IndoorTab = lazy(() => import("./components/IndoorTab"));
 const ErgRit = lazy(() => import("./components/ErgRit"));
@@ -67,6 +68,7 @@ export default function App() {
   const [pendingProposals, setPendingProposals] = useState(0);
   // Which session's detail panel is open, if any.
   const [detailSessionId, setDetailSessionId] = useState(null);
+  const [detailKrachtId, setDetailKrachtId] = useState(null);
   // Een rit op de trainer: null, of { plan } (plan null = vrij rijden).
   const [rit, setRit] = useState(null);
   // Een rit die niet is opgeslagen omdat de app er tussenuit viel.
@@ -427,7 +429,7 @@ export default function App() {
             onOpgehaald={loadAll}
           />
         )}
-        {tab === "planning" && <PlannerTab onOpenSession={setDetailSessionId} onStartTrainer={(plan) => setRit({ plan })} />}
+        {tab === "planning" && <PlannerTab onOpenSession={setDetailSessionId} onOpenKracht={setDetailKrachtId} onStartTrainer={(plan) => setRit({ plan })} />}
         {tab === "indoor" && indoor}
         {tab === "loggen" && (
           <>
@@ -466,6 +468,7 @@ export default function App() {
             deleteWorkoutLog={deleteWorkoutLog}
             deleteCardioLog={deleteCardioLog}
             onOpenSession={setDetailSessionId}
+            onOpenKracht={setDetailKrachtId}
             addWeightLog={addWeightLog}
             deleteWeightLog={deleteWeightLog}
             sub={voortgangSub}
@@ -515,6 +518,14 @@ export default function App() {
           <Suspense fallback={<TabLoading />}>
             <ErgRit plan={rit.plan} ftp={schema.profile?.ftp || null}
               onClose={() => setRit(null)} onSaved={naTrainerrit} />
+          </Suspense>
+        </ErrorBoundary>
+      )}
+
+      {detailKrachtId && (
+        <ErrorBoundary resetKey={detailKrachtId}>
+          <Suspense fallback={<TabLoading />}>
+            <KrachtDetail logId={detailKrachtId} onClose={() => setDetailKrachtId(null)} />
           </Suspense>
         </ErrorBoundary>
       )}

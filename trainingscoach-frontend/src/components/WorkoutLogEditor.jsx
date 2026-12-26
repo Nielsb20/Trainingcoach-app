@@ -1,9 +1,7 @@
 import { useState } from "react";
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { X, Plus, Loader2, Trash2 } from "lucide-react";
 import TimeOfDayPicker from "./shared/TimeOfDayPicker";
 import { formatDateNL, computeSessionRpe } from "../lib/calculations";
-import { AS, KLEUR, RASTER, TOOLTIP } from "../lib/kleuren";
 
 /**
  * Edits an already-logged strength session.
@@ -25,7 +23,7 @@ export default function WorkoutLogEditor({ log, schema, onSave, onClose }) {
   const [exercises, setExercises] = useState(() =>
     log.exercises.map((ex) => ({
       name: ex.name,
-      sets: ex.sets.map((s) => ({ weight: String(s.weight), reps: String(s.reps) })),
+      sets: ex.sets.map((s) => ({ ...s, weight: String(s.weight), reps: String(s.reps) })),
     }))
   );
   const [saving, setSaving] = useState(false);
@@ -85,7 +83,7 @@ export default function WorkoutLogEditor({ log, schema, onSave, onClose }) {
         name: ex.name,
         sets: ex.sets
           .filter((s) => s.weight !== "" && s.reps !== "")
-          .map((s) => ({ weight: Number(s.weight), reps: Number(s.reps) })),
+          .map((s) => ({ ...s, weight: Number(s.weight), reps: Number(s.reps) })), // met het tijdstip van afvinken
       }))
       .filter((ex) => ex.sets.length > 0);
 
@@ -142,29 +140,6 @@ export default function WorkoutLogEditor({ log, schema, onSave, onClose }) {
             <TimeOfDayPicker value={timeOfDay} onChange={setTimeOfDay} />
           </div>
         </div>
-
-        {log.hartslag && (
-          <>
-            <h3 className="tc-section-title">Hartslag</h3>
-            <p className="tc-import-help">
-              Gemiddeld {log.hartslag.gemiddeld}{log.hartslag.max ? `, hoogste ${log.hartslag.max}` : ""} slagen per minuut
-              {log.hartslag.duurMin ? `, over ${log.hartslag.duurMin} minuten` : ""}. Van je band of horloge.
-            </p>
-            {log.hartslag.verloop?.length > 1 && (
-              <div className="tc-chart-wrap">
-                <ResponsiveContainer width="100%" height={180}>
-                  <LineChart data={log.hartslag.verloop} margin={{ top: 5, right: 16, left: 0, bottom: 0 }}>
-                    <CartesianGrid stroke={RASTER} strokeDasharray="3 3" />
-                    <XAxis dataKey="tMin" type="number" domain={[0, "dataMax"]} stroke={AS} fontSize={12} unit=" min" tickFormatter={Math.round} />
-                    <YAxis stroke={AS} fontSize={12} width={40} domain={["dataMin - 5", "dataMax + 5"]} />
-                    <Tooltip contentStyle={TOOLTIP} labelFormatter={(t) => `na ${Math.round(t)} min`} />
-                    <Line type="monotone" dataKey="gemHartslag" name="Hartslag" stroke={KLEUR.rood} strokeWidth={2} dot={false} />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-          </>
-        )}
 
         <div className="tc-ex-log-list">
           {exercises.map((ex, exIdx) => (

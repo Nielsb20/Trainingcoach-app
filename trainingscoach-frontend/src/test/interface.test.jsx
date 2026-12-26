@@ -235,7 +235,7 @@ describe("KrachtTab", () => {
       fireEvent.click(knop("Training opslaan"));
       await waitFor(() => expect(p.addWorkoutLog).toHaveBeenCalled());
       expect(p.addWorkoutLog.mock.calls[0][0]).toMatchObject({
-        durationMin: 47, rpe: 8, startedAt: new Date("2026-12-24T18:00:00").getTime(), date: "2026-12-24", timeOfDay: "avond", exercises: [{ sets: [{ weight: 80, reps: 5 }] }],
+        durationMin: 47, rpe: 8, startedAt: new Date("2026-12-24T18:00:00").getTime(), date: "2026-12-24", timeOfDay: "avond", exercises: [{ sets: [{ weight: 80, reps: 5, doneAt: new Date("2026-12-24T18:00:00").getTime() }] }],
       });
       await waitFor(() => expect(localStorage.getItem("tc-kracht-bezig")).toBeNull());
       expect(knop("Start training")).toBeInTheDocument();

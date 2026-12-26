@@ -13,6 +13,7 @@ const express = require("express");
 const { db } = require("../db/db");
 const calc = require("../lib/calculations");
 const { serialize: serializeCardio } = require("./cardioLogs");
+const { bewaardOordeel, vraagOordeel } = require("../lib/sessieOordeel");
 
 const router = express.Router();
 
@@ -153,8 +154,6 @@ router.get("/:id", (req, res) => {
     .map((c) => calc.computeAvgSpeedKmh(c.distance_km, c.duration_min))
     .filter(Boolean);
 
-  const feedbackRow = db.prepare("SELECT * FROM session_feedback WHERE cardio_log_id = ?").get(session.id);
-
   res.json({
     sessie: session,
     berekend: {
@@ -266,14 +265,7 @@ router.get("/:id", (req, res) => {
       };
     })(),
     evenement: db.prepare("SELECT * FROM events WHERE date = ?").get(session.date) || null,
-    feedback: feedbackRow
-      ? {
-          analyse: feedbackRow.analyse,
-          tips: feedbackRow.tips_json ? JSON.parse(feedbackRow.tips_json) : [],
-          rawFeedback: feedbackRow.raw_feedback,
-          date: feedbackRow.created_at,
-        }
-      : null,
+    feedback: bewaardOordeel(session.id),
   });
 });
 
@@ -288,16 +280,8 @@ router.post("/:id/feedback", async (req, res) => {
   const row = db.prepare("SELECT * FROM cardio_logs WHERE id = ?").get(req.params.id);
   if (!row) return res.status(404).json({ error: "Sessie niet gevonden." });
 
-  const existing = db.prepare("SELECT * FROM session_feedback WHERE cardio_log_id = ?").get(row.id);
-  if (existing && !req.body?.force) {
-    return res.json({
-      analyse: existing.analyse,
-      tips: existing.tips_json ? JSON.parse(existing.tips_json) : [],
-      rawFeedback: existing.raw_feedback,
-      date: existing.created_at,
-      uitCache: true,
-    });
-  }
+  const bewaard = bewaardOordeel(row.id);
+  if (bewaard && !req.body?.force) return res.json({ ...bewaard, uitCache: true });
 
   const session = serializeCardio(row);
   const profile = getProfile();
@@ -372,46 +356,7 @@ router.post("/:id/feedback", async (req, res) => {
     "Wees eerlijk en specifiek, geen loze complimenten, geen opmaak binnen de tekstvelden.";
 
   try {
-    const { callCoachModel } = require("../lib/llmProvider");
-    const { rawText } = await callCoachModel({
-      systemPrompt,
-      userContent: JSON.stringify(payload),
-      maxTokens: 800,
-      // This call wants two fields, not a full consultation. Without its own
-      // schema, Gemini was handed the coach contract and asked to fill in
-      // cardio and strength proposals for a single ride it was only reviewing.
-      responseSchema: {
-        type: "OBJECT",
-        properties: {
-          analyse: { type: "STRING" },
-          tips: { type: "ARRAY", items: { type: "STRING" } },
-        },
-        required: ["analyse", "tips"],
-      },
-    });
-
-    let structured = null;
-    try {
-      structured = JSON.parse(rawText.replace(/^```json\s*/i, "").replace(/^```\s*/, "").replace(/```\s*$/, "").trim());
-    } catch {
-      structured = null;
-    }
-
-    const entry = {
-      analyse: structured?.analyse || null,
-      tips: Array.isArray(structured?.tips) ? structured.tips : [],
-      rawFeedback: structured ? null : rawText,
-    };
-
-    db.prepare(
-      `INSERT INTO session_feedback (cardio_log_id, date, analyse, tips_json, raw_feedback)
-       VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT(cardio_log_id) DO UPDATE SET
-         analyse = excluded.analyse, tips_json = excluded.tips_json,
-         raw_feedback = excluded.raw_feedback, created_at = datetime('now')`
-    ).run(row.id, session.date, entry.analyse, JSON.stringify(entry.tips), entry.rawFeedback);
-
-    res.json({ ...entry, date: new Date().toISOString(), uitCache: false });
+    res.json(await vraagOordeel({ id: row.id, date: session.date, systemPrompt, payload }));
   } catch (err) {
     res.status(502).json({ error: err.message });
   }
