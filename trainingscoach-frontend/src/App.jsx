@@ -201,12 +201,9 @@ export default function App() {
     }
   }
 
-  // `daarna` is wat bij de training hoort maar hem niet mag tegenhouden, zoals
-  // de hartslag. Vóór het ophalen, zodat die meteen in de lijst staat.
-  const addWorkoutLog = (entry, daarna) =>
+  const addWorkoutLog = (entry) =>
     withErrorHandling(async () => {
       await api.createWorkoutLog(entry);
-      await daarna?.();
       setWorkoutLogs(await api.getWorkoutLogs());
     }, "Training opslaan mislukt");
 
