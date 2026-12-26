@@ -239,9 +239,9 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
   const additions = proposals.filter((p) => !p.replacesId);
 
   return (
-    <div>
+    <div className="tc-planner-pagina">
       <h1 className="tc-title">Planning <em>{blockOffset === 0 ? "deze en volgende week" : `vanaf ${formatDateNL(isoOf(rangeStart))}`}</em></h1>
-      <p className="tc-sub">
+      <p className="tc-sub tc-hide-narrow">
         Uitgevoerde sessies worden vanzelf afgevinkt zodra ze binnenkomen.
       </p>
 
@@ -334,7 +334,7 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
         </CollapsibleCard>
       )}
 
-      <div className="tc-actionbar" style={{ marginBottom: 14 }}>
+      <div className="tc-actionbar tc-planner-knoppen">
         <button className="tc-btn tc-btn-ghost tc-btn-sm" disabled={busy}
           onClick={() => act(async () => {
             const r = await api.fillPlanFromSchema(blockOffset === 0 ? todayStr() : isoOf(rangeStart), isoOf(rangeEnd));
@@ -343,10 +343,10 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
             if (r.bijgewerkt > 0) parts.push(`${r.bijgewerkt} omschrijving(en) bijgewerkt met je oefeningen`);
             setFillMessage(parts.length ? parts.join(" — ") + "." : "Deze periode was al gevuld — er is niets veranderd.");
           })}>
-          <CalendarPlus size={14} /> Vul aan vanuit mijn schema
+          <CalendarPlus size={14} /> <span>Vul aan<span className="tc-hide-narrow"> vanuit mijn schema</span></span>
         </button>
         <button className="tc-btn tc-btn-ghost tc-btn-sm" onClick={() => setShowAdd(!showAdd)}>
-          <Plus size={14} /> Zelf een training inplannen
+          <Plus size={14} /> <span>Zelf<span className="tc-hide-narrow"> een training</span> inplannen</span>
         </button>
         <button className="tc-btn tc-btn-ghost tc-btn-sm" aria-expanded={toonPauze} onClick={() => setToonPauze(!toonPauze)}>
           <Palmtree size={14} /> Pauze
@@ -362,7 +362,7 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
       {toonPauze && <PauzePaneel pauzes={pauzes} onGewijzigd={load} onFout={setError} />}
 
       {vooruit && (
-        <CollapsibleCard id="planner-vorm-vooruit" title="Vorm vooruit" subtitle="hoe fris je bent als je dit plan volgt" defaultOpen>
+        <CollapsibleCard id="planner-vorm-vooruit" className="tc-planner-vorm" title="Vorm vooruit" subtitle="hoe fris je bent als je dit plan volgt" defaultOpen>
           <VormVooruit vooruit={vooruit} />
         </CollapsibleCard>
       )}
@@ -406,7 +406,7 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
           return (
             <div className={"tc-planner-day" + (day.isToday ? " tc-planner-today" : "")} key={day.date}>
               <div className="tc-planner-daylabel">
-                <span className="tc-planner-weekday">{day.weekday}</span>
+                <span className="tc-planner-weekday" aria-label={day.weekday}>{tweeWeken ? day.weekday : day.weekday.slice(0, 2)}</span>
                 <span className="tc-planner-date">{kortDatum(day.date)}</span>
                 {day.isToday && <span className="tc-hint-badge tc-badge-strength">vandaag</span>}
                 {pauzes.some((p) => p.van <= day.date && p.tot >= day.date) && <span className="tc-hint-badge tc-badge-event">pauze</span>}

@@ -353,11 +353,6 @@ html, body, #root {
   font-family: 'Figtree',sans-serif; font-weight: 500; font-size: 10.5px;
   color: var(--cardio); text-transform: uppercase; letter-spacing: 0.5px; margin-left: 6px;
 }
-@media (max-width: 760px) {
-  .tc-planner-day { flex-direction: column; gap: 8px; }
-  .tc-planner-rust { flex-direction: row; }
-  .tc-planner-daylabel { flex-direction: row; align-items: baseline; gap: 8px; width: auto; }
-}
 
 /* A proposed change shows old -> new inline, so you can judge the swap
    instead of losing what you had without seeing it. */
@@ -450,41 +445,6 @@ html, body, #root {
 @media (max-width: 700px) {
   .tc-detail-overlay { padding: 10px 6px; }
   .tc-detail-panel { padding: 16px; }
-}
-
-/* Mobile planner layout.
-   On a narrow screen the action buttons were winning the fight for width,
-   squeezing the description down to one word per line and pushing themselves
-   up alongside the status icon. Below ~620px the session becomes a two-row
-   block: text first, buttons underneath on their own line. */
-@media (max-width: 620px) {
-  .tc-planner-session {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    grid-template-areas:
-      "icon info"
-      "actions actions";
-    gap: 8px 10px;
-    align-items: start;
-  }
-  /* The leading icon is the first child in every variant (status, dumbbell,
-     flag or clock), so target it positionally rather than by class. */
-  .tc-planner-session > svg:first-child { grid-area: icon; margin-top: 2px; }
-  .tc-planner-session .tc-gpxbatch-info { grid-area: info; min-width: 0; }
-  .tc-planner-session .tc-planned-actions {
-    grid-area: actions;
-    width: 100%;
-    justify-content: flex-start;
-    gap: 8px;
-  }
-  /* Long words (zone descriptions, URLs) shouldn't force a horizontal scroll. */
-  .tc-planner-session .tc-event-notes,
-  .tc-planner-session .tc-planner-type {
-    overflow-wrap: anywhere;
-  }
-  /* Bigger tap targets: these get used mid-workout with one hand. */
-  .tc-planner-session .tc-btn-sm { padding: 7px 12px; }
-  .tc-planner-session .tc-icon-btn { padding: 7px; }
 }
 
 /* Wide tables (history, comparisons) should scroll sideways on a phone rather
@@ -638,13 +598,6 @@ html, body, #root {
 .tc-planned-actions { align-items:center; }
 .tc-proposal-targets { display:block; font-size:11.5px; color: var(--strength); margin-top:4px; }
 @media (max-width: 620px) {
-  /* Met alleen een rondje en een menu passen de acties weer naast de tekst. */
-  .tc-planner-session { grid-template-columns: auto 1fr auto; grid-template-areas: "icon info actions"; }
-  .tc-planner-session .tc-planned-actions { width:auto; flex-wrap:nowrap; }
-  .tc-planner-daylabel .tc-planner-weekday { font-size: 15px; }
-}
-
-@media (max-width: 620px) {
   .tc-hide-narrow { display:none; }
   .tc-planner-nav { flex-wrap: nowrap; }
   .tc-planner-nav .tc-btn-sm { padding: 10px 12px; }
@@ -669,41 +622,62 @@ html, body, #root {
 .tc-planner-schets { border: 1px dashed #56648f !important; background: transparent !important; opacity: 0.9; }
 .tc-badge-schets { font-size: 10.5px; color: var(--text-muted); border: 1px dashed var(--border); background: transparent; margin-left: 6px; }
 
-/* Planning op een breed scherm: twee weken naast elkaar, elke dag even hoog en
-   maandag tegenover maandag. Een training is één titel en één regel; klikken
-   opent de analyse, of de hele tekst als hij nog moet gebeuren. */
+/* Een training in de planning is één titel en één regel; klikken opent de
+   analyse, of de hele tekst als hij nog moet gebeuren. */
+.tc-planner-knoppen { margin-bottom:14px; }
+.tc-planner-day { align-items:stretch; }
+.tc-planner-daylabel, .tc-planner-empty { align-self:center; }
+.tc-planner-sessions { display:grid; grid-template-columns:repeat(auto-fit,minmax(205px,1fr)); align-items:stretch; }
+.tc-planner-session { position:relative; align-items:center; min-width:0; padding:8px 12px; }
+.tc-planner-session:has(.tc-menu) { z-index:5; }
+.tc-planner-session.tc-open, .tc-planner-session.tc-status-voorgesteld { grid-column:1 / -1; }
+.tc-planner-session:not(.tc-open, .tc-status-voorgesteld) :is(.tc-planner-type, .tc-event-notes, .tc-planner-result, .tc-history-detail) {
+  display:block; margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.tc-planner-session .tc-event-notes { margin:0; font-size:12.5px; }
+.tc-planner-session .tc-planner-result { font-size:12.5px; }
+.tc-planner-session:not(.tc-open) :is(.tc-planner-targets, .tc-actionbar, .tc-event-notes + .tc-planner-moment),
+.tc-planner-session:has(.tc-planner-result) .tc-event-notes,
+.tc-event-done .tc-history-detail { display:none !important; }
+.tc-planner-session .tc-planned-actions { width:auto; flex-wrap:nowrap; }
+.tc-planner-meer, .tc-planner-session .tc-planner-analyse {
+  display:block; position:absolute; inset:0; width:100%; height:100%; margin:0; padding:0; border:none; border-radius:inherit; background:none; font-size:0; cursor:pointer;
+}
+.tc-planner-meer:hover, .tc-planner-session .tc-planner-analyse:hover { background:rgba(255,255,255,.06); }
+.tc-planner-meer:focus-visible, .tc-planner-session .tc-planner-analyse:focus-visible { outline:2px solid #fff; outline-offset:-2px; }
+.tc-planner-session:has(.tc-planner-analyse) { padding-right:28px; }
+.tc-planner-session .tc-planner-analyse::after {
+  content:""; position:absolute; right:14px; top:50%; width:7px; height:7px; margin-top:-4px;
+  border:solid var(--text-muted); border-width:2px 2px 0 0; transform:rotate(45deg);
+}
+/* Wat zelf een knop of veld is, ligt boven het klikvlak. */
+.tc-planner-session :is(.tc-planned-actions, .tc-actionbar, .tc-move-row, .tc-workoutfile) { position:relative; z-index:1; }
+/* Breed: twee weken naast elkaar, elke dag even hoog en maandag tegenover maandag. */
 @media (min-width: 1101px) {
   .tc-planner { grid-template-rows:auto repeat(7,minmax(78px,auto)); gap:8px 16px; }
   .tc-planner-kolom { display:grid; grid-row:1 / span 8; grid-template-rows:subgrid; }
-  .tc-planner-day { align-items:stretch; }
-  .tc-planner-daylabel, .tc-planner-empty { align-self:center; }
-  .tc-planner-sessions { display:grid; grid-template-columns:repeat(auto-fit,minmax(205px,1fr)); align-items:stretch; }
-  .tc-planner-session { position:relative; align-items:center; min-width:0; padding:8px 12px; }
-  .tc-planner-session:has(.tc-menu) { z-index:5; }
-  .tc-planner-session.tc-open, .tc-planner-session.tc-status-voorgesteld { grid-column:1 / -1; }
-  .tc-planner-session:not(.tc-open, .tc-status-voorgesteld) :is(.tc-planner-type, .tc-event-notes, .tc-planner-result, .tc-history-detail) {
-    display:block; margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
-  }
-  .tc-planner-session .tc-event-notes { margin:0; font-size:12.5px; }
-  .tc-planner-session .tc-planner-result { font-size:12.5px; }
-  .tc-planner-session:not(.tc-open) :is(.tc-planner-targets, .tc-actionbar, .tc-event-notes + .tc-planner-moment),
-  .tc-planner-session:has(.tc-planner-result) .tc-event-notes,
-  .tc-event-done .tc-history-detail { display:none !important; }
   .tc-planner-session .tc-done-btn { width:36px; height:36px; }
-  .tc-planner-session .tc-planned-actions { flex-wrap:nowrap; }
   .tc-planner-session .tc-menu-btn { width:28px; }
-  .tc-planner-meer, .tc-planner-session .tc-planner-analyse {
-    display:block; position:absolute; inset:0; width:100%; height:100%; margin:0; padding:0; border:none; border-radius:inherit; background:none; font-size:0; cursor:pointer;
-  }
-  .tc-planner-meer:hover, .tc-planner-session .tc-planner-analyse:hover { background:rgba(255,255,255,.06); }
-  .tc-planner-meer:focus-visible, .tc-planner-session .tc-planner-analyse:focus-visible { outline:2px solid #fff; outline-offset:-2px; }
-  .tc-planner-session:has(.tc-planner-analyse) { padding-right:28px; }
-  .tc-planner-session .tc-planner-analyse::after {
-    content:""; position:absolute; right:14px; top:50%; width:7px; height:7px; margin-top:-4px;
-    border:solid var(--text-muted); border-width:2px 2px 0 0; transform:rotate(45deg);
-  }
-  /* Wat zelf een knop of veld is, ligt boven het klikvlak. */
-  .tc-planner-session :is(.tc-planned-actions, .tc-actionbar, .tc-move-row, .tc-workoutfile) { position:relative; z-index:1; }
+}
+/* Smaller: onder elkaar, met de dagen boven de grafiek. */
+@media (max-width: 1100px) {
+  .tc-planner-pagina { display:flex; flex-direction:column; }
+  .tc-planner-vorm { order:1; margin-top:16px; }
+  .tc-planner-day { gap:8px; padding:7px; }
+  .tc-planner-daylabel { width:56px; padding-left:5px; gap:1px; }
+  .tc-planner-weekday { font-size:15px; }
+  .tc-planner-weekday::first-letter { text-transform:uppercase; }
+  .tc-planner-daylabel .tc-hint-badge { margin:0; padding:1px 5px; font-size:10.5px; white-space:nowrap; align-self:flex-start; }
+  .tc-planner-day { min-height:44px; }
+  .tc-planner-daylabel .tc-planner-date { white-space:nowrap; }
+  .tc-planner-rust { align-items:center; padding:7px 12px; }
+  .tc-planner-session { min-height:56px; }
+  .tc-planner-session.tc-status-voorgesteld { flex-wrap:wrap; }
+  .tc-planner-session.tc-status-voorgesteld .tc-gpxbatch-info { flex:1 1 180px; }
+}
+@media (max-width: 620px) {
+  .tc-planner-knoppen { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .tc-planner-knoppen .tc-btn { justify-content:center; min-height:42px; padding:8px 10px; }
 }
 
 /* ------------------------------------------------------------------ */
