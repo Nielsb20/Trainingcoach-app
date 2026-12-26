@@ -53,14 +53,10 @@ describe("Waar je belasting uit bestaat", () => {
     expect(open).toHaveBeenCalledWith("k1");
   });
 
-  it("opent vanaf Vandaag het tabblad Belasting bij het blok over je vorm", async () => {
+  it("zet op het tabblad je vorm boven de belasting per week", async () => {
     vi.spyOn(api, "getWellnessLogs").mockResolvedValue([]);
-    const naar = vi.fn();
-    window.HTMLElement.prototype.scrollIntoView = naar;
-    render(<GeschiedenisTab schema={{ profile: profiel }} cardioLogs={cardioLogs} workoutLogs={workoutLogs} weightLogs={[]} sub="vorm" onSubChange={() => {}} />);
-    const kop = await screen.findByText("Je vorm");
-    expect(naar.mock.contexts).toContain(kop.closest(".tc-vormkop"));
-    expect(screen.getByText("Belasting per week")).toBeInTheDocument();
-    delete window.HTMLElement.prototype.scrollIntoView;
+    render(<GeschiedenisTab schema={{ profile: profiel }} cardioLogs={cardioLogs} workoutLogs={workoutLogs} weightLogs={[]} sub="belasting" onSubChange={() => {}} />);
+    const vorm = await screen.findByText("Je vorm");
+    expect(vorm.compareDocumentPosition(screen.getByText("Belasting per week")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

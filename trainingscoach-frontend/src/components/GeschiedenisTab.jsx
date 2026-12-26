@@ -22,7 +22,7 @@ import Uitleg from "./shared/Uitleg";
 
 const ONDERTITEL = {
   week: "je week op een rij",
-  kracht: "je week en je oefeningen", cardio: "al je sessies", belasting: "belasting en vorm",
+  kracht: "je week en je oefeningen", cardio: "al je sessies", belasting: "je vorm en belasting",
   analyse: "wat je kunt", gewicht: "je lichaam", herstel: "slaap en hartslag",
 };
 
@@ -68,9 +68,7 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
   // App mag het onderdeel bepalen (Vandaag springt zo naar Herstel of
   // Belasting); zonder die props houdt het tabblad het zelf bij.
   const [eigenSub, setEigenSub] = useState("kracht");
-  // "vorm" is geen eigen tabblad: het opent Belasting, bij het blok over je vorm.
-  const naarVorm = subVanBuiten === "vorm";
-  const sub = naarVorm ? "belasting" : subVanBuiten ?? eigenSub;
+  const sub = subVanBuiten ?? eigenSub;
   const setSub = onSubChange ?? setEigenSub;
   // Op een telefoon schuift de rij; kom je via Vandaag binnen op Herstel, dan
   // moet dat onderdeel wel in beeld staan.
@@ -78,7 +76,6 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
   useEffect(() => {
     subRij.current?.querySelector('[class*="active-"]')?.scrollIntoView?.({ inline: "center", block: "nearest" });
   }, [sub]);
-  const vormKop = useRef(null);
   const [expandedProfileId, setExpandedProfileId] = useState(null);
   const [isolatedSeries, setIsolatedSeries] = useState(null);
   const [editingLogId, setEditingLogId] = useState(null);
@@ -130,10 +127,6 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
 
   const vorm = useVorm({ cardioLogs, workoutLogs, profiel: schema.profile });
   const trainingLoadSeries = vorm?.reeks ?? null;
-  const heeftVorm = Boolean(vorm);
-  useEffect(() => {
-    if (naarVorm && heeftVorm) vormKop.current?.scrollIntoView?.({ block: "start" });
-  }, [naarVorm, heeftVorm]);
   const recentLoadSeries = trainingLoadSeries
     ? trainingLoadSeries.slice(-90).map((d) => ({ ...d, label: korteDatum(d.date) }))
     : null;
@@ -311,9 +304,7 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
             <div className="tc-empty"><p>Nog geen trainingen om belasting uit te berekenen.</p></div>
           ) : (
             <>
-              <BelastingWeken cardioLogs={cardioLogs} workoutLogs={workoutLogs} profiel={schema.profile} onOpenSession={onOpenSession} onOpenKracht={onOpenKracht} />
-              <BelastingUitleg />
-              <div className="tc-blokkop tc-vormkop" ref={vormKop}><h2>Je vorm</h2></div>
+              <div className="tc-blokkop tc-vormkop"><h2>Je vorm</h2></div>
               {/* Van links naar rechts een som, in de kleuren van de lijnen eronder; onder de -10 wordt vorm rood. */}
               <CijferTegels tegels={[
                 { kleur: "paars", titel: "Fitheid", waarde: komma(vorm.ctl), tekst: "gemiddelde van 42 dagen" },
@@ -357,6 +348,8 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
                   De lijn voor vorm toont alleen het trainingsdeel, zonder herstel.
                 </p>
               </details>
+              <BelastingWeken cardioLogs={cardioLogs} workoutLogs={workoutLogs} profiel={schema.profile} onOpenSession={onOpenSession} onOpenKracht={onOpenKracht} />
+              <BelastingUitleg />
             </>
           )}
         </>

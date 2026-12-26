@@ -24,7 +24,7 @@ export function adviesPunten({ vandaag, herstel, vorm, vooruit, pauze, plans = [
     const wat = herstel.signalen.map((s) => `${s.label} ${s.waarde}${s.eenheid && s.eenheid !== "max" ? ` ${s.eenheid}` : ""}`).join(", ");
     zet("herstel", `Je lijf is nog niet hersteld (${wat}). Houd het vandaag licht of neem rust.`, ["voortgang", "herstel"]);
   } else if (vorm?.totaal < -30) {
-    zet("vorm", `Je vorm is ${metTeken(vorm.totaal)}, dus je bent flink vermoeid. Kies vandaag rust of iets heel lichts.`, ["voortgang", "vorm"]);
+    zet("vorm", `Je vorm is ${metTeken(vorm.totaal)}, dus je bent flink vermoeid. Kies vandaag rust of iets heel lichts.`, ["voortgang", "belasting"]);
   } else if (vers && !pauze) {
     zet("herstel", "Je slaap en herstel zijn normaal. Je kunt je plan gewoon volgen.", ["voortgang", "herstel"]);
   }

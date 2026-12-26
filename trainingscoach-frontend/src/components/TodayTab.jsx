@@ -82,7 +82,7 @@ export default function TodayTab({
         </div>
       </div>
       <div className="tc-dash-col">
-        <Vorm vorm={vorm} rust={dagenRust(cardioLogs, workoutLogs, vandaag)} onClick={() => onNavigate("voortgang", "vorm")} />
+        <Vorm vorm={vorm} rust={dagenRust(cardioLogs, workoutLogs, vandaag)} onClick={() => onNavigate("voortgang", "belasting")} />
         <LaatsteTraining key={laatste?.log.id} training={laatste} {...{ cardioLogs, workoutLogs }} onOpen={laatste?.sport === "Kracht" ? onOpenKracht : onOpenSession}
           onTitel={() => onNavigate("voortgang", laatste.sport === "Kracht" ? "kracht" : "cardio")} />
       </div>
