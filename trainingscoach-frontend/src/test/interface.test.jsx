@@ -792,6 +792,19 @@ describe("Blokplan in de planner", () => {
   });
 });
 
+describe("Opbouw van het herstel in je vorm", () => {
+  it("laat per meting zien waar de punten vandaan komen", async () => {
+    const dag = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString("sv-SE"); };
+    const nachten = Array.from({ length: 20 }, (_, i) => ({ date: dag(i), sleepMinutes: 440, sleepingHr: i < 3 ? 50 : 55 }));
+    vi.spyOn(api, "getWellnessLogs").mockResolvedValue(nachten);
+    render(<GeschiedenisTab schema={{ days: [], cardioDays: [], profile: { maxHr: 190 } }} cardioLogs={[]} weightLogs={[]}
+      workoutLogs={[{ id: "w1", date: dag(1), durationMin: 60, rpe: 6, exercises: [] }]} sub="belasting" onSubChange={() => {}} />);
+    const opbouw = await screen.findByRole("region", { name: "Opbouw van je herstel" });
+    expect(opbouw).toHaveTextContent("Slaap7u207u200");
+    expect(opbouw).toHaveTextContent(/Nachthartslag50 bpm54 bpm\+\d/);
+  });
+});
+
 describe("Krachtbelasting per week", () => {
   it("laat een week zonder training niet weg", () => {
     const d = new Date();

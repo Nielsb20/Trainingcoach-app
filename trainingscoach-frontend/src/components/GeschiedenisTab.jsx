@@ -9,6 +9,7 @@ import WorkoutLogEditor from "./WorkoutLogEditor";
 import AnalyseTab from "./AnalyseTab";
 import WeightTab from "./WeightTab";
 import WellnessTab from "./WellnessTab";
+import { minutenAlsDuur } from "../lib/recovery";
 import WeekTab from "./WeekTab";
 import * as api from "../api/client";
 import useVorm from "../lib/useVorm";
@@ -31,6 +32,34 @@ const korteDatum = (d) => new Date(d + "T00:00:00").toLocaleDateString("nl-NL", 
  * vanzelf binnen (weegschaal, horloge) — het handmatige formulier staat
  * onderaan elk scherm voor de uitzondering.
  */
+const metPlus = (n) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${komma(Math.abs(n))}`;
+
+/** Hoe het herstelgetal in je vorm is opgebouwd, meting voor meting. */
+function HerstelOpbouw({ herstel, onHerstel }) {
+  if (!herstel) return <p className="tc-import-help">Herstel telt nog niet mee: daarvoor zijn minstens acht nachten nodig, met een meting van gisteren of vannacht.</p>;
+  const toon = (o, v) => (o.id === "slaap" ? minutenAlsDuur(v) : `${v} ${o.eenheid}`);
+  const som = herstel.onderdelen.reduce((s, o) => s + o.punten, 0);
+  return (
+    <section className="tc-tabel-tegel" aria-label="Opbouw van je herstel">
+      <table className="tc-table">
+        <thead><tr><th>Herstel</th><th>Laatste nachten</th><th>Normaal</th><th>Punten</th></tr></thead>
+        <tbody>
+          {herstel.onderdelen.map((o) => (
+            <tr key={o.id}><td>{o.naam[0].toUpperCase() + o.naam.slice(1)}</td><td className="tc-mono">{toon(o, o.gebruikt)}</td><td className="tc-mono">{toon(o, o.normaal)}</td><td className="tc-mono">{metPlus(o.punten)}</td></tr>
+          ))}
+          <tr><td><strong>Samen</strong></td><td /><td /><td className="tc-mono"><strong>{metPlus(herstel.punten)}</strong></td></tr>
+        </tbody>
+      </table>
+      <p className="tc-import-help">
+        Vannacht telt voor de helft, het gemiddelde van je laatste drie nachten voor de andere helft. Kleine verschillen
+        met normaal geven geen punten. {som !== herstel.punten ? `Opgeteld is het ${metPlus(som)}, maar herstel` : "Herstel"} geeft
+        hooguit +5 en trekt hooguit 20 af.{" "}
+        <button className="tc-link-btn" onClick={onHerstel}>Bekijk je nachten</button>
+      </p>
+    </section>
+  );
+}
+
 export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weightLogs, updateWorkoutLog, deleteWorkoutLog, deleteCardioLog, onOpenSession, onOpenKracht, addWeightLog, deleteWeightLog, sub: subVanBuiten, onSubChange, setSchema, schemaBewaard, onPlanning }) {
   // App mag het onderdeel bepalen (Vandaag springt zo naar Herstel of
   // Belasting); zonder die props houdt het tabblad het zelf bij.
@@ -367,17 +396,18 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
           ) : (
             <>
               <p className="tc-sub">
-                Fietsen en andere cardio tellen als TSS, kracht als uren × RPE × 10. Fitheid is je gemiddelde over 42 dagen (CTL), vermoeidheid over 7 dagen (ATL).
-                Je vorm is het verschil daartussen, plus wat je slaap, hartslag en HRV eraan veranderen.
+                Vorm = fitheid − vermoeidheid + herstel. Fitheid en vermoeidheid komen uit al je trainingen: cardio telt als TSS,
+                kracht als uren × RPE × 10. Herstel komt uit je nachten.
               </p>
               {/* Zelfde kleuren als de lijnen eronder; onder de -10 wordt vorm rood. */}
               <CijferTegels tegels={[
-                { kleur: "paars", titel: "Fitheid", waarde: komma(vorm.ctl), tekst: "CTL" },
-                { kleur: "teal", titel: "Vermoeidheid", waarde: komma(vorm.atl), tekst: "ATL" },
+                { kleur: "paars", titel: "Fitheid", waarde: komma(vorm.ctl), tekst: "gemiddelde van 42 dagen" },
+                { kleur: "teal", titel: "Vermoeidheid", waarde: komma(vorm.atl), tekst: "gemiddelde van 7 dagen" },
                 { kleur: vorm.totaal < -10 ? "rood" : "oranje", titel: "Vorm",
-                  waarde: `${vorm.totaal > 0 ? "+" : ""}${komma(vorm.totaal)}`,
-                  tekst: vorm.herstel ? `training ${komma(vorm.training)}, herstel ${vorm.herstel.punten}` : "alleen training" },
+                  waarde: metPlus(vorm.totaal),
+                  tekst: `fitheid min vermoeidheid ${metPlus(vorm.training)}${vorm.herstel ? `, herstel ${metPlus(vorm.herstel.punten)}` : ""}` },
               ]} />
+              <HerstelOpbouw herstel={vorm.herstel} onHerstel={() => setSub("herstel")} />
               <div className="tc-chart-wrap">
                 <ResponsiveContainer width="100%" height={240}>
                   <LineChart data={recentLoadSeries} margin={{ top: 5, right: 40, left: 0, bottom: 0 }}>
