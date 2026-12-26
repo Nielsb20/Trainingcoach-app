@@ -19,6 +19,24 @@ assert.deepStrictEqual(calc.usualStrengthSession(drie), { rpe: 7, duur: 50 });
 assert.deepStrictEqual(calc.usualStrengthSession(drie.slice(1)), { rpe: null, duur: null });
 assert.deepStrictEqual(calc.computeStrengthLoad({}, { rpe: 7, duur: 60 }), { punten: 70, geschat: true });
 
+// De punten per training tellen op tot de dagen waar je vorm mee rekent.
+{
+  const profiel = { ftp: 200, maxHr: 185, restingHr: 50 };
+  const cardioLogs = [
+    { id: "a", date: "2026-12-21", type: "Fietsen", duration_min: 60, avg_power: 140 },
+    { id: "b", date: "2026-12-21", type: "Wandelen", duration_min: 40, avg_hr: 105 },
+    { id: "c", date: "2026-12-22", type: "Zwemmen", duration_min: 30 },
+  ];
+  const workoutLogs = [{ id: "d", date: "2026-12-22", rpe: 6, durationMin: 42 }, { id: "e", date: "2026-12-23", rpe: 6 }];
+  const per = calc.computeSessionLoads({ cardioLogs, workoutLogs, profiel });
+  assert.deepStrictEqual(per.map((x) => [x.log.id, x.methode]), [["a", "vermogen"], ["b", "hartslag (schatting)"], ["c", null], ["d", "gevoel (RPE)"], ["e", null]]);
+  assert.strictEqual(per[0].punten, 49);
+  assert.strictEqual(per[3].punten, 42);
+  assert.strictEqual(per[2].punten, null, "niets gemeten: niets verzinnen");
+  const { reeks } = calc.computeForm({ cardioLogs, workoutLogs, wellnessLogs: [], profiel, vandaag: "2026-12-23" });
+  assert.strictEqual(reeks.reduce((s, d) => s + d.tss, 0), per.reduce((s, x) => s + (x.punten || 0), 0));
+}
+
 // Hartslag zonder vermogen: vanaf rust gerekend, zodat wandelen licht telt
 const zones = calc.computeHrZones(185, 50);
 const uur = (avg_hr, z = zones) => calc.computeSessionTSS({ type: "Wandelen", duration_min: 60, avg_hr }, null, z).tss;

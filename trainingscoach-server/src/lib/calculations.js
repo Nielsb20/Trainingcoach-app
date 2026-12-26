@@ -590,6 +590,37 @@ function computeSessionTSS(session, ftp, hrZones, thresholdPaceSecPerKm = null) 
   return null;
 }
 
+/** Wat elke training aan belasting geeft; computeTrainingLoadSeries telt precies deze punten op. */
+function sessionLoads(cardioLogs, workoutLogs, ftp, hrZones, thresholdPaceSecPerKm) {
+  const gebruikelijk = usualStrengthSession(workoutLogs);
+  return [
+    ...(cardioLogs || []).map((log) => {
+      const r = computeSessionTSS(log, ftp, hrZones, thresholdPaceSecPerKm);
+      return {
+        log, kracht: false, punten: r?.tss ?? null, methode: r?.method ?? null, intensiteit: r?.intensityFactor ?? null,
+        duur: log.duration_min || null, rpe: log.rpe ?? null, geschat: false,
+      };
+    }),
+    ...(workoutLogs || []).map((log) => {
+      const r = computeStrengthLoad(log, gebruikelijk);
+      return {
+        log, kracht: true, punten: r?.punten ?? null, methode: r ? "gevoel (RPE)" : null, intensiteit: null,
+        duur: log.durationMin ?? log.duration_min ?? gebruikelijk.duur, rpe: log.rpe ?? gebruikelijk.rpe, geschat: r?.geschat ?? false,
+      };
+    }),
+  ];
+}
+
+/**
+ * De belasting per training, met waar die op berekend is. `profiel` als bij computeForm.
+ * punten is null als er niets is om mee te rekenen.
+ */
+function computeSessionLoads({ cardioLogs, workoutLogs, profiel }) {
+  const p = profiel || {};
+  const zones = p.maxHr ? computeHrZones(p.maxHr, p.restingHr) : null;
+  return sessionLoads(cardioLogs, workoutLogs, p.ftp, zones, p.thresholdPaceSecPerKm ?? null);
+}
+
 /**
  * CTL (Chronic Training Load / "Fitness"): 42-day exponentially weighted
  * average of daily TSS.
@@ -616,16 +647,10 @@ function computeTrainingLoadSeries(cardioLogs, ftp, hrZones, thresholdPaceSecPer
   const { workoutLogs = [], vandaag = todayStr() } = opties;
   const tssByDate = {};
   const krachtByDate = {};
-  (cardioLogs || []).forEach((c) => {
-    const result = computeSessionTSS(c, ftp, hrZones, thresholdPaceSecPerKm);
-    if (result) tssByDate[c.date] = (tssByDate[c.date] || 0) + result.tss;
-  });
-  const gebruikelijk = usualStrengthSession(workoutLogs);
-  workoutLogs.forEach((w) => {
-    const belasting = computeStrengthLoad(w, gebruikelijk);
-    if (!belasting) return;
-    tssByDate[w.date] = (tssByDate[w.date] || 0) + belasting.punten;
-    krachtByDate[w.date] = (krachtByDate[w.date] || 0) + belasting.punten;
+  sessionLoads(cardioLogs, workoutLogs, ftp, hrZones, thresholdPaceSecPerKm).forEach(({ log, kracht, punten }) => {
+    if (punten === null) return;
+    tssByDate[log.date] = (tssByDate[log.date] || 0) + punten;
+    if (kracht) krachtByDate[log.date] = (krachtByDate[log.date] || 0) + punten;
   });
   const dates = Object.keys(tssByDate).sort();
   if (dates.length === 0) return null;
@@ -1214,6 +1239,7 @@ module.exports = {
   computeNormalizedPower,
   computeSessionTSS,
   computeTrainingLoadSeries,
+  computeSessionLoads,
   computeStrengthLoad,
   usualStrengthSession,
   computeRecoveryEffect,

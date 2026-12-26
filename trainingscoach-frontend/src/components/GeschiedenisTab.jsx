@@ -4,6 +4,7 @@ import { TrendingUp, Search, Loader2 } from "lucide-react";
 import ConfirmDeleteButton from "./shared/ConfirmDeleteButton";
 import { formatDateNL, todayStr, computeAvgSpeedKmh, computeForm, getWeightAtDate, computeSessionRpe, subTypeLabel, surfaceLabel } from "../lib/calculations";
 import { komma, timeOfDayLabel } from "../lib/uiHelpers";
+import BelastingWeken from "./BelastingWeken";
 import BelastingUitleg from "./shared/BelastingUitleg";
 import CijferTegels from "./shared/CijferTegels";
 import WorkoutLogEditor from "./WorkoutLogEditor";
@@ -21,7 +22,7 @@ import Uitleg from "./shared/Uitleg";
 
 const ONDERTITEL = {
   week: "je week op een rij",
-  kracht: "je week en je oefeningen", cardio: "al je sessies", belasting: "fitness en vermoeidheid",
+  kracht: "je week en je oefeningen", cardio: "al je sessies", belasting: "belasting en vorm",
   analyse: "wat je kunt", gewicht: "je lichaam", herstel: "slaap en hartslag",
 };
 
@@ -147,7 +148,7 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
         <button className={"tc-subtab" + (sub === "herstel" ? " active-cardio" : "")} onClick={() => setSub("herstel")}>Herstel</button>
       </div>
 
-      {sub === "week" && <WeekTab onOpenSession={onOpenSession} onOpenKracht={onOpenKracht} onPlanning={onPlanning} />}
+      {sub === "week" && <WeekTab cardioLogs={cardioLogs} workoutLogs={workoutLogs} profiel={schema.profile} onOpenSession={onOpenSession} onOpenKracht={onOpenKracht} onPlanning={onPlanning} />}
 
       {sub === "kracht" && (
         <div>
@@ -309,13 +310,14 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
                 { kleur: "blauw", titel: "Herstel", waarde: vorm.herstel ? metPlus(vorm.herstel.punten) : "–", tekst: vorm.herstel ? "uit je nachten" : "telt nog niet mee" },
                 { kleur: vorm.totaal < -10 ? "rood" : "oranje", titel: "Vorm", waarde: metPlus(vorm.totaal), tekst: "alles samen" },
               ]} />
+              <BelastingWeken cardioLogs={cardioLogs} workoutLogs={workoutLogs} profiel={schema.profile} onOpenSession={onOpenSession} onOpenKracht={onOpenKracht} />
               <div className="tc-helften">
                 <section>
                   <h2 className="tc-section-title">Herstel per meting</h2>
                   <HerstelOpbouw herstel={vorm.herstel} onHerstel={() => setSub("herstel")} />
                 </section>
                 <section>
-                  <h2 className="tc-section-title">Verloop</h2>
+                  <h2 className="tc-section-title">Verloop van je vorm</h2>
               <div className="tc-chart-wrap">
                 <ResponsiveContainer width="100%" height={240}>
                   <LineChart data={recentLoadSeries} margin={{ top: 5, right: 40, left: 0, bottom: 0 }}>
