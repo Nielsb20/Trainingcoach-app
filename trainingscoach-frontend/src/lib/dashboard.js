@@ -227,6 +227,16 @@ export function routePunten(gecodeerd, marge = 6) {
   ]);
 }
 
+const oefeningSleutel = (naam) => (naam || "").trim().toLowerCase();
+
+/** Elke keer dat je een oefening deed, nieuwste eerst, met de beste set en alle sets. */
+export function kerenVan(workoutLogs, naam) {
+  return workoutLogs.flatMap((log) => {
+    const e = (log.exercises || []).find((x) => oefeningSleutel(x.name) === oefeningSleutel(naam) && x.sets?.length);
+    return e ? [{ id: log.id, datum: log.date, rpe: log.rpe ?? null, sets: e.sets, ...besteSet(e) }] : [];
+  }).sort((a, b) => (a.datum > b.datum ? -1 : 1));
+}
+
 /**
  * Per oefening die je hebt gelogd: de beste set van de laatste keer, en hoeveel
  * dat scheelt met minstens vier weken eerder. Korter geleden zegt weinig over
@@ -234,21 +244,20 @@ export function routePunten(gecodeerd, marge = 6) {
  * `verschil` is null na één keer. De laatst gedane oefening staat bovenaan.
  */
 export function oefeningVoortgang(workoutLogs) {
-  const perNaam = new Map();
+  const namen = new Map();
   for (const log of [...workoutLogs].sort((a, b) => (a.date > b.date ? -1 : 1))) {
     for (const e of log.exercises || []) {
-      const sleutel = (e.name || "").trim().toLowerCase();
-      if (!sleutel || !e.sets?.length) continue;
-      if (!perNaam.has(sleutel)) perNaam.set(sleutel, { naam: e.name, keren: [] });
-      perNaam.get(sleutel).keren.push({ datum: log.date, ...besteSet(e) });
+      const sleutel = oefeningSleutel(e.name);
+      if (sleutel && e.sets?.length && !namen.has(sleutel)) namen.set(sleutel, e.name);
     }
   }
-  return [...perNaam.values()].map(({ naam, keren }) => {
+  return [...namen.values()].map((naam) => {
+    const keren = kerenVan(workoutLogs, naam);
     const nu = keren[0];
     const toen = keren.length < 2 ? null : keren.find((k) => dagenTussen(k.datum, nu.datum) >= 28) || keren[keren.length - 1];
     const inKg = toen && toen.kg !== nu.kg;
     return {
-      naam, ...nu, keren: keren.length, sinds: toen?.datum ?? null, eenheid: inKg ? "kg" : "herh.",
+      naam, datum: nu.datum, kg: nu.kg, herh: nu.herh, sinds: toen?.datum ?? null, eenheid: inKg ? "kg" : "herh.",
       verschil: toen ? Math.round((inKg ? nu.kg - toen.kg : nu.herh - toen.herh) * 100) / 100 : null,
     };
   });

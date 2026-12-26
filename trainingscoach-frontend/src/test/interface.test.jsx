@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 
 import ErrorBoundary from "../components/shared/ErrorBoundary";
 import CollapsibleCard from "../components/shared/CollapsibleCard";
@@ -964,16 +964,25 @@ describe("Model van de coach", () => {
 
 describe("Voortgang, Kracht", () => {
   it("toont je oefeningen met het verschil sinds vier weken, en opent het verloop", async () => {
+    const open = vi.fn();
     vi.spyOn(api, "getWellnessLogs").mockResolvedValue([]);
     const dag = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString("sv-SE"); };
     const log = (id, n, squat, extra = []) => ({ id, date: dag(n), durationMin: 60, rpe: 5, exercises: [{ name: "Squat", sets: [{ weight: squat, reps: 6 }] }, ...extra] });
     render(<GeschiedenisTab schema={{ days: [], cardioDays: [], profile: {} }} cardioLogs={[]} weightLogs={[]}
-      workoutLogs={[log("a", 0, 90, [{ name: "Plank", sets: [{ weight: 0, reps: 40 }] }]), log("b", 7, 87.5), log("c", 35, 80)]} sub="kracht" onSubChange={() => {}} />);
+      workoutLogs={[log("a", 0, 90, [{ name: "Plank", sets: [{ weight: 0, reps: 40 }] }]), log("b", 7, 87.5), log("c", 35, 80)]} sub="kracht" onSubChange={() => {}} onOpenKracht={open} />);
     const lijst = screen.getByRole("region", { name: "Je oefeningen" });
     expect(lijst).toHaveTextContent(/90 kg × 6\+10 kgsinds/);
     expect(lijst).toHaveTextContent("40 herh.eerste keer");
     expect(screen.getByText("Belasting", { selector: ".tc-tile-title" }).parentElement).toHaveTextContent(/300deze week, normaal \d+/);
     fireEvent.click(screen.getByRole("button", { name: "Plank" }));
-    expect(screen.getByRole("combobox", { name: "Oefening" })).toHaveValue("Plank");
+    expect(screen.getByRole("dialog", { name: "Verloop Plank" })).toHaveTextContent("1 keer gedaan");
+    fireEvent.click(screen.getByTitle("Sluiten"));
+    fireEvent.click(screen.getByRole("button", { name: "Squat" }));
+    const verloop = screen.getByRole("dialog", { name: "Verloop Squat" });
+    expect(verloop).toHaveTextContent(/Laatste keer90 kg × 6.*Verschil\+10 kg.*Beste ooit90 kg × 6/);
+    fireEvent.click(within(verloop).getAllByTitle("Bekijk de hele training")[1]);
+    expect(open).toHaveBeenCalledWith("b");
+    fireEvent.keyDown(verloop, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

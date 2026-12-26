@@ -6,16 +6,8 @@ import CoachOordeel from "./shared/CoachOordeel";
 import Stat from "./shared/Stat";
 import { formatDateNL } from "../lib/calculations";
 import { AS, KLEUR, RASTER, TOOLTIP } from "../lib/kleuren";
-import { komma, timeOfDayLabel } from "../lib/uiHelpers";
+import { komma, setsTekst, timeOfDayLabel } from "../lib/uiHelpers";
 
-const setTekst = (s) => (s.weight ? `${komma(s.weight)} kg × ${s.reps}` : `${s.reps}×`);
-/** Gelijke sets in dezelfde vorm als het plan, zodat je ze in één oogopslag naast elkaar legt. */
-function setsTekst(sets) {
-  const [eerste] = sets;
-  const gelijk = sets.length > 1 && sets.every((s) => s.weight === eerste.weight && s.reps === eerste.reps);
-  if (!gelijk) return sets.map(setTekst).join(", ");
-  return `${sets.length} × ${eerste.reps}${eerste.weight ? ` op ${komma(eerste.weight)} kg` : ""}`;
-}
 const klok = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 
 function planTekst(d) {

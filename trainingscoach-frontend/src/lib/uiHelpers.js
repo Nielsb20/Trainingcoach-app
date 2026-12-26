@@ -37,3 +37,22 @@ export const metTeken = (n) => `${Math.round(n) > 0 ? "+" : Math.round(n) < 0 ? 
 
 /** Vorm in woorden; dezelfde grenzen als op de meter van Vandaag. */
 export const vormNaam = (tsb) => (tsb < -30 ? "zwaar belast" : tsb < -10 ? "licht belast" : tsb <= 5 ? "in balans" : "fris");
+
+/** 2026-12-26 -> "26 dec" */
+export const datumKort = (d) => new Date(d + "T00:00:00").toLocaleDateString("nl-NL", { day: "numeric", month: "short" });
+
+export const setTekst = (s) => (s.weight ? `${komma(s.weight)} kg × ${s.reps}` : `${s.reps}×`);
+
+/** Gelijke sets in dezelfde vorm als het plan, zodat je ze in één oogopslag naast elkaar legt. */
+export function setsTekst(sets) {
+  const [eerste] = sets;
+  const gelijk = sets.length > 1 && sets.every((s) => s.weight === eerste.weight && s.reps === eerste.reps);
+  if (!gelijk) return sets.map(setTekst).join(", ");
+  return `${sets.length} × ${eerste.reps}${eerste.weight ? ` op ${komma(eerste.weight)} kg` : ""}`;
+}
+
+/** Het verschil van een oefening, zoals oefeningVoortgang het geeft. */
+export const verschilTekst = (o) =>
+  o.verschil === null ? "eerste keer"
+    : o.verschil === 0 ? "gelijk"
+      : `${o.verschil > 0 ? "+" : "−"}${komma(Math.abs(o.verschil))} ${o.eenheid}`;
