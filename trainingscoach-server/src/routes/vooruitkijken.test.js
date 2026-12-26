@@ -145,7 +145,9 @@ const plan = (id, n, extra = {}) => {
   assert.ok(week.sessies.some((s) => s.status === "extra" && s.gedaan.rpe === 6));
   assert.ok(week.voeldeZwaarder.some((x) => x.datum === dag(-5) && x.normaal === 4));
   assert.ok(week.punten.week > 0);
+  assert.ok(week.sessies.filter((s) => s.gedaan).every((s) => s.id), "wat je deed is te openen");
   const oud = weekterugblik(dag(-200));
+  assert.deepStrictEqual([oud.minuten.normaal, oud.punten?.normaal ?? null], [null, null], "niets om mee te vergelijken");
   assert.deepStrictEqual([oud.sessies, oud.krachtRecords, oud.lopend], [[], [], false]);
   assert.strictEqual((await vraag("/week?datum=gisteren")).status, 400);
   assert.strictEqual((await vraag(`/week/${dag(20)}/oordeel`, "POST", {})).status, 400);

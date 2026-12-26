@@ -476,6 +476,7 @@ export default function App() {
             addWeightLog={addWeightLog}
             deleteWeightLog={deleteWeightLog}
             sub={voortgangSub}
+            onPlanning={() => navigeer("planning")}
             onSubChange={setVoortgangSub}
           />
         )}

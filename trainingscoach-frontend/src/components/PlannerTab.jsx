@@ -6,6 +6,7 @@ import CijferTegels from "./shared/CijferTegels";
 import WorkoutFilePanel from "./shared/WorkoutFilePanel";
 import PauzePaneel from "./shared/PauzePaneel";
 import VormVooruit from "./shared/VormVooruit";
+import { krachtNaam } from "../lib/dashboard";
 import { WeekKop, BlokplanKnop, maandagVan } from "./shared/Blokplan";
 import { CARDIO_TYPES } from "../lib/constants";
 import { todayStr, formatDateNL, weekdayNameForDate, subTypeLabel, surfaceLabel } from "../lib/calculations";
@@ -28,6 +29,7 @@ const isRustdag = (day) =>
   day.extra.length === 0 &&
   (day.schets || []).length === 0;
 
+const naamVan = (p) => (p.discipline === "kracht" ? krachtNaam(p.type) : p.type);
 const kortDatum = (iso) => formatDateNL(iso).replace(/ \d{4}$/, "");
 
 /** De naam van een week, gezien vanaf nu. */
@@ -281,7 +283,7 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
           <p className="tc-import-help">
             {stale.length === 1 ? "Deze training staat" : "Deze trainingen staan"} nog in je planning,
             maar {stale.length === 1 ? "komt" : "komen"} uit een advies dat je inmiddels hebt vervangen:{" "}
-            {stale.map((p) => `${p.weekday || formatDateNL(p.date)} — ${p.type}`).join(", ")}. Er is niets
+            {stale.map((p) => `${p.weekday || formatDateNL(p.date)} — ${naamVan(p)}`).join(", ")}. Er is niets
             automatisch verwijderd; je bepaalt zelf wat ermee gebeurt.
           </p>
           <div className="tc-actionbar">
@@ -426,7 +428,7 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
                       : <Activity size={16} style={{ color: "var(--cardio)", flexShrink: 0 }} />}
                     <div className="tc-gpxbatch-info">
                       <span className="tc-planner-type">
-                        {d.titel} <span className="tc-hint-badge tc-badge-schets">voorlopig</span>
+                        {d.discipline === "kracht" ? krachtNaam(d.titel) : d.titel} <span className="tc-hint-badge tc-badge-schets">voorlopig</span>
                       </span>
                       {d.kort && <span className="tc-history-detail">{d.kort}</span>}
                     </div>
@@ -474,7 +476,7 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
                   <div className="tc-planner-session tc-disc-kracht tc-status-gedaan" key={s.id}>
                     <StatusIcon status="gedaan" />
                     <div className="tc-gpxbatch-info">
-                      <span className="tc-planner-type"><Dumbbell size={12} style={{ marginRight: 5, color: "var(--strength)" }} />{s.dayName || "Krachttraining"}</span>
+                      <span className="tc-planner-type"><Dumbbell size={12} style={{ marginRight: 5, color: "var(--strength)" }} />{krachtNaam(s.dayName)}</span>
                       <span className="tc-event-notes">
                         gedaan
                         {s.durationMin ? ` · ${s.durationMin} min` : ""}
@@ -507,7 +509,7 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
                 {day.committed.map((p) => (
                   <div className={`tc-planner-session tc-disc-${p.discipline === "kracht" ? "kracht" : "cardio"} tc-status-${p.status}${p.inPauze ? " tc-in-pauze" : ""}${[openId, movingId, fileId].includes(p.id) ? " tc-open" : ""}`} key={p.id}>
                     {!p.sessie && (
-                      <button className="tc-planner-meer" aria-expanded={openId === p.id} aria-label={`${p.type}: hele training tonen`}
+                      <button className="tc-planner-meer" aria-expanded={openId === p.id} aria-label={`${naamVan(p)}: hele training tonen`}
                         onClick={() => setOpenId(openId === p.id ? null : p.id)} />
                     )}
                     <StatusIcon status={p.inPauze ? "pauze" : p.status} />
@@ -516,7 +518,7 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
                         {p.discipline === "kracht"
                           ? <Dumbbell size={12} style={{ marginRight: 5, color: "var(--strength)" }} />
                           : <Activity size={12} style={{ marginRight: 5, color: "var(--cardio)" }} />}
-                        {p.type}
+                        {naamVan(p)}
                         {p.subType && <span className="tc-planner-moment">{subTypeLabel(p.subType)}</span>}
                         {p.surface && <span className="tc-planner-moment">{surfaceLabel(p.surface)}</span>}
                         {p.timeOfDay && <span className="tc-planner-moment">{p.timeOfDay}</span>}
@@ -612,7 +614,7 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
                     <div className="tc-planned-actions">
                       {p.status === "gepland" && (
                         <button className="tc-done-btn" disabled={busy}
-                          aria-label={`${p.type} op gedaan zetten`} title="Gedaan"
+                          aria-label={`${naamVan(p)} op gedaan zetten`} title="Gedaan"
                           onClick={() => act(() => api.updatePlannedSession(p.id, "gedaan"))}>
                           <Check size={18} strokeWidth={3} />
                         </button>
@@ -622,7 +624,7 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
                       )}
                       <div className="tc-menu-wrap">
                         <button className="tc-menu-btn" disabled={busy}
-                          aria-label={`Meer acties voor ${p.type}`} aria-expanded={menuId === p.id}
+                          aria-label={`Meer acties voor ${naamVan(p)}`} aria-expanded={menuId === p.id}
                           onClick={() => setMenuId(menuId === p.id ? null : p.id)}>
                           <MoreVertical size={18} />
                         </button>
@@ -687,7 +689,7 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
                         : <Clock size={16} style={{ color: "var(--cardio)", flexShrink: 0 }} />}
                       <div className="tc-gpxbatch-info">
                         <span className="tc-planner-type">
-                          {p.type}
+                          {naamVan(p)}
                           <span className="tc-planner-proposed-tag">
                             {replaced ? "wijziging" : "nieuw voorstel"}
                           </span>
