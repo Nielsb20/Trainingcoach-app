@@ -6,7 +6,10 @@ import * as api from "../api/client";
 const schema = { days: [], cardioDays: [], profile: { maxHr: 185, restingHr: 52, ftp: 211, thresholdPaceSecPerKm: null } };
 
 describe("Hartslag en FTP bij Zones en FTP", () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    localStorage.clear();
+    vi.spyOn(api, "getPowerCurve").mockResolvedValue({ available: false, reason: "Nog geen vermogen." });
+  });
 
   it("toont de waarden in de kop en laat ze daar aanpassen", async () => {
     vi.spyOn(api, "getZoneDistribution").mockResolvedValue({ available: false, reason: "Nog niets." });
@@ -18,6 +21,7 @@ describe("Hartslag en FTP bij Zones en FTP", () => {
     fireEvent.change(screen.getByLabelText(/^FTP \//), { target: { value: "220" } });
     expect(setSchema).toHaveBeenCalledWith({ ...schema, profile: { ...schema.profile, ftp: 220 } });
     expect(await screen.findByText("Nog niets.")).toBeInTheDocument();
+    expect(screen.getByText("Nog geen vermogen.")).toBeInTheDocument(); // allebei op één pagina
   });
 
   it("haalt de zoneverdeling opnieuw op zodra de wijziging is opgeslagen", async () => {
