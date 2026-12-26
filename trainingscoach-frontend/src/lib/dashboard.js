@@ -103,9 +103,26 @@ export function perSport(cardioLogs, workoutLogs, vandaag, dagen = 28) {
   return [...sporten.values()].sort((a, b) => b.aantal - a.aantal || a.sport.localeCompare(b.sport));
 }
 
+/** De trainingen die perSport telt, nieuwste eerst. */
+export function trainingenIn(cardioLogs, workoutLogs, vandaag, dagen) {
+  const vanaf = plusDagen(vandaag, 1 - dagen);
+  return [
+    ...cardioLogs.map((log) => ({ log, sport: sportVan(log.type) })),
+    ...workoutLogs.map((log) => ({ log, sport: "Kracht" })),
+  ].filter(({ log }) => log.date >= vanaf && log.date <= vandaag).sort((a, b) => (a.log.date > b.log.date ? -1 : a.log.date < b.log.date ? 1 : 0));
+}
+
 /** Gewicht keer herhalingen, over alle sets. */
 export const getild = (log) =>
   Math.round((log.exercises || []).flatMap((e) => e.sets || []).reduce((s, x) => s + (x.weight || 0) * (x.reps || 0), 0));
+
+/** Wat je van een krachttraining wilt weten, op één regel; wat er niet is valt weg. */
+export const krachtRegel = (l) => [
+  l.durationMin && `${l.durationMin} min`,
+  getild(l) > 0 && `${getal(getild(l))} kg getild`,
+  l.rpe != null && `RPE ${String(l.rpe).replace(".", ",")}`,
+  l.hartslag && `${l.hartslag.gemiddeld} bpm`,
+].filter(Boolean).join(" · ");
 
 /** De beste set: het zwaarste gewicht, en daarbinnen de meeste herhalingen. */
 const besteSet = (oefening) =>
