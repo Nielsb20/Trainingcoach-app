@@ -425,6 +425,7 @@ export default function App() {
             onStartTrainer={(plan) => setRit({ plan })}
             workoutLogs={workoutLogs}
             onOpenSession={setDetailSessionId}
+            onOpenKracht={setDetailKrachtId}
             onStravaImported={refreshCardioLogs}
             onOpgehaald={loadAll}
           />
