@@ -35,60 +35,55 @@ export function wanneer(datum, vandaag) {
   return "op " + d.toLocaleDateString("nl-NL", { day: "numeric", month: "long" });
 }
 
-const isRit = (log) => baseSportOf(log.type) === "Fietsen";
 const som = (lijst, veld) => lijst.reduce((s, x) => s + (x[veld] || 0), 0);
 
-/** Kilometers en tijd op de fiets per week, de lopende week als laatste. */
-export function fietsweken(cardioLogs, vandaag, aantal = 8) {
+/** De sport zoals hij in de app heet. baseSportOf kent alleen fietsen en hardlopen. */
+export const sportVan = (type) => baseSportOf(type) || type || "Anders";
+
+/** Een krachtdag heet vaak naar zijn weekdag, en "Dinsdag" op een zaterdag zegt niets. */
+export function krachtNaam(naam) {
+  if (!naam || WEEKDAYS.some((w) => w.toLowerCase() === naam.trim().toLowerCase())) return "Kracht";
+  return /kracht/i.test(naam) ? naam : `Kracht: ${naam}`;
+}
+
+/** Trainingstijd per sport per week, de lopende week als laatste. Kracht telt mee. */
+export function sportweken(cardioLogs, workoutLogs, vandaag, aantal = 8) {
   const nu = maandagVan(vandaag);
+  const alles = [
+    ...cardioLogs.map((c) => ({ date: c.date, sport: sportVan(c.type), minuten: c.duration_min || 0 })),
+    ...workoutLogs.map((w) => ({ date: w.date, sport: "Kracht", minuten: w.durationMin || 0 })),
+  ];
   return Array.from({ length: aantal }, (_, i) => {
     const van = plusDagen(nu, (i - aantal + 1) * 7);
     const tot = plusDagen(van, 6);
-    const ritten = cardioLogs.filter((c) => isRit(c) && c.date >= van && c.date <= tot);
-    return { van, km: som(ritten, "distance_km"), minuten: som(ritten, "duration_min"), ritten: ritten.length };
+    const week = alles.filter((x) => x.date >= van && x.date <= tot);
+    const sporten = {};
+    week.forEach((x) => { sporten[x.sport] = (sporten[x.sport] || 0) + x.minuten; });
+    return { van, sporten, minuten: som(week, "minuten"), aantal: week.length, zonderTijd: week.filter((x) => !x.minuten).length };
   });
 }
 
-/** De laatste rit; op dezelfde dag de langste. */
-export function laatsteRit(cardioLogs) {
-  return cardioLogs.filter(isRit).reduce(
-    (best, c) =>
-      !best || c.date > best.date || (c.date === best.date && (c.duration_min || 0) > (best.duration_min || 0)) ? c : best,
-    null
-  );
+/** De laatste training, welke sport ook; op dezelfde dag de langste. */
+export function laatsteTraining(cardioLogs, workoutLogs) {
+  const alles = [
+    ...cardioLogs.map((log) => ({ log, date: log.date, sport: sportVan(log.type), minuten: log.duration_min || 0 })),
+    ...workoutLogs.map((log) => ({ log, date: log.date, sport: "Kracht", minuten: log.durationMin || 0 })),
+  ];
+  return alles.reduce((best, x) => (!best || x.date > best.date || (x.date === best.date && x.minuten > best.minuten) ? x : best), null);
 }
 
 /**
- * Hoeveel dagen het geleden is dat je verder reed dan in deze rit, of null als
+ * Hoeveel dagen het geleden is dat je in dezelfde sport verder kwam dan in deze sessie, of null als
  * er niet genoeg geschiedenis is om dat te kunnen zeggen.
  */
 export function langsteSinds(cardioLogs, rit) {
   if (!rit?.distance_km) return null;
-  const eerder = cardioLogs.filter((c) => isRit(c) && c.date < rit.date && c.distance_km);
+  const eerder = cardioLogs.filter((c) => sportVan(c.type) === sportVan(rit.type) && c.date < rit.date && c.distance_km);
   if (!eerder.length) return null;
   const verder = eerder.filter((c) => c.distance_km >= rit.distance_km).map((c) => c.date);
   const grens = verder.length ? verder.reduce((a, b) => (a > b ? a : b)) : eerder.map((c) => c.date).reduce((a, b) => (a < b ? a : b));
   return dagenTussen(grens, rit.date);
 }
-
-/**
- * Belasting per dag met het gemiddelde over zeven dagen.
- * @param reeks  uitvoer van computeTrainingLoadSeries: aaneengesloten, tot vandaag
- */
-export function belastingPerDag(reeks, dagen) {
-  if (!reeks) return [];
-  return reeks.map((d, i) => {
-    const venster = reeks.slice(Math.max(0, i - 6), i + 1);
-    return { date: d.date, tss: d.tss, kracht: d.kracht || 0, gemiddeld: som(venster, "tss") / 7 };
-  }).slice(-dagen);
-}
-
-/**
- * Trainingen per sport over de laatste `dagen` dagen, vandaag meegeteld.
- * Bij kracht is de duur optioneel: minuten is null als hij nergens is ingevuld.
- */
-/** De sport zoals hij in de app heet. baseSportOf kent alleen fietsen en hardlopen. */
-export const sportVan = (type) => baseSportOf(type) || type || "Anders";
 
 /** Alle sporten in de cardiologs, de vaakst gelogde eerst. */
 export function sportenIn(cardioLogs) {
@@ -97,15 +92,21 @@ export function sportenIn(cardioLogs) {
   return [...aantal].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([sport]) => sport);
 }
 
+/**
+ * Trainingen per sport over de laatste `dagen` dagen, vandaag meegeteld.
+ * Bij kracht is de duur optioneel: minuten is null als hij nergens is ingevuld.
+ * Elke sport krijgt zijn eigen maat: kilometers, of bij kracht het totaal getilde gewicht.
+ */
 export function perSport(cardioLogs, workoutLogs, vandaag, dagen = 28) {
   const vanaf = plusDagen(vandaag, 1 - dagen);
   const recent = (x) => x.date >= vanaf && x.date <= vandaag;
   const sporten = new Map();
   for (const c of cardioLogs.filter(recent)) {
     const s = sportVan(c.type);
-    const rij = sporten.get(s) || { sport: s, aantal: 0, minuten: 0 };
+    const rij = sporten.get(s) || { sport: s, aantal: 0, minuten: 0, km: 0 };
     rij.aantal += 1;
     rij.minuten += c.duration_min || 0;
+    rij.km += c.distance_km || 0;
     sporten.set(s, rij);
   }
   const kracht = workoutLogs.filter(recent);
@@ -113,16 +114,20 @@ export function perSport(cardioLogs, workoutLogs, vandaag, dagen = 28) {
     const metTijd = kracht.filter((w) => w.durationMin);
     sporten.set("Kracht", {
       sport: "Kracht", aantal: kracht.length, zonderTijd: kracht.length - metTijd.length,
-      minuten: metTijd.length ? som(metTijd, "durationMin") : null,
+      minuten: metTijd.length ? som(metTijd, "durationMin") : null, kg: kracht.reduce((s, w) => s + getild(w), 0),
     });
   }
   return [...sporten.values()].sort((a, b) => b.aantal - a.aantal || a.sport.localeCompare(b.sport));
 }
 
-/** De langste rit in kilometers van de laatste `dagen` dagen, of 0. */
-export function langsteRit(cardioLogs, vandaag, dagen = 28) {
+/** Gewicht keer herhalingen, over alle sets. */
+export const getild = (log) =>
+  Math.round((log.exercises || []).flatMap((e) => e.sets || []).reduce((s, x) => s + (x.weight || 0) * (x.reps || 0), 0));
+
+/** De langste afstand in een sport van de laatste `dagen` dagen, of 0. */
+export function langsteAfstand(cardioLogs, sport, vandaag, dagen = 28) {
   const vanaf = plusDagen(vandaag, 1 - dagen);
-  return cardioLogs.filter((c) => isRit(c) && c.date >= vanaf).reduce((m, c) => Math.max(m, c.distance_km || 0), 0);
+  return cardioLogs.filter((c) => sportVan(c.type) === sport && c.date >= vanaf && c.date <= vandaag).reduce((m, c) => Math.max(m, c.distance_km || 0), 0);
 }
 
 /** De afstand van een evenement, uit het doel of de naam: "235 km uitrijden" -> 235. */
@@ -151,7 +156,7 @@ export function weekritme(plans, cardioLogs, workoutLogs, vandaag) {
       .filter((p) => p.date === datum && ["gepland", "gedaan", "overgeslagen"].includes(p.status))
       .map((p) => ({
         id: p.id,
-        naam: p.type,
+        naam: p.discipline === "kracht" ? krachtNaam(p.type) : p.type,
         uitleg: p.description || "",
         status: p.status !== "gedaan" && p.discipline === "kracht" && kracht.length ? "gedaan" : p.status,
         kracht: p.discipline === "kracht",
@@ -165,7 +170,7 @@ export function weekritme(plans, cardioLogs, workoutLogs, vandaag) {
       }));
     }
     if (!sessies.some((s) => s.kracht)) {
-      kracht.forEach((w) => sessies.push({ id: w.id, naam: w.dayName || "Krachttraining", uitleg: w.durationMin ? duur(w.durationMin) : "", status: "gedaan", kracht: true, gepland: false }));
+      kracht.forEach((w) => sessies.push({ id: w.id, naam: krachtNaam(w.dayName), uitleg: w.durationMin ? duur(w.durationMin) : "", status: "gedaan", kracht: true, gepland: false }));
     }
     return { datum, sessies };
   });

@@ -3,8 +3,9 @@ import { render, screen, fireEvent, act } from "@testing-library/react";
 
 import TodayTab from "../components/TodayTab";
 import * as api from "../api/client";
+import { adviesPunten, eersteZinnen, weekVergelijking } from "../lib/adviesPunten";
 import {
-  afstandVan, belastingPerDag, dagenRust, fietsweken, langsteSinds, perSport, routePunten, wanneer, weekritme,
+  afstandVan, dagenRust, krachtNaam, laatsteTraining, langsteSinds, perSport, sportweken, routePunten, wanneer, weekritme,
 } from "../lib/dashboard";
 
 const NU = "2026-12-24"; // donderdag
@@ -14,10 +15,17 @@ beforeEach(() => vi.useFakeTimers({ now: new Date(NU + "T10:00:00"), toFake: ["D
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe("De getallen op de startpagina", () => {
-  it("begint een week op maandag en telt een rit zonder afstand mee in tijd", () => {
-    const w = fietsweken([rit("a", "2026-12-20", 33.7), rit("b", "2026-12-21", null, 45)], NU);
-    expect(w.at(-1)).toMatchObject({ van: "2026-12-21", km: 0, minuten: 45, ritten: 1 });
-    expect(w.at(-2)).toMatchObject({ van: "2026-12-14", km: 33.7 });
+  it("begint een week op maandag en telt alle sporten op in tijd", () => {
+    const w = sportweken([rit("a", "2026-12-20", 33.7), rit("b", "2026-12-21", null, 45), { ...rit("c", "2026-12-22", 3, 40), type: "Wandelen" }],
+      [{ id: "k", date: "2026-12-23", durationMin: 30 }, { id: "l", date: "2026-12-24" }], NU);
+    expect(w.at(-1)).toEqual({ van: "2026-12-21", sporten: { Fietsen: 45, Wandelen: 40, Kracht: 30 }, minuten: 115, aantal: 4, zonderTijd: 1 });
+    expect(w.at(-2)).toMatchObject({ van: "2026-12-14", minuten: 60 });
+  });
+
+  it("neemt als laatste training ook kracht", () => {
+    expect(laatsteTraining([rit("a", "2026-12-20", 10)], [{ id: "k", date: "2026-12-23" }])).toMatchObject({ sport: "Kracht", date: "2026-12-23" });
+    expect(laatsteTraining([], [])).toBeNull();
+    expect(["Dinsdag", "Dag A", "Krachttraining", null].map(krachtNaam)).toEqual(["Kracht", "Kracht: Dag A", "Krachttraining", "Kracht"]);
   });
 
   it("noemt een rit alleen de langste als er geschiedenis is om dat te zeggen", () => {
@@ -27,19 +35,22 @@ describe("De getallen op de startpagina", () => {
     expect(langsteSinds([laatste, rit("a", "2026-09-01", 60), rit("b", "2026-12-10", 20)], laatste)).toBe(110);
   });
 
-  it("deelt het gemiddelde door zeven, ook als er dagen zonder training tussen zitten", () => {
-    const reeks = Array.from({ length: 10 }, (_, i) => ({ date: `d${i}`, tss: i === 9 ? 70 : 0 }));
-    expect(belastingPerDag(reeks, 4).map((d) => d.gemiddeld)).toEqual([0, 0, 0, 10]);
+  it("vergelijkt de laatste zeven dagen met een gewone week", () => {
+    const reeks = (nu) => Array.from({ length: 40 }, (_, i) => ({ tss: i >= 33 ? nu : 10 }));
+    expect(weekVergelijking(reeks(20))).toContain("zwaarder dan");
+    expect(weekVergelijking(reeks(10))).toContain("even zwaar");
+    expect(weekVergelijking(reeks(2))).toContain("lichter dan");
+    expect(weekVergelijking(reeks(2).slice(-20))).toBeNull();
   });
 
   it("telt kracht zonder tijd te verzinnen", () => {
     expect(perSport([rit("a", "2026-12-20", 30), rit("oud", "2026-11-01", 30), { date: "2026-12-19", type: "Wandelen", duration_min: 30 }], [{ date: "2026-12-17" }], NU)).toEqual([
-      { sport: "Fietsen", aantal: 1, minuten: 60 },
-      { sport: "Kracht", aantal: 1, zonderTijd: 1, minuten: null },
-      { sport: "Wandelen", aantal: 1, minuten: 30 },
+      { sport: "Fietsen", aantal: 1, minuten: 60, km: 30 },
+      { sport: "Kracht", aantal: 1, zonderTijd: 1, minuten: null, kg: 0 },
+      { sport: "Wandelen", aantal: 1, minuten: 30, km: 0 },
     ]);
-    expect(perSport([], [{ date: NU, durationMin: 50 }, { date: NU, durationMin: 40 }, { date: NU }], NU))
-      .toEqual([{ sport: "Kracht", aantal: 3, zonderTijd: 1, minuten: 90 }]);
+    expect(perSport([], [{ date: NU, durationMin: 50, exercises: [{ sets: [{ weight: 40, reps: 10 }, { weight: null, reps: 8 }] }] }, { date: NU, durationMin: 40 }, { date: NU }], NU))
+      .toEqual([{ sport: "Kracht", aantal: 3, zonderTijd: 1, minuten: 90, kg: 400 }]);
   });
 
   it("haalt de afstand uit het doel van een evenement", () => {
@@ -83,9 +94,10 @@ describe("De startpagina", () => {
   const toon = async ({ plans = [], nachten = [], ...props } = {}) => {
     vi.spyOn(api, "getPlannedRange").mockResolvedValue({ plans });
     vi.spyOn(api, "getWellnessLogs").mockResolvedValue(nachten);
+    vi.spyOn(api, "getVormVooruit").mockResolvedValue(null);
     vi.spyOn(api, "getStravaStatus").mockResolvedValue({ connected: true });
     vi.spyOn(api, "getCardioProfile").mockResolvedValue({ profile: null, route: null });
-    const fn = { onNavigate: vi.fn(), onStartStrength: vi.fn(), onStartTrainer: vi.fn(), onOpenSession: vi.fn(), onStravaImported: vi.fn() };
+    const fn = { onNavigate: vi.fn(), onStartStrength: vi.fn(), onStartTrainer: vi.fn(), onOpenSession: vi.fn(), onOpenKracht: vi.fn(), onStravaImported: vi.fn() };
     await act(async () => {
       render(<TodayTab schema={{ profile: { ftp: 250 } }} cardioLogs={[]} workoutLogs={[]} events={[]} coachHistory={[]} {...fn} {...props} />);
     });
@@ -95,7 +107,7 @@ describe("De startpagina", () => {
   it("werkt zonder enige gegevens", async () => {
     await toon();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Vandaag rust.");
-    expect(screen.getByText("Nog geen ritten.")).toBeInTheDocument();
+    expect(screen.getByText("Nog geen trainingen.")).toBeInTheDocument();
   });
 
   it("rekent vorm uit training en herstel samen", async () => {
@@ -122,12 +134,25 @@ describe("De startpagina", () => {
   it("viert de langste rit, opent hem, en ververst Strava", async () => {
     const fn = await toon({ cardioLogs: [{ ...rit("z", "2026-12-20", 33.7, 84), avg_power: 150 }, rit("a", "2026-09-01", 20)] });
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("33,7 km op zondag");
-    fireEvent.click(screen.getByRole("button", { name: /Laatste rit/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Laatste training, Fietsen/ }));
     expect(fn.onOpenSession).toHaveBeenCalledWith("z");
     vi.spyOn(api, "syncStrava").mockResolvedValue({ imported: 2, failed: 0 });
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Strava verversen" })); });
     expect(fn.onStravaImported).toHaveBeenCalled();
     expect(screen.getByText(/2 nieuw/)).toBeInTheDocument();
+  });
+
+  it("toont en opent een krachttraining als dat de laatste was", async () => {
+    const fn = await toon({
+      cardioLogs: [rit("a", "2026-12-20", 20)],
+      workoutLogs: [{ id: "k", date: "2026-12-23", dayName: "Dinsdag", durationMin: 32, rpe: 6, exercises: [{ name: "Squat", sets: [{ weight: 40, reps: 10 }, { weight: 42.5, reps: 8 }] }] }],
+    });
+    const tegel = screen.getByRole("button", { name: /Laatste training, Kracht/ });
+    expect(tegel).toHaveTextContent("Squat42,5 kg");
+    expect(tegel).toHaveTextContent(/0u322\s+sets · 740\s+kg\s+getild · RPE\s+6/);
+    fireEvent.click(tegel);
+    expect(fn.onOpenKracht).toHaveBeenCalledWith("k");
+    expect(screen.getByRole("button", { name: /^Deze week 0u32/ })).toBeInTheDocument();
   });
 
   it("ververst Garmin als het script langskomt", async () => {
@@ -148,8 +173,44 @@ describe("De startpagina", () => {
     expect(tegel).toHaveTextContent("2trainingen");
     fireEvent.change(screen.getByRole("combobox", { name: "Periode" }), { target: { value: "7" } });
     expect(tegel).toHaveTextContent("1training");
-    expect(tegel).toHaveTextContent("16,0 km");
+    expect(tegel).toHaveTextContent("Fietsen1×1u00 · 16,0 km");
     expect(localStorage.getItem("tc-sport-periode")).toBe("7");
     localStorage.removeItem("tc-sport-periode");
+  });
+});
+
+describe("Advies op de startpagina", () => {
+  const ids = (x) => adviesPunten({ vandaag: NU, ...x }).map((p) => p.id);
+  const normaal = { datum: NU, signalen: [] };
+  const amstel = { name: "Amstel", date: "2027-04-17", type: "Wielerevenement", target: "200 km" };
+
+  it("zet je lijf voorop en geeft hooguit drie punten", () => {
+    const slecht = { datum: NU, signalen: [{ label: "HRV", waarde: "30", eenheid: "ms" }] };
+    const alles = {
+      vooruit: { teVeel: { van: "2026-12-28" } }, evenement: amstel, krachtInSchema: true, workoutLogs: [{ date: "2026-12-10" }],
+    };
+    expect(ids({ herstel: slecht, ...alles })).toEqual(["herstel", "planning", "kracht"]);
+    expect(adviesPunten({ vandaag: NU, herstel: slecht })[0].tekst).toContain("(HRV 30 ms)");
+    expect(ids({ herstel: slecht, pauze: {}, ...alles })).toEqual(["herstel"]);
+    expect(ids({ herstel: { ...normaal, datum: "2026-12-20" } })).toEqual([]);
+  });
+
+  it("telt kracht die je later in de week deed niet als gemist", () => {
+    const over = (date, discipline) => ({ date, discipline, status: "overgeslagen" });
+    const plans = [over("2026-12-22", "kracht"), over("2026-12-23", "cardio")];
+    expect(ids({ plans })).toEqual(["gemist"]);
+    expect(ids({ plans, workoutLogs: [{ date: NU }] })).toEqual([]);
+  });
+
+  it("legt je langste rit naast je doel, alleen als die sport klopt", () => {
+    const cardioLogs = [rit("a", "2026-12-20", 12.3)];
+    expect(adviesPunten({ vandaag: NU, evenement: amstel, cardioLogs })[0].tekst).toContain("12,3 van de 200 km");
+    expect(ids({ evenement: amstel, cardioLogs: [rit("a", "2026-12-20", 150)] })).toEqual([]);
+    expect(ids({ evenement: { ...amstel, type: "Anders" }, cardioLogs })).toEqual([]);
+  });
+
+  it("kort het antwoord van de coach in op een zinsgrens", () => {
+    expect(eersteZinnen("Rustig in z1. en z2. Dan verder! Klaar.")).toBe("Rustig in z1. en z2. Dan verder!");
+    expect(eersteZinnen(null)).toBe("");
   });
 });
