@@ -53,14 +53,14 @@ function serializeWorkoutLogs(rows) {
     rows.map((r) => r.id)
   );
   const sets = fetchIn(
-    "SELECT exercise_id, weight, reps FROM workout_log_sets WHERE exercise_id IN (?ids) ORDER BY sort_order",
+    "SELECT exercise_id, weight, reps, done_at FROM workout_log_sets WHERE exercise_id IN (?ids) ORDER BY sort_order",
     exercises.map((e) => e.id)
   );
 
   const setsByExercise = new Map();
   for (const s of sets) {
     if (!setsByExercise.has(s.exercise_id)) setsByExercise.set(s.exercise_id, []);
-    setsByExercise.get(s.exercise_id).push({ weight: s.weight, reps: s.reps });
+    setsByExercise.get(s.exercise_id).push({ weight: s.weight, reps: s.reps, ...(s.done_at ? { doneAt: s.done_at } : {}) });
   }
   const exercisesByLog = new Map();
   for (const ex of exercises) {
@@ -122,7 +122,7 @@ router.post("/", (req, res) => {
     const insertExercise = db.prepare(
       "INSERT INTO workout_log_exercises (id, workout_log_id, name, sort_order) VALUES (?, ?, ?, ?)"
     );
-    const insertSet = db.prepare("INSERT INTO workout_log_sets (exercise_id, weight, reps, sort_order) VALUES (?, ?, ?, ?)");
+    const insertSet = db.prepare("INSERT INTO workout_log_sets (exercise_id, weight, reps, sort_order, done_at) VALUES (?, ?, ?, ?, ?)");
 
     (entry.exercises || []).forEach((ex, exIdx) => {
       // Always derive the row id from this log, never from ex.exerciseId: that
@@ -131,7 +131,7 @@ router.post("/", (req, res) => {
       // a duplicate primary key.
       const exerciseRowId = `${entry.id}-ex${exIdx}`;
       insertExercise.run(exerciseRowId, entry.id, ex.name, exIdx);
-      (ex.sets || []).forEach((s, setIdx) => insertSet.run(exerciseRowId, s.weight, s.reps, setIdx));
+      (ex.sets || []).forEach((s, setIdx) => insertSet.run(exerciseRowId, s.weight, s.reps, setIdx, s.doneAt ?? null));
     });
   });
 
@@ -190,12 +190,12 @@ function replaceWorkoutLog(id, entry) {
     const insertExercise = db.prepare(
       "INSERT INTO workout_log_exercises (id, workout_log_id, name, sort_order) VALUES (?, ?, ?, ?)"
     );
-    const insertSet = db.prepare("INSERT INTO workout_log_sets (exercise_id, weight, reps, sort_order) VALUES (?, ?, ?, ?)");
+    const insertSet = db.prepare("INSERT INTO workout_log_sets (exercise_id, weight, reps, sort_order, done_at) VALUES (?, ?, ?, ?, ?)");
 
     exercises.forEach((ex, exIdx) => {
       const exerciseRowId = `${id}-ex${exIdx}`;
       insertExercise.run(exerciseRowId, id, ex.name, exIdx);
-      (ex.sets || []).forEach((s, setIdx) => insertSet.run(exerciseRowId, s.weight, s.reps, setIdx));
+      (ex.sets || []).forEach((s, setIdx) => insertSet.run(exerciseRowId, s.weight, s.reps, setIdx, s.doneAt ?? null));
     });
   });
 
@@ -224,6 +224,7 @@ router.delete("/:id", (req, res) => {
     db.prepare("UPDATE planned_sessions SET completed_cardio_log_id = NULL, status = 'gepland' WHERE completed_cardio_log_id = ?")
       .run(req.params.id);
     db.prepare("DELETE FROM kracht_opnames WHERE workout_log_id = ?").run(req.params.id);
+    db.prepare("DELETE FROM session_feedback WHERE cardio_log_id = ?").run(req.params.id);
     db.prepare("DELETE FROM workout_logs WHERE id = ?").run(req.params.id); // cascades to exercises/sets
   });
   remove();

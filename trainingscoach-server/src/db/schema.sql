@@ -590,3 +590,5 @@ CREATE TABLE IF NOT EXISTS garmin_ophalen (
   melding TEXT
 );
 INSERT OR IGNORE INTO garmin_ophalen (id) VALUES (1);
+-- Wanneer een set werd afgevinkt (ms), om hem in de hartslag terug te zien.
+ALTER TABLE workout_log_sets ADD COLUMN done_at INTEGER;

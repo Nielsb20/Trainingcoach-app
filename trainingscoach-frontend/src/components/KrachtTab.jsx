@@ -159,7 +159,7 @@ export default function KrachtTab({ schema, workoutLogs, addWorkoutLog, goToSche
     const wordtGedaan = !set.done;
     setFormSets((prev) => {
       const arr = [...(prev[exId] || [])];
-      arr[idx] = { ...arr[idx], done: wordtGedaan, touched: true };
+      arr[idx] = { ...arr[idx], done: wordtGedaan, doneAt: wordtGedaan ? Date.now() : null, touched: true };
       return { ...prev, [exId]: arr };
     });
     // Afvinken = set klaar = rust begint. Eén tik in plaats van twee.
@@ -193,7 +193,11 @@ export default function KrachtTab({ schema, workoutLogs, addWorkoutLog, goToSche
         const sets = (formSets[ex.id] || []).filter(
           (s) => (s.done || s.touched) && s.weight !== "" && s.reps !== ""
         );
-        return { exerciseId: ex.id, name: ex.name, sets: sets.map((s) => ({ weight: Number(s.weight), reps: Number(s.reps) })) };
+        return { exerciseId: ex.id, name: ex.name, sets: sets.map((s) => ({
+          weight: Number(s.weight), reps: Number(s.reps),
+          // Zonder klok vink je achteraf alles in één keer af; die tijden zeggen niets.
+          ...(bezig && s.doneAt ? { doneAt: s.doneAt } : {}),
+        })) };
       })
       .filter((e) => e.sets.length > 0);
 

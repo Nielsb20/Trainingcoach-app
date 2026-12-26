@@ -79,7 +79,7 @@ function verwerkDagreeks(metingen) {
     const binnen = reeks.filter((m) => m[0] >= t.started_at && m[0] <= t.started_at + t.duration_min * 60000);
     if (binnen.length < MINIMAAL_METINGEN) continue;
     bewaarOpname({
-      id, date: t.date, timeOfDay: t.time_of_day, startedAt: t.started_at, workoutLogId: t.id,
+      id, date: t.date, timeOfDay: t.time_of_day, startedAt: binnen[0][0], workoutLogId: t.id,
       metingen: binnen.map((m) => [Math.round((m[0] - t.started_at) / 1000), m[1]]),
     });
     aantal++;
@@ -126,7 +126,7 @@ function hartslagPerTraining() {
   paren.forEach(({ t, o }) => {
     if (uit.has(t.id) || gebruikt.has(o.id)) return;
     gebruikt.add(o.id);
-    uit.set(t.id, { id: o.id, gemiddeld: o.avg_hr, max: o.max_hr, duurMin: o.duration_min, verloop: JSON.parse(o.verloop_json) });
+    uit.set(t.id, { id: o.id, startedAt: o.started_at, gemiddeld: o.avg_hr, max: o.max_hr, duurMin: o.duration_min, verloop: JSON.parse(o.verloop_json) });
   });
   return uit;
 }

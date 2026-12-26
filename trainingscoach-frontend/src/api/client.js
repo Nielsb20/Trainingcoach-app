@@ -121,6 +121,10 @@ export const saveKrachtHartslag = (opname) => request("/workout-logs/hartslag", 
 export const getGarmin = () => request("/garmin");
 export const haalGarminOp = () => request("/garmin/ophalen", { method: "POST" });
 
+export const getKrachtDetail = (id) => request(`/kracht-sessies/${id}`);
+export const getKrachtFeedback = (id, force = false) =>
+  request(`/kracht-sessies/${id}/feedback`, { method: "POST", body: JSON.stringify({ force }) });
+
 /* ------------------------------- automation ----------------------------- */
 
 export const getAutomation = () => request("/automation");

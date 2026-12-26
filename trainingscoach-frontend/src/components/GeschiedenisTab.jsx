@@ -28,7 +28,7 @@ const korteDatum = (d) => new Date(d + "T00:00:00").toLocaleDateString("nl-NL", 
  * vanzelf binnen (weegschaal, horloge) — het handmatige formulier staat
  * onderaan elk scherm voor de uitzondering.
  */
-export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weightLogs, updateWorkoutLog, deleteWorkoutLog, deleteCardioLog, onOpenSession, addWeightLog, deleteWeightLog, sub: subVanBuiten, onSubChange }) {
+export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weightLogs, updateWorkoutLog, deleteWorkoutLog, deleteCardioLog, onOpenSession, onOpenKracht, addWeightLog, deleteWeightLog, sub: subVanBuiten, onSubChange }) {
   // App mag het onderdeel bepalen (Vandaag springt zo naar Herstel of
   // Belasting); zonder die props houdt het tabblad het zelf bij.
   const [eigenSub, setEigenSub] = useState("kracht");
@@ -183,9 +183,14 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
                     const ex = l.exercises.find((e) => e.name === selectedEx);
                     const sRpe = computeSessionRpe(l);
                     return (
-                      <tr key={l.id}>
+                      // De hele regel opent de analyse; de knoppen erin doen hun eigen werk.
+                      <tr key={l.id} className="tc-rij-klik"
+                        onClick={(e) => { if (!e.target.closest("button")) onOpenKracht?.(l.id); }}>
                         {/* Vooraan, zodat hij op een telefoon niet buiten beeld valt. */}
                         <td>
+                          <button className="tc-icon-btn" title="Analyse en beoordeling" onClick={() => onOpenKracht?.(l.id)}>
+                            <Search size={14} />
+                          </button>
                           <button className="tc-icon-btn" title="Deze training bewerken"
                             onClick={() => setEditingLogId(l.id)}>
                             <Pencil size={14} />
@@ -205,8 +210,8 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
                 </tbody>
               </table>
               <p className="tc-import-help">
-                Klik op het potlood om een gelogde training te bekijken of te corrigeren.
-                Is er een hartslag bekend, van Garmin of van een gekoppelde band, dan zie je daar ook het verloop.
+                Klik op een training voor de analyse, met het verloop van je hartslag en het oordeel van de coach.
+                Met het potlood corrigeer je hem.
               </p>
               </div>
               </div>

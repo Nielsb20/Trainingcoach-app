@@ -79,6 +79,7 @@ app.use("/api/wellness", wellnessRoutes);
 app.use("/api/automation", automationRoutes);
 app.use("/api/garmin", require("./routes/garmin"));
 app.use("/api/sessions", sessionDetailRoutes);
+app.use("/api/kracht-sessies", require("./routes/krachtDetail"));
 app.use("/api", importExportRoutes); // /api/export, /api/import
 app.use("/api/strava", stravaRoutes); // OAuth, webhook, sync
 

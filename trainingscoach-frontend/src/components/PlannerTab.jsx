@@ -32,7 +32,7 @@ const formatDuration = (min) => {
   return h > 0 ? `${h}u ${m}m` : `${m}m`;
 };
 
-export default function PlannerTab({ onOpenSession, onStartTrainer }) {
+export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -428,6 +428,9 @@ export default function PlannerTab({ onOpenSession, onStartTrainer }) {
                         {s.avgHr ? ` · gem. ${s.avgHr} bpm` : ""}
                         {s.rpe ? ` · RPE ${s.rpe}` : ""}
                       </span>
+                      <button className="tc-btn tc-btn-ghost tc-btn-sm tc-planner-analyse" onClick={() => onOpenKracht?.(s.id)}>
+                        Bekijk analyse
+                      </button>
                     </div>
                   </div>
                 ))}
@@ -499,6 +502,7 @@ export default function PlannerTab({ onOpenSession, onStartTrainer }) {
                         </>
                       )}
                       {p.sessie && p.sessie.discipline === "kracht" && (
+                        <>
                         <span className="tc-planner-result">
                           {p.sessie.oefeningen && p.sessie.oefeningen.length
                             ? p.sessie.oefeningen.join(" · ")
@@ -507,6 +511,11 @@ export default function PlannerTab({ onOpenSession, onStartTrainer }) {
                           {p.sessie.avgHr ? ` · gem. ${p.sessie.avgHr} bpm` : ""}
                           {p.sessie.rpe ? ` · RPE ${p.sessie.rpe}` : ""}
                         </span>
+                        <button className="tc-btn tc-btn-ghost tc-btn-sm tc-planner-analyse"
+                          onClick={() => onOpenKracht?.(p.sessie.id)}>
+                          Bekijk analyse
+                        </button>
+                        </>
                       )}
 
                       {movingId === p.id && (

@@ -89,7 +89,7 @@ router.post("/import", (req, res) => {
     const insertWorkoutExercise = db.prepare(
       "INSERT INTO workout_log_exercises (id, workout_log_id, name, sort_order) VALUES (?, ?, ?, ?)"
     );
-    const insertWorkoutSet = db.prepare("INSERT INTO workout_log_sets (exercise_id, weight, reps, sort_order) VALUES (?, ?, ?, ?)");
+    const insertWorkoutSet = db.prepare("INSERT INTO workout_log_sets (exercise_id, weight, reps, sort_order, done_at) VALUES (?, ?, ?, ?, ?)");
     (data.workoutLogs || []).forEach((l) => {
       insertWorkout.run(l.id, l.date, l.timeOfDay || null, l.dayId || null, l.dayName || null, l.notes || null,
         l.rpe ?? null, l.durationMin ?? null, l.startedAt ?? null);
@@ -98,7 +98,7 @@ router.post("/import", (req, res) => {
         // schema and repeats across sessions, which would collide here.
         const exId = `${l.id}-ex${exIdx}`;
         insertWorkoutExercise.run(exId, l.id, ex.name, exIdx);
-        (ex.sets || []).forEach((set, setIdx) => insertWorkoutSet.run(exId, set.weight, set.reps, setIdx));
+        (ex.sets || []).forEach((set, setIdx) => insertWorkoutSet.run(exId, set.weight, set.reps, setIdx, set.doneAt ?? null));
       });
     });
 
