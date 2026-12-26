@@ -31,7 +31,7 @@ const korteDatum = (d) => new Date(d + "T00:00:00").toLocaleDateString("nl-NL", 
  * vanzelf binnen (weegschaal, horloge) — het handmatige formulier staat
  * onderaan elk scherm voor de uitzondering.
  */
-export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weightLogs, updateWorkoutLog, deleteWorkoutLog, deleteCardioLog, onOpenSession, onOpenKracht, addWeightLog, deleteWeightLog, sub: subVanBuiten, onSubChange }) {
+export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weightLogs, updateWorkoutLog, deleteWorkoutLog, deleteCardioLog, onOpenSession, onOpenKracht, addWeightLog, deleteWeightLog, sub: subVanBuiten, onSubChange, setSchema, schemaBewaard }) {
   // App mag het onderdeel bepalen (Vandaag springt zo naar Herstel of
   // Belasting); zonder die props houdt het tabblad het zelf bij.
   const [eigenSub, setEigenSub] = useState("kracht");
@@ -360,7 +360,7 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
           <h2 className="tc-section-title">Fitheid, vermoeidheid en vorm</h2>
           {!trainingLoadSeries && !schema.profile?.ftp && !schema.profile?.maxHr ? (
             <div className="tc-empty">
-              <p>Vul je FTP en/of max. hartslag in bij Instellingen → Schema en profiel om trainingsbelasting (TSS/CTL/ATL) te berekenen.</p>
+              <p>Vul je FTP en/of max. hartslag in bij <button className="tc-link-btn" onClick={() => setSub("analyse")}>Zones en FTP</button> om trainingsbelasting (TSS/CTL/ATL) te berekenen.</p>
             </div>
           ) : !trainingLoadSeries ? (
             <div className="tc-empty"><p>Nog geen trainingen om belasting uit te berekenen.</p></div>
@@ -454,7 +454,7 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
         </div>
       )}
 
-      {sub === "analyse" && <AnalyseTab embedded />}
+      {sub === "analyse" && <AnalyseTab embedded schema={schema} setSchema={setSchema} schemaBewaard={schemaBewaard} />}
       {sub === "gewicht" && (
         <div className="tc-embedded">
           <WeightTab weightLogs={weightLogs} addWeightLog={addWeightLog} deleteWeightLog={deleteWeightLog} />

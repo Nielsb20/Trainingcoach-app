@@ -5,6 +5,7 @@ import {
 } from "recharts";
 import { Loader2 } from "lucide-react";
 import * as api from "../api/client";
+import ProfielPaneel from "./ProfielPaneel";
 import CijferTegels from "./shared/CijferTegels";
 import { AS, KLEUR, RASTER, TOOLTIP, ZONE_COLORS } from "../lib/kleuren";
 
@@ -25,11 +26,12 @@ function formatMinutes(min) {
  * `embedded`: there it sits under that tab's own title and a second <h1>
  * would just repeat the tab name back at you.
  */
-export default function AnalyseTab({ embedded = false }) {
+export default function AnalyseTab({ embedded = false, schema, setSchema, schemaBewaard }) {
   const [sub, setSub] = useState("zones");
   return (
     <div>
       {!embedded && <h1 className="tc-title">Zones en FTP</h1>}
+      <ProfielPaneel schema={schema} setSchema={setSchema} />
       <div className="tc-subtabs">
         <button className={"tc-subtab" + (sub === "zones" ? " active-cardio" : "")} onClick={() => setSub("zones")}>
           Zoneverdeling
@@ -39,31 +41,40 @@ export default function AnalyseTab({ embedded = false }) {
         </button>
       </div>
 
-      {sub === "zones" && <ZoneDistribution />}
-      {sub === "power" && <PowerCurve />}
+      {sub === "zones" && <ZoneDistribution versie={schemaBewaard} />}
+      {sub === "power" && <PowerCurve versie={schemaBewaard} />}
     </div>
   );
 }
 
 /* ------------------------------ zones ---------------------------------- */
 
-function ZoneDistribution() {
+// `versie` loopt op zodra een gewijzigde hartslag of FTP is opgeslagen. De server
+// deelt de weken in, dus pas dan heeft opnieuw ophalen zin. Het oude beeld blijft
+// zolang staan; anders springt de pagina terwijl je hierboven typt.
+function ZoneDistribution({ versie }) {
   const [metric, setMetric] = useState("hr");
   const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    setLoading(true);
+    let actueel = true;
+    setError("");
     api
       .getZoneDistribution(12, metric)
-      .then(setData)
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
-  }, [metric]);
+      .then((d) => actueel && setData(d))
+      .catch((e) => actueel && setError(e.message));
+    return () => { actueel = false; };
+  }, [metric, versie]);
 
-  if (loading) return <Loading />;
+  function kies(m) {
+    if (m === metric) return;
+    setData(null);
+    setMetric(m);
+  }
+
   if (error) return <div className="tc-error"><span>{error}</span></div>;
+  if (!data) return <Loading />;
 
   return (
     <div>
@@ -73,10 +84,10 @@ function ZoneDistribution() {
       </p>
 
       <div className="tc-subtabs">
-        <button className={"tc-subtab" + (metric === "hr" ? " active-strength" : "")} onClick={() => setMetric("hr")}>
+        <button className={"tc-subtab" + (metric === "hr" ? " active-strength" : "")} onClick={() => kies("hr")}>
           Hartslag
         </button>
-        <button className={"tc-subtab" + (metric === "power" ? " active-event" : "")} onClick={() => setMetric("power")}>
+        <button className={"tc-subtab" + (metric === "power" ? " active-event" : "")} onClick={() => kies("power")}>
           Vermogen
         </button>
       </div>
@@ -138,17 +149,19 @@ function ZoneDistribution() {
 
 /* --------------------------- power curve -------------------------------- */
 
-function PowerCurve() {
+function PowerCurve({ versie }) {
   const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    api.getPowerCurve(90).then(setData).catch((e) => setError(e.message)).finally(() => setLoading(false));
-  }, []);
+    let actueel = true;
+    setError("");
+    api.getPowerCurve(90).then((d) => actueel && setData(d)).catch((e) => actueel && setError(e.message));
+    return () => { actueel = false; };
+  }, [versie]);
 
-  if (loading) return <Loading />;
   if (error) return <div className="tc-error"><span>{error}</span></div>;
+  if (!data) return <Loading />;
   if (!data.available) return <div className="tc-empty"><p>{data.reason}</p></div>;
 
   return (
@@ -170,7 +183,7 @@ function PowerCurve() {
       {data.ftpSchatting && data.ingevuldeFtp && Math.abs(data.ftpSchatting.ftp - data.ingevuldeFtp) > 15 && (
         <div className="tc-warning-box">
           Je ingevulde FTP ({data.ingevuldeFtp} W) wijkt af van wat je vermogensdata suggereert
-          ({data.ftpSchatting.ftp} W). Overweeg de waarde bij Instellingen → Schema en profiel bij te werken —
+          ({data.ftpSchatting.ftp} W). Overweeg de waarde bovenaan dit scherm bij te werken —
           die voedt ook je vermogenszones en de TSS-berekening.
         </div>
       )}

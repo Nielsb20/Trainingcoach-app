@@ -60,18 +60,6 @@ export default function IndoorTab({ ftp, cardioLogs, onStart }) {
           <button className="tc-btn tc-btn-cardio" onClick={() => onStart(null)}><Play size={16} /> Start vrije rit</button>
         </div>
       </section>
-
-      <section className="tc-card tc-tile-paars" aria-label="FTP-test">
-        <div className="tc-card-head">
-          <h2 className="tc-day-name">FTP-test</h2>
-          <button className="tc-btn tc-btn-cardio" onClick={() => onStart(FTP_TEST)}><Play size={16} /> Start test</button>
-        </div>
-        <p className="tc-import-help">
-          Vijf minuten inrijden, daarna wordt het elke minuut zwaarder tot je niet meer kunt. Met uitrijden ben je
-          ongeveer 25 minuten bezig. Je ziet daarna je nieuwe FTP{ftp ? ` naast de ${ftp} W van nu` : ""} en kunt hem meteen overnemen.
-        </p>
-        <p className="tc-import-help">Doe hem uitgerust. Sla hem over als je ziek of geblesseerd bent, en stop bij pijn op de borst of duizeligheid.</p>
-      </section>
       </div>
 
       <section>
@@ -99,6 +87,10 @@ export default function IndoorTab({ ftp, cardioLogs, onStart }) {
         <Training key={t.naam} kleur={kleurVoorZwaarte(t.structuur)} naam={t.naam} uitleg={t.uitleg} structuur={t.structuur} ftp={ftp}
           onStart={() => onStart({ type: t.naam, structuur: t.structuur })} />
       ))}
+      <Training kleur="rood" naam="FTP-test" duur="ongeveer 25 min" structuur={FTP_TEST.structuur} ftp={ftp} onStart={() => onStart(FTP_TEST)}
+        uitleg={`Vijf minuten inrijden, daarna elke minuut zwaarder tot je niet meer kunt. Je ziet daarna je nieuwe FTP${ftp ? ` naast de ${ftp} W van nu` : ""} en kunt hem meteen overnemen.`}>
+        <p className="tc-import-help">Doe hem uitgerust. Sla hem over als je ziek of geblesseerd bent, en stop bij pijn op de borst of duizeligheid.</p>
+      </Training>
       </div>
     </div>
   );
@@ -164,7 +156,8 @@ function kleurVoorZwaarte(structuur) {
   return top <= 105 ? "oranje" : "rood";
 }
 
-function Training({ naam, kop, uitleg, structuur, ftp, onStart, kleur = "blauw", children }) {
+// `duur` vervangt de som van de blokken: een test stop je zelf, dus die is nooit helemaal vol.
+function Training({ naam, kop, duur, uitleg, structuur, ftp, onStart, kleur = "blauw", children }) {
   // Zonder FTP klopt de vorm nog steeds; alleen de watts zijn dan onbekend, en
   // het ritscherm vraagt er bij het starten om.
   const segments = structuur ? toSegments(structuur, ftp || 100) : null;
@@ -174,7 +167,7 @@ function Training({ naam, kop, uitleg, structuur, ftp, onStart, kleur = "blauw",
       <div className="tc-card-head">
         <div>
           {kop && <span className="tc-today-meta tc-mono">{kop}</span>}
-          <h3 className="tc-ex-name">{naam}{minuten && <span className="tc-today-meta"> · {minuten} min</span>}</h3>
+          <h3 className="tc-ex-name">{naam}{minuten && <span className="tc-today-meta"> · {duur || `${minuten} min`}</span>}</h3>
         </div>
         {segments && <button className="tc-btn tc-btn-cardio" onClick={onStart}><Play size={16} /> Start</button>}
       </div>

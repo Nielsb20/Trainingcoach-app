@@ -555,7 +555,7 @@ describe("Navigatie", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Instellingen" }));
     expect(screen.getByRole("button", { name: "Instellingen" })).toHaveAttribute("aria-current", "page");
-    expect(await screen.findByRole("tab", { name: "Schema en profiel" })).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByRole("tab", { name: "Schema en app" })).toHaveAttribute("aria-selected", "true");
   });
 });
 

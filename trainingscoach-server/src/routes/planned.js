@@ -858,7 +858,7 @@ router.post("/from-schema", (req, res) => {
 
   if (strengthDays.length === 0 && cardioDays.length === 0) {
     return res.status(400).json({
-      error: "Er staan nog geen vaste dagen in je schema. Vink bij Instellingen → Schema en profiel per trainingsdag de weekdag(en) aan.",
+      error: "Er staan nog geen vaste dagen in je schema. Vink bij Instellingen → Schema en app per trainingsdag de weekdag(en) aan.",
     });
   }
 

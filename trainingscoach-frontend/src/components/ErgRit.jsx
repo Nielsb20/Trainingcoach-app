@@ -253,7 +253,7 @@ export default function ErgRit({ plan = null, ftp: ingevuldeFtp, onClose, onSave
     return (
       <Venster naam={naam} onClose={onClose}>
         {metPlan && !ftp
-          ? <p className="tc-warning-box">Je training staat in procenten van je FTP, en die is nog niet ingevuld. Dat doe je bij Instellingen, onder je profiel.</p>
+          ? <p className="tc-warning-box">Je training staat in procenten van je FTP, en die is nog niet ingevuld. Dat doe je bij Voortgang, Zones en FTP.</p>
           : <GeenBluetooth reden={support} />}
       </Venster>
     );
