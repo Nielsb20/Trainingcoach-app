@@ -590,23 +590,37 @@ export function computeSessionTSS(session, ftp, hrZones, thresholdPaceSecPerKm =
  * TrainingPeaks/WKO — pure arithmetic, computed once per day across the
  * full history, independent of the AI.
  *
+ * Krachttraining telt mee zodra `workoutLogs` is meegegeven, omgerekend met
+ * computeStrengthLoad. Zonder dat leek je de ochtend na een zware beentraining
+ * nog helemaal fris.
+ *
  * @param {Array} cardioLogs - all cardio sessions (any date range)
  * @param {number|null} ftp
  * @param {Array|null} hrZones
- * @returns {Array<{date, label, ctl, atl, tsb, tss}>|null}
+ * @param {number|null} thresholdPaceSecPerKm
+ * @param {{workoutLogs?: Array, vandaag?: string}} [opties]
+ * @returns {Array<{date, ctl, atl, tsb, tss, kracht}>|null} tss is het totaal, kracht het deel daarvan
  */
-export function computeTrainingLoadSeries(cardioLogs, ftp, hrZones, thresholdPaceSecPerKm = null) {
-  if (!cardioLogs || cardioLogs.length === 0) return null;
+export function computeTrainingLoadSeries(cardioLogs, ftp, hrZones, thresholdPaceSecPerKm = null, opties = {}) {
+  const { workoutLogs = [], vandaag = todayStr() } = opties;
   const tssByDate = {};
-  cardioLogs.forEach((c) => {
+  const krachtByDate = {};
+  (cardioLogs || []).forEach((c) => {
     const result = computeSessionTSS(c, ftp, hrZones, thresholdPaceSecPerKm);
     if (result) tssByDate[c.date] = (tssByDate[c.date] || 0) + result.tss;
+  });
+  const gebruikelijk = usualStrengthSession(workoutLogs);
+  workoutLogs.forEach((w) => {
+    const belasting = computeStrengthLoad(w, gebruikelijk);
+    if (!belasting) return;
+    tssByDate[w.date] = (tssByDate[w.date] || 0) + belasting.punten;
+    krachtByDate[w.date] = (krachtByDate[w.date] || 0) + belasting.punten;
   });
   const dates = Object.keys(tssByDate).sort();
   if (dates.length === 0) return null;
 
   const startDate = new Date(dates[0] + "T00:00:00");
-  const endDate = new Date(todayStr() + "T00:00:00");
+  const endDate = new Date(vandaag + "T00:00:00");
   let ctl = 0;
   let atl = 0;
   const series = [];
@@ -621,9 +635,158 @@ export function computeTrainingLoadSeries(cardioLogs, ftp, hrZones, thresholdPac
       atl: Math.round(atl * 10) / 10,
       tsb: Math.round((ctl - atl) * 10) / 10,
       tss,
+      kracht: krachtByDate[dateStr] || 0,
     });
   }
-  return series;
+  return series.length ? series : null;
+}
+
+/**
+ * Een krachttraining in dezelfde punten als een rit: uren x RPE x 10.
+ *
+ * Een uur op RPE 7 is dus 70 punten, evenveel als een uur fietsen op ruim 80%
+ * van je FTP. Het blijft een schatting, want kracht heeft geen vermogensmeter,
+ * maar niets meetellen is altijd fout: dan is een zware training een rustdag.
+ *
+ * Ontbreekt je RPE of de duur, dan wordt jouw eigen gebruikelijke waarde
+ * genomen. Is die er ook niet, dan telt de training niet mee.
+ */
+export function computeStrengthLoad(log, gebruikelijk = null) {
+  const duur = log.durationMin ?? log.duration_min ?? gebruikelijk?.duur ?? null;
+  const rpe = log.rpe ?? gebruikelijk?.rpe ?? null;
+  if (!duur || !rpe) return null;
+  return {
+    punten: Math.round((duur / 60) * rpe * 10),
+    geschat: !log.rpe || !(log.durationMin ?? log.duration_min),
+  };
+}
+
+/** De mediaan van je eigen RPE en duur, elk pas vanaf drie ingevulde trainingen. */
+export function usualStrengthSession(workoutLogs) {
+  const mediaan = (waarden) => {
+    const v = waarden.filter(Boolean).sort((a, b) => a - b);
+    return v.length >= 3 ? v[Math.floor(v.length / 2)] : null;
+  };
+  return {
+    rpe: mediaan((workoutLogs || []).map((w) => w.rpe)),
+    duur: mediaan((workoutLogs || []).map((w) => w.durationMin ?? w.duration_min)),
+  };
+}
+
+/* ---------------------------------------------------------------------- */
+/* Vorm: belasting en herstel samen                                       */
+/* ---------------------------------------------------------------------- */
+
+/**
+ * Wat je slaap, nachthartslag en HRV aan je vorm veranderen, in punten.
+ *
+ * Elke waarde wordt vergeleken met je eigen normaal van de vier weken ervoor,
+ * uitgedrukt in hoe sterk hij normaal schommelt. De laatste nacht telt voor de
+ * helft en het gemiddelde van de laatste drie nachten ook: zo weegt een reeks
+ * korte nachten zwaarder dan één uitschieter. Een halve schommeling telt niet,
+ * dat is ruis.
+ *
+ * Slecht herstel kan veel meer aftrekken dan goed herstel toevoegt. Eén goede
+ * nacht maakt een zware trainingsweek niet ongedaan.
+ *
+ * Body battery telt bewust niet mee: die is zelf uit slaap, HRV en belasting
+ * berekend en zou alles dubbel tellen.
+ *
+ * De gewichten zijn een keuze, geen gemeten wet.
+ */
+export const HERSTEL_MAX_AF = -20;
+export const HERSTEL_MAX_BIJ = 5;
+export const HERSTEL_MIN_NACHTEN = 7;
+
+export function computeRecoveryEffect(wellnessLogs, vandaag = todayStr()) {
+  const dagTerug = (n) => {
+    const d = new Date(vandaag + "T00:00:00");
+    d.setDate(d.getDate() - n);
+    return toDateStr(d);
+  };
+  const waarde = (rij, camel, snake) => {
+    const v = rij[camel] ?? rij[snake];
+    return v === null || v === undefined || isNaN(v) ? null : Number(v);
+  };
+  const rijen = (wellnessLogs || [])
+    .filter((w) => w.date <= vandaag && w.date >= dagTerug(31))
+    .sort((a, b) => (a.date > b.date ? -1 : 1));
+  const reeks = (camel, snake) =>
+    rijen.map((w) => ({ date: w.date, v: waarde(w, camel, snake) })).filter((x) => x.v !== null);
+  const gemiddelde = (v) => v.reduce((a, b) => a + b, 0) / v.length;
+
+  const beoordeel = ({ id, naam, eenheid, metingen, hogerIsBeter, gewicht, minSpreiding }) => {
+    // Zonder meting van vannacht of gisteren zegt het niets over vandaag.
+    if (!metingen.length || metingen[0].date < dagTerug(1)) return null;
+    const recent = metingen.filter((x) => x.date >= dagTerug(3)).slice(0, 3).map((x) => x.v);
+    const basisReeks = metingen.slice(recent.length).map((x) => x.v);
+    if (basisReeks.length < HERSTEL_MIN_NACHTEN) return null;
+    const normaal = gemiddelde(basisReeks);
+    const sd = Math.sqrt(basisReeks.reduce((a, b) => a + (b - normaal) ** 2, 0) / (basisReeks.length - 1));
+    const nu = (recent[0] + gemiddelde(recent)) / 2;
+    const z = ((nu - normaal) / Math.max(sd, minSpreiding(normaal))) * (hogerIsBeter ? 1 : -1);
+    const buitenRuis = Math.sign(z) * Math.max(0, Math.abs(z) - 0.5);
+    const punten = Math.round(Math.max(-2.5, Math.min(1, buitenRuis)) * gewicht);
+    return { id, naam, eenheid, laatste: recent[0], normaal: Math.round(normaal), punten: punten || 0 };
+  };
+
+  // Nachthartslag en dagwaarde nooit mengen; zie computeRestingHrBaseline.
+  const nacht = reeks("sleepingHr", "sleeping_hr");
+  const metNacht = nacht.length > HERSTEL_MIN_NACHTEN;
+  const onderdelen = [
+    beoordeel({ id: "slaap", naam: "slaap", eenheid: "min", metingen: reeks("sleepMinutes", "sleep_minutes"),
+      hogerIsBeter: true, gewicht: 4, minSpreiding: () => 40 }),
+    beoordeel({ id: "hartslag", naam: metNacht ? "nachthartslag" : "rusthartslag", eenheid: "bpm",
+      metingen: metNacht ? nacht : reeks("restingHr", "resting_hr"),
+      hogerIsBeter: false, gewicht: 4, minSpreiding: () => 2.5 }),
+    beoordeel({ id: "hrv", naam: "HRV", eenheid: "ms", metingen: reeks("hrvMs", "hrv_ms"),
+      hogerIsBeter: true, gewicht: 4, minSpreiding: (n) => n * 0.08 }),
+  ].filter(Boolean);
+  if (!onderdelen.length) return null;
+
+  const som = onderdelen.reduce((a, o) => a + o.punten, 0);
+  return { punten: Math.max(HERSTEL_MAX_AF, Math.min(HERSTEL_MAX_BIJ, som)), onderdelen };
+}
+
+/**
+ * Hoe je er vandaag voor staat, uit alles samen: fietsen, kracht, slaap,
+ * hartslag en HRV. Dit is het ene getal dat de startpagina, de coach en de
+ * signalen allemaal gebruiken.
+ *
+ * `profiel` heeft ftp, maxHr, restingHr en thresholdPaceSecPerKm.
+ *
+ * @returns {{reeks: Array, ctl, atl, training, herstel: object|null, totaal}|null}
+ */
+export function computeForm({ cardioLogs, workoutLogs, wellnessLogs, profiel, vandaag = todayStr() }) {
+  const p = profiel || {};
+  const zones = p.maxHr ? computeHrZones(p.maxHr, p.restingHr) : null;
+  const reeks = computeTrainingLoadSeries(cardioLogs, p.ftp, zones, p.thresholdPaceSecPerKm ?? null, {
+    workoutLogs: workoutLogs || [], vandaag,
+  });
+  if (!reeks) return null;
+  const nu = reeks[reeks.length - 1];
+  const herstel = computeRecoveryEffect(wellnessLogs, vandaag);
+  return {
+    reeks,
+    ctl: nu.ctl,
+    atl: nu.atl,
+    training: nu.tsb,
+    herstel,
+    totaal: Math.round((nu.tsb + (herstel?.punten ?? 0)) * 10) / 10,
+  };
+}
+
+/** Vorm zoals de coach hem krijgt: het totaal en waar het uit komt. */
+export function describeForm(vorm) {
+  if (!vorm) return null;
+  return {
+    totaal: vorm.totaal,
+    uitTraining: vorm.training,
+    uitHerstel: vorm.herstel?.punten ?? null,
+    herstelOnderdelen: vorm.herstel
+      ? vorm.herstel.onderdelen.map(({ naam, eenheid, laatste, normaal, punten }) => ({ naam, eenheid, laatste, normaal, punten }))
+      : null,
+  };
 }
 
 /* ---------------------------------------------------------------------- */
@@ -772,10 +935,9 @@ export function computeSessionRpe(log) {
 /**
  * Weekly strength load, as ISO weeks (Monday-based) of summed sRPE.
  *
- * Deliberately kept apart from computeTrainingLoadSeries: sRPE and TSS are not
- * the same unit and must never be added together or drawn on a shared axis.
- * This is the gym counterpart to the cardio-only PMC chart, not an extension
- * of it.
+ * sRPE and TSS are not the same unit, so these numbers must never be added
+ * together or drawn on a shared axis. computeStrengthLoad does the conversion
+ * for the combined load; this one shows the gym work on its own.
  *
  * Weeks in which sessions were logged without RPE/duration report sRPE null
  * but still count their sessions, so "trained but didn't rate it" stays

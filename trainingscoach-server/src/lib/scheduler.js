@@ -14,6 +14,7 @@
  */
 
 const { db } = require("../db/db");
+const { vormOp } = require("./vorm");
 const calc = require("./calculations");
 const { detectSignals, shouldConsult, isWeeklySlotDue } = require("./automation");
 
@@ -33,11 +34,7 @@ function recordError(message) {
  * the thresholds stay testable without a database.
  */
 function gatherState() {
-  const profile = db.prepare("SELECT * FROM profile WHERE id = 1").get();
-  const hrZones = profile?.max_hr ? calc.computeHrZones(profile.max_hr, profile.resting_hr) : null;
-
-  const cardioLogs = db.prepare("SELECT * FROM cardio_logs ORDER BY date DESC").all();
-  const loadSeries = calc.computeTrainingLoadSeries(cardioLogs, profile?.ftp, hrZones, profile?.threshold_pace_sec_per_km);
+  const vorm = vormOp();
 
   const wellness = db.prepare("SELECT * FROM wellness_logs ORDER BY date DESC LIMIT 30").all();
   const plans = db.prepare("SELECT * FROM planned_sessions").all();
@@ -46,7 +43,7 @@ function gatherState() {
     .all()
     .map((e) => ({ name: e.name, date: e.date, daysUntil: calc.daysUntil(e.date) }));
 
-  return { loadSeries, wellness, plans, events, today: calc.todayStr() };
+  return { loadSeries: vorm?.reeks ?? null, vorm, wellness, plans, events, today: calc.todayStr() };
 }
 
 /**

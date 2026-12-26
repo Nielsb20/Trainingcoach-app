@@ -77,11 +77,11 @@ assert.strictEqual(ctx.sRpeLaatste7Dagen, null, "geen RPE ingevuld -> geen belas
 assert.strictEqual(ctx.sessiesLaatste7Dagen, 1, "het aantal sessies weet hij wel");
 console.log("  ok  geen RPE ingevuld -> null in plaats van een geschat getal");
 
-console.log("\ncardio-belasting telt krachttraining bewust NIET mee");
+console.log("\nkracht telt mee in de gezamenlijke belasting");
 const cardio = [{ date: daysAgo(1), duration_min: 60, avg_power: 200 }];
-const series = calc.computeTrainingLoadSeries(cardio, 250, null);
-assert.ok(series && series.length > 0);
-console.log("  ok  CTL/ATL/TSB blijft cardio-only (kracht heeft geen vermogensmeter,");
-console.log("      dus optellen zou het model vervuilen — de coach krijgt kracht apart)");
+const zonder = calc.computeTrainingLoadSeries(cardio, 250, null).at(-1);
+const met = calc.computeTrainingLoadSeries(cardio, 250, null, null, { workoutLogs: [{ date: daysAgo(1), rpe: 7, durationMin: 60 }] }).at(-1);
+assert.ok(met.tsb < zonder.tsb && met.ctl > zonder.ctl, "een zware krachttraining maakt je moe en fit");
+console.log(`  ok  TSB ${zonder.tsb} zonder en ${met.tsb} met een uur kracht op RPE 7`);
 
 console.log("\nAlle krachtcontext-tests geslaagd.");

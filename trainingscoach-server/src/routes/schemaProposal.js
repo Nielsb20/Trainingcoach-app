@@ -21,6 +21,7 @@ const { db } = require("../db/db");
 const { getFullSchema, replaceSchema } = require("./schema");
 const { serializeWorkoutLogs } = require("./workoutLogs");
 const { serialize: serializeCardioLog } = require("./cardioLogs");
+const { vormOp } = require("../lib/vorm");
 const calc = require("../lib/calculations");
 const { callCoachModel } = require("../lib/llmProvider");
 const {
@@ -166,7 +167,8 @@ function buildProposalPayload({ question = null } = {}) {
   const events = db.prepare("SELECT * FROM events ORDER BY date ASC").all();
 
   const hrZones = schema.profile.maxHr ? calc.computeHrZones(schema.profile.maxHr, schema.profile.restingHr) : null;
-  const trainingLoadSeries = calc.computeTrainingLoadSeries(cardioLogs, schema.profile.ftp, hrZones, schema.profile.thresholdPaceSecPerKm);
+  const vorm = vormOp();
+  const trainingLoadSeries = vorm?.reeks ?? null;
   const currentLoad = trainingLoadSeries ? trainingLoadSeries[trainingLoadSeries.length - 1] : null;
 
   const today = calc.todayStr();
@@ -255,6 +257,7 @@ function buildProposalPayload({ question = null } = {}) {
           ctlFitness: currentLoad.ctl,
           atlVermoeidheid: currentLoad.atl,
           tsbVorm: currentLoad.tsb,
+          vormVandaag: calc.describeForm(vorm),
           methode: schema.profile.ftp ? "vermogen (FTP-gebaseerd, nauwkeurig)" : "hartslag (schatting)",
         }
       : null,

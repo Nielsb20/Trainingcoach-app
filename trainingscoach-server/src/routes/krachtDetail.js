@@ -9,6 +9,8 @@ const { db } = require("../db/db");
 const calc = require("../lib/calculations");
 const { serializeWorkoutLogs } = require("./workoutLogs");
 const { bewaardOordeel, vraagOordeel } = require("../lib/sessieOordeel");
+const { vormOp } = require("../lib/vorm");
+const { VORM_UITLEG } = require("../lib/coachPrompt");
 
 const router = express.Router();
 
@@ -114,6 +116,8 @@ const OPDRACHT =
   "Een gewicht van 0 betekent lichaamsgewicht. volume_kg telt lichaamsgewicht niet mee en zegt dus niets over zulke oefeningen; vergelijk het alleen tussen trainingen met dezelfde oefeningen. " +
   "De hartslag zegt iets over de conditionele belasting en de rust tussen sets, niet over hoe zwaar er getild is. Daarvoor kijk je naar rpe en gewichten. hartslag_bij_afvinken is de hartslag vlak na een set. seconden_tussen_sets is inclusief de set zelf. " +
   "Een veld dat null is, is niet gemeten of niet ingevuld: verzin er niets bij. " +
+  "vormVooraf is de vorm waarmee de cliënt aan deze training begon, zonder deze training zelf. " + VORM_UITLEG +
+  "Gebruik het om te verklaren waarom iets zwaarder of lichter ging dan verwacht, bijvoorbeeld na een korte nacht, maar alleen als de cijfers dat dragen. Is het null, noem het dan niet. " +
   "blessuresEnBeperkingen in doelen is een harde grens voor je tips. " +
   "Antwoord UITSLUITEND met geldig JSON, zonder markdown: " +
   '{"analyse": string, "tips": string[]}. ' +
@@ -132,6 +136,7 @@ router.post("/:id/feedback", async (req, res) => {
   const payload = {
     vandaag: calc.todayStr(),
     doelen: doelenVoorCoach(),
+    vormVooraf: calc.describeForm(vormOp(a.sessie.date, { voorTraining: true })),
     training: {
       datum: a.sessie.date, moment: a.sessie.timeOfDay, dag: a.sessie.dayName,
       duur_min: a.sessie.durationMin, rpe: a.sessie.rpe, notities: a.sessie.notes,

@@ -528,20 +528,26 @@ daar precies mee gebeurt:
 duurrit op de dag na een beentraining. Bovenlichaamwerk is veel minder
 beperkend, dus daar wordt anders mee omgegaan.
 
-**Belangrijk: CTL, ATL en TSB zijn uitsluitend op cardio gebaseerd.**
-Krachttraining zit er niet in, simpelweg omdat er geen vermogensmeter voor
-bestaat en er geen algemeen aanvaarde omrekening is naar TSS. Krachtbelasting
-optellen bij cardio-TSS zou een schijnnauwkeurigheid geven in een getal dat de
-coach als hard aanneemt. Daarom staat het bewust apart: een gunstige TSB
-betekent niet automatisch dat je fris bent, en de coach heeft de instructie om
-altijd óók naar de krachtcontext te kijken.
+**Kracht telt mee in fitheid, vermoeidheid en vorm.** Een krachttraining wordt
+omgerekend als uren × RPE × 10: een uur op RPE 7 is 70 punten. Dat is een
+schatting, want kracht heeft geen vermogensmeter, maar niets meetellen maakte van
+elke krachttraining een rustdag. Ontbreekt de RPE of de duur, dan geldt je eigen
+mediaan (vanaf drie ingevulde trainingen); is die er niet, dan telt de training
+niet mee.
+
+**Vorm is training plus herstel.** Bij fitheid min vermoeidheid (TSB) komt wat je
+slaap, nachthartslag en HRV eraan veranderen ten opzichte van je eigen normaal
+van vier weken: van -20 tot +5 punten. Startpagina, coach, signalen en het
+oordeel per training gebruiken hetzelfde getal (`computeForm` in
+`calculations.js`). De gewichten staan in `computeRecoveryEffect` en zijn een
+keuze, geen gemeten wet.
 
 **Optioneel: duur en RPE.** Vul je bij een krachttraining de duur en een
 zwaarte-inschatting (RPE 1–10) in, dan berekent de app sRPE (duur x RPE) — de
 gangbare maat voor krachtbelasting zonder vermogensmeter. De coach gebruikt dat
-als extra signaal voor je totale weekbelasting, afgezet tegen de week ervoor —
+om je krachtweken te vergelijken, afgezet tegen de week ervoor —
 een sprong van meer dan ~30% is reden om cardio rustiger te plannen. Vul je het
-niet in, dan blijft het leeg in plaats van dat er een getal wordt geschat.
+niet in, dan blijft sRPE leeg.
 
 Je ziet sRPE zelf terug in **Geschiedenis → Belasting**, als weekbalken onder de
 cardiografiek. Bewust een aparte grafiek: sRPE en TSS zijn verschillende
@@ -658,10 +664,11 @@ uit.
 **De signalen** (allemaal gemeten tegen je eigen basislijn, niet tegen absolute
 waarden):
 
-- TSB onder -25 — flink opgebouwde vermoeidheid
+- Vorm onder -25 (training en herstel samen) — flink opgebouwde vermoeidheid
 - TSB tien dagen boven +20 — ruimte om op te bouwen
 - Rusthartslag twee dagen op rij minstens 5 slagen boven je basislijn
 - HRV twee dagen op rij onder 90% van je basislijn
+- Drie nachten op rij minstens 45 minuten korter geslapen dan normaal
 - Twee of meer gemiste sessies in een week
 - Een evenement binnen veertien dagen
 
@@ -674,7 +681,7 @@ iets nieuws te melden.
 - **Voorstellen** komen in het tabblad **Planning**, met een teller in het
   zijmenu zodat je ziet dat er iets klaarstaat
 - **De onderbouwing** staat in het tabblad **Coach**, gemarkeerd als automatisch,
-  met de aanleiding erbij ("TSB is -29")
+  met de aanleiding erbij ("Je vorm is -29")
 
 **Wat er niet gebeurt:** niets wordt automatisch geaccepteerd. Vastgezette
 sessies blijven ongemoeid, geaccepteerde plannen worden niet overschreven, en

@@ -5,9 +5,10 @@ import CollapsibleCard from "./shared/CollapsibleCard";
 import SchemaCoachPanel from "./SchemaCoachPanel";
 import { gewichtTekst, komma } from "../lib/uiHelpers";
 import {
-  todayStr, daysUntil, computeHrZones, computeTrainingLoadSeries,
+  todayStr, daysUntil,
   computeCardioHistorySummary, computeStrengthHistorySummary, computeWeeklyStrengthLoad,
 } from "../lib/calculations";
+import useVorm from "../lib/useVorm";
 
 export default function CoachTab({ schema, workoutLogs, cardioLogs, events, weightLogs, coachHistory, onCoachAnswered, deleteCoachEntry, onSchemaReplaced }) {
   const [question, setQuestion] = useState("");
@@ -31,7 +32,6 @@ export default function CoachTab({ schema, workoutLogs, cardioLogs, events, weig
       unrated,
     };
   }, [workoutLogs]);
-  const hrZones = schema.profile?.maxHr ? computeHrZones(schema.profile.maxHr, schema.profile.restingHr) : null;
   const weightSummary = useMemo(() => {
     if (!weightLogs || weightLogs.length === 0) return null;
     const sorted = [...weightLogs].sort((a, b) => (a.date > b.date ? 1 : -1));
@@ -49,12 +49,7 @@ export default function CoachTab({ schema, workoutLogs, cardioLogs, events, weig
       verschilKg: reference.id !== latest.id ? Math.round((latest.weight_kg - reference.weight_kg) * 10) / 10 : null,
     };
   }, [weightLogs]);
-  const trainingLoadSeries = useMemo(
-    () => computeTrainingLoadSeries(cardioLogs, schema.profile?.ftp, hrZones, schema.profile?.thresholdPaceSecPerKm ?? null),
-    [cardioLogs, schema.profile?.ftp, schema.profile?.maxHr, schema.profile?.restingHr, schema.profile?.thresholdPaceSecPerKm]
-  );
-  const currentLoad = trainingLoadSeries ? trainingLoadSeries[trainingLoadSeries.length - 1] : null;
-  const loadWeekAgo = trainingLoadSeries && trainingLoadSeries.length > 7 ? trainingLoadSeries[trainingLoadSeries.length - 8] : null;
+  const vorm = useVorm({ cardioLogs, workoutLogs, profiel: schema.profile });
 
   /**
    * The payload assembly and the Anthropic call now live on the server
@@ -174,16 +169,14 @@ export default function CoachTab({ schema, workoutLogs, cardioLogs, events, weig
                 </p>
               </div>
             )}
-            {currentLoad && (
+            {vorm && (
               <div>
-                <p className="tc-history-label">Trainingsbelasting</p>
+                <p className="tc-history-label">Vorm vandaag</p>
                 <span className="tc-hint-badge tc-badge-event">
-                  CTL {komma(currentLoad.ctl)} · ATL {komma(currentLoad.atl)} · TSB {currentLoad.tsb > 0 ? "+" : ""}{komma(currentLoad.tsb)}
+                  {vorm.totaal > 0 ? "+" : ""}{komma(vorm.totaal)} · fitheid {komma(vorm.ctl)} · vermoeidheid {komma(vorm.atl)}
                 </span>
                 <p className="tc-history-detail">
-                  fitness · vermoeidheid · vorm, {schema.profile?.ftp ? "op basis van vermogen/FTP" : "geschat op basis van hartslag"}
-                  <br />
-                  alleen cardio — zie Voortgang → Belasting voor de grafiek
+                  uit cardio en kracht{vorm.herstel ? ", met je slaap, hartslag en HRV" : "; er is geen recente nacht gemeten"}
                 </p>
               </div>
             )}

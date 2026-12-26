@@ -14,6 +14,8 @@ const { db } = require("../db/db");
 const calc = require("../lib/calculations");
 const { serialize: serializeCardio } = require("./cardioLogs");
 const { bewaardOordeel, vraagOordeel } = require("../lib/sessieOordeel");
+const { vormOp } = require("../lib/vorm");
+const { VORM_UITLEG } = require("../lib/coachPrompt");
 
 const router = express.Router();
 
@@ -295,6 +297,7 @@ router.post("/:id/feedback", async (req, res) => {
 
   const payload = {
     vandaag: calc.todayStr(),
+    vormVooraf: calc.describeForm(vormOp(session.date, { voorTraining: true })),
     sessie: {
       datum: session.date,
       type: session.type,
@@ -348,6 +351,8 @@ router.post("/:id/feedback", async (req, res) => {
     "TERREIN EERST. Elke sessie heeft klim_per_km (hoogtemeters per kilometer); klimPerKmDezeSessie is die van de rit die je beoordeelt. Vergelijk nooit snelheden zonder die naast elkaar te leggen: een tragere tijd op een zwaarder parcours is geen vormverlies, en dat als achteruitgang benoemen is ronduit misleidend. Scheelt het klimwerk duidelijk, zeg dan expliciet dat de snelheden niet vergelijkbaar zijn en baseer je oordeel op vermogen. " +
     "Is er vermogen beschikbaar, gebruik dan gewogen_gem_vermogen_watt (Normalized Power) als hoofdmaat: dat weegt de pieken op de klimmetjes mee en is daarmee de eerlijkste vergelijking over verschillend terrein. Zonder vermogensmeter is de verhouding tussen hartslag en tempo bruikbaarder dan tempo alleen — en zeg er dan bij dat het een indicatie is. " +
     "Let op oplopende hartslag bij gelijkblijvend vermogen (cardiac drift), maar controleer eerst of dat niet gewoon oplopend terrein is. " +
+    "vormVooraf is de vorm waarmee de cliënt aan deze training begon, zonder deze training zelf. " + VORM_UITLEG +
+    "Gebruik het om te verklaren waarom iets zwaarder of lichter ging dan verwacht, bijvoorbeeld na een korte nacht, maar alleen als de cijfers dat dragen. Is het null, noem het dan niet. " +
     "Hoort er een evenement bij, beoordeel de uitvoering dan ook tegen het gestelde doel. " +
     "Antwoord UITSLUITEND met geldig JSON, zonder markdown: " +
     '{"analyse": string, "tips": string[]}. ' +

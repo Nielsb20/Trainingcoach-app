@@ -7,6 +7,7 @@ const { serializeWorkoutLogs } = require("./workoutLogs");
 const { serialize: serializeCardioLog } = require("./cardioLogs");
 const { getUpcomingPlan, getRecentDeclines, getRecentMoves, getPlanVersusGedaan, resolveDate } = require("./planned");
 const { getGoals } = require("./schemaProposal");
+const { vormOp } = require("../lib/vorm");
 const calc = require("../lib/calculations");
 const { buildCoachSystemPrompt } = require("../lib/coachPrompt");
 const { callCoachModel, describeProvider, beschikbareModellen } = require("../lib/llmProvider");
@@ -124,7 +125,8 @@ function buildCoachPayload({ question = null } = {}) {
   const upcomingEvents = events.filter((e) => calc.daysUntil(e.date) >= 0).slice(0, 5);
   const cardioHistorySummary = calc.computeCardioHistorySummary(cardioLogs);
   const strengthHistorySummary = calc.computeStrengthHistorySummary(workoutLogs);
-  const trainingLoadSeries = calc.computeTrainingLoadSeries(cardioLogs, schema.profile.ftp, hrZones, schema.profile.thresholdPaceSecPerKm);
+  const vorm = vormOp();
+  const trainingLoadSeries = vorm?.reeks ?? null;
   const currentLoad = trainingLoadSeries ? trainingLoadSeries[trainingLoadSeries.length - 1] : null;
   const loadWeekAgo = trainingLoadSeries && trainingLoadSeries.length > 7 ? trainingLoadSeries[trainingLoadSeries.length - 8] : null;
 
@@ -146,9 +148,8 @@ function buildCoachPayload({ question = null } = {}) {
     };
   }
 
-  // Strength context. The cardio load model (TSS/CTL/ATL) is blind to gym work,
-  // so without this the coach would read "TSB +8, well recovered" the morning
-  // after a heavy leg session and happily propose intervals.
+  // Strength context. The combined load knows how heavy a session was, not that
+  // it was legs, and that decides whether intervals make sense the next day.
   let krachtcontext = null;
   if (workoutLogs.length > 0) {
     const today = calc.todayStr();
@@ -272,6 +273,7 @@ function buildCoachPayload({ question = null } = {}) {
           ctlFitness: currentLoad.ctl,
           atlVermoeidheid: currentLoad.atl,
           tsbVorm: currentLoad.tsb,
+          vormVandaag: calc.describeForm(vorm),
           tsbEenWeekGeleden: loadWeekAgo ? loadWeekAgo.tsb : null,
           methode: schema.profile.ftp ? "vermogen (FTP-gebaseerd, nauwkeurig)" : "hartslag (schatting)",
         }

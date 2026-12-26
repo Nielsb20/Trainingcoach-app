@@ -79,7 +79,7 @@ export function belastingPerDag(reeks, dagen) {
   if (!reeks) return [];
   return reeks.map((d, i) => {
     const venster = reeks.slice(Math.max(0, i - 6), i + 1);
-    return { date: d.date, tss: d.tss, gemiddeld: som(venster, "tss") / 7 };
+    return { date: d.date, tss: d.tss, kracht: d.kracht || 0, gemiddeld: som(venster, "tss") / 7 };
   }).slice(-dagen);
 }
 
