@@ -691,7 +691,8 @@ function usualStrengthSession(workoutLogs) {
 /**
  * Wat je slaap, nachthartslag en HRV aan je vorm veranderen, in punten.
  *
- * Elke waarde wordt vergeleken met je eigen normaal van de vier weken ervoor,
+ * Elke waarde wordt vergeleken met je eigen normaal: het gemiddelde van de 28
+ * metingen voor de laatste, precies zoals het scherm Herstel het toont. Het is
  * uitgedrukt in hoe sterk hij normaal schommelt. De laatste nacht telt voor de
  * helft en het gemiddelde van de laatste drie nachten ook: zo weegt een reeks
  * korte nachten zwaarder dan één uitschieter. Een halve schommeling telt niet,
@@ -720,7 +721,7 @@ function computeRecoveryEffect(wellnessLogs, vandaag = todayStr()) {
     return v === null || v === undefined || isNaN(v) ? null : Number(v);
   };
   const rijen = (wellnessLogs || [])
-    .filter((w) => w.date <= vandaag && w.date >= dagTerug(31))
+    .filter((w) => w.date <= vandaag)
     .sort((a, b) => (a.date > b.date ? -1 : 1));
   const reeks = (camel, snake) =>
     rijen.map((w) => ({ date: w.date, v: waarde(w, camel, snake) })).filter((x) => x.v !== null);
@@ -730,7 +731,7 @@ function computeRecoveryEffect(wellnessLogs, vandaag = todayStr()) {
     // Zonder meting van vannacht of gisteren zegt het niets over vandaag.
     if (!metingen.length || metingen[0].date < dagTerug(1)) return null;
     const recent = metingen.filter((x) => x.date >= dagTerug(3)).slice(0, 3).map((x) => x.v);
-    const basisReeks = metingen.slice(recent.length).map((x) => x.v);
+    const basisReeks = metingen.slice(1, 29).map((x) => x.v);
     if (basisReeks.length < HERSTEL_MIN_NACHTEN) return null;
     const normaal = gemiddelde(basisReeks);
     const sd = Math.sqrt(basisReeks.reduce((a, b) => a + (b - normaal) ** 2, 0) / (basisReeks.length - 1));
@@ -738,7 +739,7 @@ function computeRecoveryEffect(wellnessLogs, vandaag = todayStr()) {
     const z = ((nu - normaal) / Math.max(sd, minSpreiding(normaal))) * (hogerIsBeter ? 1 : -1);
     const buitenRuis = Math.sign(z) * Math.max(0, Math.abs(z) - 0.5);
     const punten = Math.round(Math.max(-2.5, Math.min(1, buitenRuis)) * gewicht);
-    return { id, naam, eenheid, laatste: recent[0], normaal: Math.round(normaal), punten: punten || 0 };
+    return { id, naam, eenheid, laatste: recent[0], gebruikt: Math.round(nu), normaal: Math.round(normaal), punten: punten || 0 };
   };
 
   // Nachthartslag en dagwaarde nooit mengen; zie computeRestingHrBaseline.
