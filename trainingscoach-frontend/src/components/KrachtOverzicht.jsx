@@ -5,19 +5,11 @@ import CijferTegels from "./shared/CijferTegels";
 import ConfirmDeleteButton from "./shared/ConfirmDeleteButton";
 import OefeningDetail from "./OefeningDetail";
 import { computeWeeklyStrengthLoad, todayStr } from "../lib/calculations";
-import { duur, getal, getild, krachtNaam, maandagVan, oefeningVoortgang, wanneer } from "../lib/dashboard";
+import { duur, getal, getild, krachtNaam, krachtRegel, maandagVan, oefeningVoortgang, wanneer } from "../lib/dashboard";
 import { AS, KLEUR, RASTER, TOOLTIP } from "../lib/kleuren";
 import { datumKort, komma, verschilTekst } from "../lib/uiHelpers";
 
 const AANTAL = 5;
-
-/** Wat je van een training wilt weten, op één regel; wat er niet is valt weg. */
-const regel = (l) => [
-  l.durationMin && `${l.durationMin} min`,
-  getild(l) > 0 && `${getal(getild(l))} kg getild`,
-  l.rpe != null && `RPE ${komma(l.rpe)}`,
-  l.hartslag && `${l.hartslag.gemiddeld} bpm`,
-].filter(Boolean).join(" · ");
 
 /**
  * Voortgang, Kracht: hoe je week eruitziet, hoe elke oefening ervoor staat, hoe
@@ -96,7 +88,7 @@ export default function KrachtOverzicht({ workoutLogs, onOpenKracht, onBewerk, o
                   <strong>{datumKort(l.date)}</strong>
                   <span>
                     {krachtNaam(l.dayName)}
-                    <small>{regel(l)}</small>
+                    <small>{krachtRegel(l)}</small>
                   </span>
                 </button>
                 <button className="tc-icon-btn" title="Deze training bewerken" onClick={() => onBewerk(l.id)}><Pencil size={14} /></button>

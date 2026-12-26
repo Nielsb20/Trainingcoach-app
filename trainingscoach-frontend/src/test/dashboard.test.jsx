@@ -223,6 +223,23 @@ describe("De startpagina", () => {
     expect(localStorage.getItem("tc-sport-periode")).toBe("7");
     localStorage.removeItem("tc-sport-periode");
   });
+
+  it("opent de trainingen van een sport in een pop-up, en vandaar de analyse", async () => {
+    const kracht = { id: "k", date: "2026-12-22", durationMin: 32, rpe: 5, exercises: [{ name: "Squat", sets: [{ weight: 50, reps: 6 }] }] };
+    const fn = await toon({ cardioLogs: [rit("a", "2026-12-23", 16), rit("oud", "2026-10-01", 40)], workoutLogs: [kracht] });
+    const tegel = screen.getByRole("region", { name: "Trainingen per sport" });
+    fireEvent.click(within(tegel).getByRole("button", { name: /^Fietsen/ }));
+    const popup = screen.getByRole("dialog", { name: "Fietsen" });
+    expect(within(popup).getAllByTitle("Bekijk de analyse")).toHaveLength(1);
+    fireEvent.click(within(popup).getByTitle("Bekijk de analyse"));
+    expect(fn.onOpenSession).toHaveBeenCalledWith("a");
+    fireEvent.click(within(popup).getByRole("button", { name: "Alles" }));
+    fireEvent.click(within(popup).getAllByTitle("Bekijk de analyse")[1]);
+    expect(fn.onOpenKracht).toHaveBeenCalledWith("k");
+    fireEvent.keyDown(popup, { key: "Escape" });
+    fireEvent.click(tegel.querySelectorAll(".tc-ring-deel")[1]);
+    expect(screen.getByRole("dialog", { name: "Kracht" })).toHaveTextContent("Getild300kg");
+  });
 });
 
 describe("Advies op de startpagina", () => {

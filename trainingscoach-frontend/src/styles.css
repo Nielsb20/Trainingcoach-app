@@ -823,10 +823,16 @@ button.tc-tile:hover { filter:brightness(1.08); }
 .tc-sport { flex:1; display:flex; align-items:center; gap:22px; padding:6px 0; }
 .tc-ring { position:relative; flex:0 1 190px; min-width:110px; }
 .tc-ring svg { display:block; width:100%; }
-.tc-ring > span { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:12.5px; }
+/* Alleen het gat in het midden, zodat de ring zelf aanklikbaar blijft. */
+.tc-ring .tc-ring-midden { position:absolute; inset:16%; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:0; border:none; border-radius:50%; background:none; color:inherit; font:inherit; font-size:12.5px; cursor:pointer; }
+.tc-ring-midden:disabled { cursor:default; }
+.tc-ring-midden:hover:enabled { background:rgba(255,255,255,.07); }
+.tc-ring-deel { cursor:pointer; }
+.tc-ring-deel:hover { stroke-opacity:.75; }
 .tc-ring strong { font-size:34px; line-height:1.1; font-weight:600; }
-.tc-sportlijst { flex:1 1 0; min-width:0; list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:14px; font-size:14px; }
-.tc-sportlijst li { display:grid; grid-template-columns:1fr auto; gap:1px 8px; border-left:4px solid transparent; padding-left:11px; }
+.tc-sportlijst { flex:1 1 0; min-width:0; list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; font-size:14px; }
+.tc-sportknop { display:grid; grid-template-columns:1fr auto; gap:1px 8px; width:100%; padding:3px 6px 3px 11px; border:none; border-left:4px solid transparent; border-radius:0 9px 9px 0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.tc-sportknop:hover { background:rgba(255,255,255,.08); }
 .tc-sportlijst small { grid-column:1 / -1; font-size:12.5px; color:#d6def3; }
 
 .tc-ritme { flex:1; display:flex; flex-direction:column; justify-content:space-between; gap:4px; }
