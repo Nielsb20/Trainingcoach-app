@@ -65,18 +65,22 @@ describe("Week", () => {
   const week = {
     van: "2026-12-21", tot: "2026-12-27", lopend: true, pauzes: [], blok: null,
     aantallen: { gedaan: 2, overgeslagen: 1, open: 1, extra: 1, pauze: 0 },
-    sessies: [{ datum: "2026-12-22", discipline: "cardio", type: "Fietsen", status: "gedaan", gedaan: { duurMin: 60, rpe: 6 } }],
-    minuten: { cardio: 60, kracht: 45 }, punten: { week: 90, vorigeWeek: 70 }, fitheid: { begin: 12, eind: 13.2 }, vorm: null,
+    sessies: [{ datum: "2026-12-22", discipline: "cardio", type: "Fietsen", id: "r1", status: "gedaan", gedaan: { duurMin: 60, rpe: 6 } }],
+    minuten: { cardio: 60, kracht: 45, normaal: 120 }, punten: { week: 90, vorigeWeek: 70 }, fitheid: { begin: 12, eind: 13.2 }, vorm: null,
     slaap: { gemiddeld: null, normaal: null }, krachtRecords: [{ naam: "Squat", nu: 80.5, eerder: 77 }], voeldeZwaarder: [],
     volgendeWeek: { van: "2026-12-28", blok: null, sessies: [] }, oordeel: null,
   };
   it("toont plan, resultaat en vraagt het oordeel van die week", async () => {
     const haal = vi.spyOn(api, "getWeek").mockResolvedValue(week);
     const oordeel = vi.spyOn(api, "getWeekOordeel").mockResolvedValue({ analyse: "Mooie week.", tips: [] });
-    render(<WeekTab />);
+    const open = vi.fn();
+    render(<WeekTab onOpenSession={open} />);
     expect(await screen.findByText("2 van 4 uit je planning, 1 extra")).toBeInTheDocument();
     expect(screen.getByText(/geschat maximum 80,5 kg/)).toBeInTheDocument();
     expect(screen.getByText("Je fitheid ging 1,2 omhoog.")).toBeInTheDocument();
+    expect(screen.getByText("normaal 2u00 per week")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Bekijk analyse" }));
+    expect(open).toHaveBeenCalledWith("r1");
     fireEvent.click(screen.getByRole("button", { name: /Vraag beoordeling/ }));
     expect(await screen.findByText("Mooie week.")).toBeInTheDocument();
     expect(oordeel).toHaveBeenCalledWith("2026-12-21", false);

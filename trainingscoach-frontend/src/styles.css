@@ -929,6 +929,10 @@ button.tc-tile:hover { filter:brightness(1.08); }
 .tc-weeklijst { list-style:none; padding:0; margin-bottom:0; font-size:14.5px; line-height:1.45; display:flex; flex-direction:column; gap:12px; margin-top:12px; }
 .tc-weeklijst li { display:flex; gap:10px; align-items:flex-start; }
 .tc-weeklijst li > svg { flex-shrink:0; margin-top:3px; color:var(--text-muted); }
-.tc-weeklijst .tc-week-gedaan > svg, .tc-weeklijst .tc-week-extra > svg { color:var(--cardio); }
-.tc-weeklijst small { display:block; font-size:13px; line-height:1.45; color:var(--text-muted); }
+.tc-week-dagen { display:flex; flex-direction:column; gap:8px; }
+.tc-week-dagen .tc-planner-daylabel { width:56px; }
+.tc-week-dagen .tc-planner-weekday::first-letter { text-transform:uppercase; }
+.tc-week-dagen .tc-planner-session { min-height:56px; }
+.tc-week .tc-blokkop { min-height:36px; margin-top:8px; }
+.tc-week .tc-card .tc-weeklijst { margin-top:0; }
 .tc-week .tc-cijfers { margin-bottom:16px; }

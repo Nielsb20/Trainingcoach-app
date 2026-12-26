@@ -16,7 +16,7 @@ import { sportenIn, sportVan } from "../lib/dashboard";
 import { AS, kleurVan, KLEUR, RASTER, TOOLTIP } from "../lib/kleuren";
 
 const ONDERTITEL = {
-  week: "terugblik en vooruitblik",
+  week: "je week op een rij",
   kracht: "per oefening", cardio: "al je sessies", belasting: "fitness en vermoeidheid",
   analyse: "wat je kunt", gewicht: "je lichaam", herstel: "slaap en hartslag",
 };
@@ -31,7 +31,7 @@ const korteDatum = (d) => new Date(d + "T00:00:00").toLocaleDateString("nl-NL", 
  * vanzelf binnen (weegschaal, horloge) — het handmatige formulier staat
  * onderaan elk scherm voor de uitzondering.
  */
-export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weightLogs, updateWorkoutLog, deleteWorkoutLog, deleteCardioLog, onOpenSession, onOpenKracht, addWeightLog, deleteWeightLog, sub: subVanBuiten, onSubChange, setSchema, schemaBewaard }) {
+export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weightLogs, updateWorkoutLog, deleteWorkoutLog, deleteCardioLog, onOpenSession, onOpenKracht, addWeightLog, deleteWeightLog, sub: subVanBuiten, onSubChange, setSchema, schemaBewaard, onPlanning }) {
   // App mag het onderdeel bepalen (Vandaag springt zo naar Herstel of
   // Belasting); zonder die props houdt het tabblad het zelf bij.
   const [eigenSub, setEigenSub] = useState("kracht");
@@ -150,7 +150,7 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
         <button className={"tc-subtab" + (sub === "herstel" ? " active-cardio" : "")} onClick={() => setSub("herstel")}>Herstel</button>
       </div>
 
-      {sub === "week" && <WeekTab />}
+      {sub === "week" && <WeekTab onOpenSession={onOpenSession} onOpenKracht={onOpenKracht} onPlanning={onPlanning} />}
 
       {sub === "kracht" && (
         <div>
