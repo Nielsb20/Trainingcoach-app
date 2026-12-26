@@ -2,16 +2,16 @@ import { useState, useEffect, useMemo } from "react";
 import { Activity, Bike, Check, ChevronRight, Dumbbell, Footprints, Loader2, Minus, RefreshCw, Sparkles } from "lucide-react";
 import * as api from "../api/client";
 import { useGarmin } from "../lib/useGarmin";
-import { herstelOverzicht } from "../lib/recovery";
+import { herstelOverzicht, minutenAlsDuur, slaapOverzicht } from "../lib/recovery";
 import { krachtBezig } from "../lib/krachtsessie";
-import { kleurVan } from "../lib/kleuren";
+import { KLEUR, kleurVan } from "../lib/kleuren";
 import { todayStr, formatDateNL, daysUntil, computeForm, baseSportOf, formatPace } from "../lib/calculations";
 import { gewichtTekst, komma, metTeken, vormNaam } from "../lib/uiHelpers";
 import RpeKeuze from "./shared/RpeKeuze";
 import { adviesPunten, eersteZinnen, weekVergelijking } from "../lib/adviesPunten";
 import {
-  dagenRust, dagenTussen, duur, gemiddeldeWeek, getal, getild, krachtNaam, krachtVergelijking, laatsteTraining, langsteSinds,
-  maandagVan, perSport, plusDagen, routePunten, sportVan, sportweken, wanneer, weekritme,
+  dagenRust, dagenTussen, duur, getal, getild, krachtNaam, krachtVergelijking, laatsteTraining, langsteSinds,
+  maandagVan, perSport, plusDagen, routePunten, sportVan, wanneer, weekritme,
 } from "../lib/dashboard";
 
 /**
@@ -74,13 +74,14 @@ export default function TodayTab({
         <Kop {...{ vandaag, plans, pauze, herstel, laden, vorm, laatste, evenement, cardioLogs, workoutLogs,
           onNavigate, onStartStrength, onStartTrainer, onStravaImported, onOpgehaald, onRpe: onStravaImported }} />
         <div className="tc-dash-duo">
-          <Week {...{ cardioLogs, workoutLogs, vandaag }} onClick={() => onNavigate("voortgang", "week")} />
-          <PerSport {...{ cardioLogs, workoutLogs, vandaag }} />
+          <Slaap nachten={nachten} herstel={herstel} vandaag={vandaag} onClick={() => onNavigate("voortgang", "herstel")} />
+          <PerSport {...{ cardioLogs, workoutLogs, vandaag }} onTitel={() => onNavigate("voortgang", "cardio")} />
         </div>
       </div>
       <div className="tc-dash-col">
         <Vorm vorm={vorm} rust={dagenRust(cardioLogs, workoutLogs, vandaag)} onClick={() => onNavigate("voortgang", "belasting")} />
-        <LaatsteTraining key={laatste?.log.id} training={laatste} {...{ cardioLogs, workoutLogs }} onOpen={laatste?.sport === "Kracht" ? onOpenKracht : onOpenSession} />
+        <LaatsteTraining key={laatste?.log.id} training={laatste} {...{ cardioLogs, workoutLogs }} onOpen={laatste?.sport === "Kracht" ? onOpenKracht : onOpenSession}
+          onTitel={() => onNavigate("voortgang", laatste.sport === "Kracht" ? "kracht" : "cardio")} />
       </div>
       <div className="tc-dash-col">
         {!laden && (
@@ -88,18 +89,26 @@ export default function TodayTab({
             vandaag, herstel, vorm, vooruit, pauze, plans, workoutLogs, cardioLogs, evenement, krachtInSchema: schema.days?.length > 0,
           })} />
         )}
-        <Weekritme {...{ plans, cardioLogs, workoutLogs, vandaag }} onClick={() => onNavigate("planning")} />
+        <Weekritme {...{ plans, cardioLogs, workoutLogs, vandaag, onOpenSession, onOpenKracht }} onPlanning={() => onNavigate("planning")} />
       </div>
     </div>
   );
 }
 
-function Tegel({ kleur, titel, rechts, onClick, label, className = "", children }) {
-  const Element = onClick ? "button" : "section";
+/**
+ * Met `onClick` is de hele tegel een knop. Staat er in de tegel zelf iets om op
+ * te tikken, of gaat de titel ergens anders heen, geef dan `onTitel`: die maakt
+ * van de titel een eigen knop, met een eventuele `onClick` als vlak eronder.
+ */
+function Tegel({ kleur, titel, rechts, onClick, onTitel, label, className = "", children }) {
+  const Element = onClick && !onTitel ? "button" : "section";
   return (
-    <Element className={`tc-tile tc-tile-${kleur} ${className}`} onClick={onClick} aria-label={label || titel}>
+    <Element className={`tc-tile tc-tile-${kleur} ${className}`} onClick={onTitel ? undefined : onClick} aria-label={onTitel ? titel : label || titel}>
+      {onTitel && onClick && <button className="tc-tile-vlak" onClick={onClick} aria-label={label} />}
       <span className="tc-tile-head">
-        <span className="tc-tile-title">{titel}</span>
+        {onTitel
+          ? <button className="tc-tile-title tc-tile-link" onClick={onTitel}>{titel}<ChevronRight size={15} aria-hidden="true" /></button>
+          : <span className="tc-tile-title tc-tile-pijl">{titel}{onClick && <ChevronRight size={15} aria-hidden="true" />}</span>}
         {typeof rechts === "string" ? <span className="tc-tile-chip">{rechts}</span> : rechts}
       </span>
       {children}
@@ -319,55 +328,58 @@ function Vorm({ vorm, rust, onClick }) {
   );
 }
 
-/** Hoeveel je trainde, in tijd: de enige maat die alle sporten delen. */
-function Week({ cardioLogs, workoutLogs, vandaag, onClick }) {
-  const weken = useMemo(() => sportweken(cardioLogs, workoutLogs, vandaag), [cardioLogs, workoutLogs, vandaag]);
-  const nu = weken.at(-1);
-  const top = Math.max(...weken.map((w) => w.minuten), 1);
-  // Overal dezelfde volgorde, anders wisselen de kleuren per week van plek.
-  const sporten = [...new Set(weken.flatMap((w) => Object.keys(w.sporten)))].sort();
-  const normaal = gemiddeldeWeek(weken);
-  const rijen = [...new Set([...Object.keys(nu.sporten), ...Object.keys(normaal.sporten)])]
-    .map((sport) => ({ sport, nu: nu.sporten[sport] || 0, normaal: normaal.sporten[sport] || 0 }))
-    .sort((a, b) => b.nu - a.nu || b.normaal - a.normaal);
-  const langste = Math.max(...rijen.map((x) => Math.max(x.nu, x.normaal)), 1);
-  const verschil = Math.round(nu.minuten - normaal.minuten);
+const FASEKLEUR = { diep: KLEUR.blauw, licht: KLEUR.teal, REM: KLEUR.paars, wakker: KLEUR.oranje };
+
+/** Hoe je sliep, naast hoe je gewoonlijk slaapt. */
+function Slaap({ nachten, herstel, vandaag, onClick }) {
+  const s = useMemo(() => slaapOverzicht(nachten), [nachten]);
+  if (!s) {
+    return (
+      <Tegel kleur="navy" titel="Slaap" onClick={onClick}>
+        <span className="tc-tile-tekst">Nog geen nachten gemeten. Ze komen vanzelf binnen via Garmin, of je vult ze zelf in bij Herstel.</span>
+      </Tegel>
+    );
+  }
+  const verschil = s.normaal === null ? null : s.minuten - s.normaal;
+  const top = Math.max(...s.nachten.map((n) => n.minuten), s.normaal || 0);
+  const totaal = s.fasen.reduce((som, f) => som + f.minuten, 0);
+  // Alleen metingen van dezelfde nacht; een oude waarde hoort hier niet naast.
+  const meting = (id) => herstel?.tegels.find((t) => t.id === id && t.datum === s.datum);
+  const vakjes = [
+    s.score !== null && { naam: "slaapscore", waarde: s.score },
+    meting("hartslag") && { naam: meting("hartslag").label.toLowerCase(), waarde: meting("hartslag").waarde },
+    meting("hrv") && { naam: "HRV", waarde: meting("hrv").waarde },
+  ].filter(Boolean);
   return (
-    <Tegel kleur="navy" titel="Deze week" rechts={`${nu.aantal} ${nu.aantal === 1 ? "training" : "trainingen"}`} onClick={onClick}
-      label={`Deze week ${duur(nu.minuten)}, ${nu.aantal} ${nu.aantal === 1 ? "training" : "trainingen"}, gemiddeld ${duur(normaal.minuten)} per week. Open de week.`}>
-      <span className="tc-week-kop">
-        <span className="tc-tile-groot">{duur(nu.minuten)}</span>
-        <span className="tc-tile-tekst">
-          {normaal.minuten
-            ? `${Math.abs(verschil) < 10 ? "Ongeveer evenveel als" : `${duur(Math.abs(verschil))} ${verschil > 0 ? "meer" : "minder"} dan`} je gemiddelde week (${duur(normaal.minuten)})`
-            : "In de vier weken ervoor trainde je niet"}
-          {nu.zonderTijd > 0 && `, ${nu.zonderTijd}× zonder tijd`}
+    <Tegel kleur="navy" titel="Slaap" onClick={onClick}
+      rechts={s.datum === vandaag ? "vannacht" : dagNaam(s.datum, { weekday: "short", day: "numeric", month: "short" })}
+      label={`Slaap: ${minutenAlsDuur(s.minuten)}${s.normaal ? `, normaal ${minutenAlsDuur(s.normaal)}` : ""}. Open je herstel.`}>
+      <span className="tc-slaap-kop">
+        <span className="tc-tile-groot">{minutenAlsDuur(s.minuten)}</span>
+        {verschil !== null && (
+          <span className="tc-tile-tekst">
+            {Math.abs(verschil) < 10 ? "Net zoveel als" : `${minutenAlsDuur(Math.abs(verschil))} ${verschil > 0 ? "langer" : "korter"} dan`} je normaal slaapt ({minutenAlsDuur(s.normaal)})
+          </span>
+        )}
+      </span>
+      {totaal > 0 && (
+        <span>
+          <span className="tc-fasen" aria-hidden="true">{s.fasen.map((f) => <i key={f.naam} style={{ flexGrow: f.minuten, background: FASEKLEUR[f.naam] }} />)}</span>
+          <span className="tc-fasenamen">
+            {s.fasen.map((f) => <span key={f.naam}><i style={{ background: FASEKLEUR[f.naam] }} />{f.naam} <strong>{minutenAlsDuur(f.minuten)}</strong></span>)}
+          </span>
         </span>
-      </span>
-      <span className="tc-weekrijen">
-        {rijen.map((x) => (
-          <span key={x.sport}>
-            <span>{x.sport}</span>
-            <span className="tc-weekbalk" aria-hidden="true">
-              <i style={{ width: `${(x.nu / langste) * 100}%`, background: kleurVan(x.sport) }} />
-              {x.normaal > 0 && <b style={{ left: `${(x.normaal / langste) * 100}%` }} />}
-            </span>
-            <strong>{x.nu ? duur(x.nu) : "–"}</strong>
+      )}
+      {vakjes.length > 0 && <span className="tc-vorm-drie">{vakjes.map((v) => <span key={v.naam}><strong>{v.waarde}</strong>{v.naam}</span>)}</span>}
+      {s.nachten.length > 1 && (
+        <span className="tc-nachten" aria-hidden="true">
+          <span className="tc-nachten-vlak">
+            {s.normaal && <b style={{ bottom: `${(s.normaal / top) * 100}%` }} />}
+            {s.nachten.map((n) => <i key={n.date} className={n.date === s.datum ? "nu" : ""} style={{ height: `${(n.minuten / top) * 100}%` }} title={`${formatDateNL(n.date)}: ${minutenAlsDuur(n.minuten)}`} />)}
           </span>
-        ))}
-        {normaal.minuten > 0 && <small><b aria-hidden="true" /> je gemiddelde van de vier weken ervoor</small>}
-      </span>
-      <span className="tc-weekstaven" aria-hidden="true">
-        {weken.map((w, i) => (
-          <span key={w.van} className={w === nu ? "nu" : ""} title={`Week van ${formatDateNL(w.van)}: ${duur(w.minuten)}`}>
-            {!w.minuten && <i className="leeg" />}
-            {sporten.filter((s) => w.sporten[s]).map((s) => (
-              <i key={s} style={{ height: `${(w.sporten[s] / top) * 100}%`, background: kleurVan(s) }} />
-            ))}
-            <span>{w === nu ? "nu" : i % 2 ? dagKort(w.van) : ""}</span>
-          </span>
-        ))}
-      </span>
+          <span className="tc-nachten-as"><span>{dagKort(s.nachten[0].date)}</span>{s.normaal && <span>streep: je normale nacht</span>}<span>{dagKort(s.datum)}</span></span>
+        </span>
+      )}
     </Tegel>
   );
 }
@@ -404,7 +416,7 @@ function krachtTekst(oefeningen) {
   return `${delen.length > 1 ? `${delen.slice(0, -1).join(", ")} en ${delen.at(-1)}` : delen[0]}, vergeleken met de vorige keer.`;
 }
 
-function LaatsteTraining({ training, cardioLogs, workoutLogs, onOpen }) {
+function LaatsteTraining({ training, cardioLogs, workoutLogs, onOpen, onTitel }) {
   const [detail, setDetail] = useState(null);
   const { log, sport } = training || {};
   const kracht = sport === "Kracht";
@@ -435,7 +447,7 @@ function LaatsteTraining({ training, cardioLogs, workoutLogs, onOpen }) {
     : log.distance_km ? <>{getal(log.distance_km, 1)}<small>km</small></> : duur(log.duration_min || 0);
   return (
     <Tegel kleur="teal" className="tc-tile-groei" titel={`Laatst: ${sport.toLowerCase()}`} rechts={dagNaam(log.date, { weekday: "short", day: "numeric", month: "short" })}
-      onClick={() => onOpen(log.id)} label={`Laatste training, ${sport} ${formatDateNL(log.date)}: open de details`}>
+      onTitel={onTitel} onClick={() => onOpen(log.id)} label={`Laatste training, ${sport} ${formatDateNL(log.date)}: open de details`}>
       <span>
         <span className="tc-tile-groot">{groot}</span>
         <span className="tc-tile-tekst">{feiten.map((f) => f.replace(/ /g, "\u00a0")).join(" · ")}</span>
@@ -472,8 +484,7 @@ function LaatsteTraining({ training, cardioLogs, workoutLogs, onOpen }) {
       )}
       {oefeningen.length > 0 && (
         <span className="tc-oefeningen">
-          {oefeningen.slice(0, 8).map((o, i) => <Oefening key={i} {...o} />)}
-          {oefeningen.length > 8 && <small>en nog {oefeningen.length - 8}</small>}
+          {oefeningen.map((o, i) => <Oefening key={i} {...o} />)}
         </span>
       )}
     </Tegel>
@@ -494,7 +505,7 @@ function bewaardePeriode() {
 }
 
 /** Elke sport in zijn eigen maat: kilometers, of bij kracht wat je in totaal tilde. */
-function PerSport({ cardioLogs, workoutLogs, vandaag }) {
+function PerSport({ cardioLogs, workoutLogs, vandaag, onTitel }) {
   const [dagen, setDagen] = useState(bewaardePeriode);
   const sporten = useMemo(() => perSport(cardioLogs, workoutLogs, vandaag, dagen), [cardioLogs, workoutLogs, vandaag, dagen]);
   const totaal = sporten.reduce((s, x) => s + x.aantal, 0);
@@ -511,7 +522,7 @@ function PerSport({ cardioLogs, workoutLogs, vandaag }) {
     </select>
   );
   return (
-    <Tegel kleur="navy" titel="Trainingen per sport" rechts={keuze} className="tc-tile-groei">
+    <Tegel kleur="navy" titel="Trainingen per sport" onTitel={onTitel} rechts={keuze} className="tc-tile-groei">
       <div className="tc-sport">
         <div className="tc-ring">
           <svg viewBox="0 0 100 100" aria-hidden="true">
@@ -546,14 +557,14 @@ function PerSport({ cardioLogs, workoutLogs, vandaag }) {
   );
 }
 
-function Weekritme({ plans, cardioLogs, workoutLogs, vandaag, onClick }) {
+/** Tik op een training die je deed voor de analyse; wat nog komt of niet doorging opent de planning. */
+function Weekritme({ plans, cardioLogs, workoutLogs, vandaag, onOpenSession, onOpenKracht, onPlanning }) {
   const dagen = weekritme(plans, cardioLogs, workoutLogs, vandaag);
   const gepland = dagen.flatMap((d) => d.sessies).filter((s) => s.gepland);
   const hierna = dagen.find((d) => d.datum > vandaag && d.sessies.some((s) => s.status === "gepland"))?.datum;
   return (
-    <Tegel kleur="leisteen" titel="Ritme van deze week" className="tc-tile-groei" onClick={onClick}
-      rechts={gepland.length ? `${gepland.filter((s) => s.status === "gedaan").length} van ${gepland.length} gedaan` : "niets gepland"}
-      label="Ritme van deze week: open de planning">
+    <Tegel kleur="leisteen" titel="Ritme van deze week" className="tc-tile-groei" onTitel={onPlanning}
+      rechts={gepland.length ? `${gepland.filter((s) => s.status === "gedaan").length} van ${gepland.length} gedaan` : "niets gepland"}>
       <span className="tc-ritme">
         {dagen.map((d, i) => (
           <span key={d.datum} className={"tc-ritme-dag" + (d.datum === vandaag ? " nu" : d.datum === hierna ? " hierna" : "")}>
@@ -561,7 +572,8 @@ function Weekritme({ plans, cardioLogs, workoutLogs, vandaag, onClick }) {
             <span className="tc-ritme-sessies">
               {d.sessies.length === 0 && <span className="tc-ritme-rust">{d.datum < vandaag ? "Geen training" : "Rust"}</span>}
               {d.sessies.map((s) => (
-                <span key={s.id} className="tc-ritme-sessie">
+                <button key={s.id} className="tc-ritme-sessie"
+                  onClick={() => (s.status === "gedaan" && s.logId ? (s.kracht ? onOpenKracht : onOpenSession)(s.logId) : onPlanning())}>
                   <i className={`tc-ritme-stip ${s.status}`}>
                     {s.status === "gedaan" && <Check size={11} strokeWidth={3} />}
                     {s.status === "overgeslagen" && <Minus size={11} strokeWidth={3} />}
@@ -571,7 +583,7 @@ function Weekritme({ plans, cardioLogs, workoutLogs, vandaag, onClick }) {
                     <small>{s.status === "overgeslagen" ? "overgeslagen" : s.uitleg}</small>
                     <span className="tc-sr">{s.status}</span>
                   </span>
-                </span>
+                </button>
               ))}
             </span>
             {(d.datum === vandaag || d.datum === hierna) && <span className="tc-ritme-merk">{d.datum === vandaag ? "vandaag" : "hierna"}</span>}
@@ -586,7 +598,7 @@ function Weekritme({ plans, cardioLogs, workoutLogs, vandaag, onClick }) {
 function Advies({ punten, coach, onNavigate }) {
   const coachTekst = coach?.analyse || coach?.rawFeedback;
   return (
-    <Tegel kleur="oranje" titel="Advies">
+    <Tegel kleur="oranje" titel="Advies" onTitel={() => onNavigate("coach")}>
       <div className="tc-advies">
         {punten.map((p) => (
           <button key={p.id} onClick={() => onNavigate(...p.naar)}>

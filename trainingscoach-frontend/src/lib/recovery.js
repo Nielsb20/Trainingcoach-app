@@ -131,3 +131,26 @@ export function herstelOverzicht(logs) {
     signalen: tegels.filter((t) => t.afwijkend),
   };
 }
+
+const FASEN = [["deepSleepMin", "diep"], ["lightSleepMin", "licht"], ["remSleepMin", "REM"], ["awakeMin", "wakker"]];
+
+/**
+ * De laatste nacht naast je gewone nacht, met de nachten ervoor.
+ * `normaal` is je gemiddelde over de vier weken ervoor, of null bij te weinig nachten.
+ * @returns {{datum, minuten, score, normaal, fasen: Array, nachten: Array}|null}
+ */
+export function slaapOverzicht(logs, aantal = 14) {
+  const nachten = (logs || []).filter((l) => l.sleepMinutes).sort((a, b) => (a.date > b.date ? 1 : -1));
+  const laatste = nachten.at(-1);
+  if (!laatste) return null;
+  const basis = nachten.slice(-(BASIS_DAGEN + 1), -1).map((l) => l.sleepMinutes);
+  return {
+    datum: laatste.date,
+    minuten: laatste.sleepMinutes,
+    score: laatste.sleepScore ?? null,
+    normaal: basis.length >= MIN_BASIS ? Math.round(gemiddelde(basis)) : null,
+    fasen: laatste.deepSleepMin != null || laatste.remSleepMin != null
+      ? FASEN.map(([veld, naam]) => ({ naam, minuten: laatste[veld] || 0 })).filter((f) => f.minuten) : [],
+    nachten: nachten.slice(-aantal).map((l) => ({ date: l.date, minuten: l.sleepMinutes })),
+  };
+}

@@ -1,11 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, act } from "@testing-library/react";
+import { render, screen, fireEvent, act, within } from "@testing-library/react";
 
 import TodayTab from "../components/TodayTab";
 import * as api from "../api/client";
+import { slaapOverzicht } from "../lib/recovery";
 import { adviesPunten, eersteZinnen, weekVergelijking } from "../lib/adviesPunten";
 import {
-  afstandVan, dagenRust, gemiddeldeWeek, krachtNaam, krachtVergelijking, laatsteTraining, langsteSinds, perSport, sportweken, routePunten, wanneer, weekritme,
+  afstandVan, dagenRust, krachtNaam, krachtVergelijking, laatsteTraining, langsteSinds, perSport, routePunten, wanneer, weekritme,
 } from "../lib/dashboard";
 
 const NU = "2026-12-24"; // donderdag
@@ -15,13 +16,6 @@ beforeEach(() => vi.useFakeTimers({ now: new Date(NU + "T10:00:00"), toFake: ["D
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe("De getallen op de startpagina", () => {
-  it("begint een week op maandag en telt alle sporten op in tijd", () => {
-    const w = sportweken([rit("a", "2026-12-20", 33.7), rit("b", "2026-12-21", null, 45), { ...rit("c", "2026-12-22", 3, 40), type: "Wandelen" }],
-      [{ id: "k", date: "2026-12-23", durationMin: 30 }, { id: "l", date: "2026-12-24" }], NU);
-    expect(w.at(-1)).toEqual({ van: "2026-12-21", sporten: { Fietsen: 45, Wandelen: 40, Kracht: 30 }, minuten: 115, aantal: 4, zonderTijd: 1 });
-    expect(w.at(-2)).toMatchObject({ van: "2026-12-14", minuten: 60 });
-  });
-
   it("legt een krachttraining naast de vorige keer per oefening", () => {
     const oef = (name, ...sets) => ({ name, sets: sets.map(([weight, reps]) => ({ weight, reps })) });
     const nu = { id: "n", date: "2026-12-23", exercises: [oef("Row", [40, 8]), oef("Dip", [0, 9]), oef("Curl", [10, 8]), oef("Squat", [60, 5], [62.5, 5]), oef("Press", [20, 8])] };
@@ -30,11 +24,6 @@ describe("De getallen op de startpagina", () => {
     expect(krachtVergelijking(nu, [nu, ouder, oud]).map((o) => [o.naam, o.verschil, o.eenheid])).toEqual([
       ["Squat", 2.5, "kg"], ["Dip", -3, "herh."], ["Press", -5, "kg"], ["Curl", null, "herh."], ["Row", 0, "herh."],
     ]);
-  });
-
-  it("rekent een gemiddelde week zonder de lopende, en telt lege weken mee", () => {
-    const w = sportweken([rit("a", "2026-12-15", 20, 80), rit("nu", NU, 20, 500)], [{ date: "2026-12-08", durationMin: 40 }], NU);
-    expect(gemiddeldeWeek(w)).toEqual({ minuten: 30, sporten: { Fietsen: 20, Kracht: 10 } });
   });
 
   it("neemt als laatste training ook kracht", () => {
@@ -165,11 +154,44 @@ describe("De startpagina", () => {
       workoutLogs: [{ id: "k", date: "2026-12-23", dayName: "Dinsdag", durationMin: 32, rpe: 6, exercises: [{ name: "Squat", sets: [{ weight: 40, reps: 10 }, { weight: 42.5, reps: 8 }] }] }],
     });
     const tegel = screen.getByRole("button", { name: /Laatste training, Kracht/ });
-    expect(tegel).toHaveTextContent("Squat42,5 kg × 8eerste keer");
-    expect(tegel).toHaveTextContent(/0u322\s+sets · 740\s+kg\s+getild · RPE\s+6/);
+    expect(screen.getByRole("region", { name: "Laatst: kracht" })).toHaveTextContent("Squat42,5 kg × 8eerste keer");
+    expect(screen.getByRole("region", { name: "Laatst: kracht" })).toHaveTextContent(/0u322\s+sets · 740\s+kg\s+getild · RPE\s+6/);
     fireEvent.click(tegel);
     expect(fn.onOpenKracht).toHaveBeenCalledWith("k");
-    expect(screen.getByRole("button", { name: /^Deze week 0u32, 1 training/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Laatst: kracht" }));
+    expect(fn.onNavigate).toHaveBeenCalledWith("voortgang", "kracht");
+  });
+
+  it("opent vanuit de week de analyse, en via de titel de planning", async () => {
+    const plan = (id, date, extra) => ({ id, date, type: "Zone 2", status: "gepland", discipline: "cardio", ...extra });
+    const fn = await toon({
+      plans: [plan("p", "2026-12-22", { status: "gedaan", completedCardioLogId: "a", description: "rustig" }), plan("q", "2026-12-25", { type: "Tempo" })],
+      cardioLogs: [rit("a", "2026-12-22", 20), { ...rit("w", "2026-12-22", 3), type: "Wandelen" }],
+      workoutLogs: [{ id: "k", date: "2026-12-23", dayName: "Dinsdag", exercises: [] }],
+    });
+    const week = within(screen.getByRole("region", { name: "Ritme van deze week" }));
+    fireEvent.click(week.getByRole("button", { name: /^Zone 2/ }));
+    fireEvent.click(week.getByRole("button", { name: /^Wandelen/ }));
+    expect(fn.onOpenSession.mock.calls).toEqual([["a"], ["w"]]);
+    fireEvent.click(week.getByRole("button", { name: /^Kracht/ }));
+    expect(fn.onOpenKracht).toHaveBeenCalledWith("k");
+    expect(fn.onNavigate).not.toHaveBeenCalled();
+    fireEvent.click(week.getByRole("button", { name: /^Tempo/ }));
+    fireEvent.click(week.getByRole("button", { name: "Ritme van deze week" }));
+    expect(fn.onNavigate.mock.calls).toEqual([["planning"], ["planning"]]);
+  });
+
+  it("legt de nacht naast een normale nacht", async () => {
+    const nachten = Array.from({ length: 10 }, (_, i) => ({
+      date: `2026-12-${15 + i}`, sleepMinutes: i === 9 ? 494 : 450, sleepScore: 82, ...(i === 9 && { deepSleepMin: 80, remSleepMin: 100, lightSleepMin: 314 }),
+    }));
+    expect(slaapOverzicht(nachten)).toMatchObject({ minuten: 494, normaal: 450, fasen: [{ naam: "diep" }, { naam: "licht" }, { naam: "REM" }] });
+    expect(slaapOverzicht(nachten.slice(0, 3))).toMatchObject({ normaal: null, fasen: [] });
+    const fn = await toon({ nachten });
+    const tegel = screen.getByRole("button", { name: /^Slaap: 8u14, normaal 7u30/ });
+    expect(tegel).toHaveTextContent("0u44 langer dan je normaal slaapt");
+    fireEvent.click(tegel);
+    expect(fn.onNavigate).toHaveBeenCalledWith("voortgang", "herstel");
   });
 
   it("ververst Garmin als het script langskomt", async () => {

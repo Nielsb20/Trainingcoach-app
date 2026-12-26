@@ -748,6 +748,14 @@ html, body, #root {
 .tc-card[class*="tc-tile-"] .tc-btn:not(.tc-btn-ghost) { background:#fff; color:#1a2340; }
 .tc-card[class*="tc-tile-"] .tc-btn:not(.tc-btn-ghost):hover { background:#e6ebfa; }
 .tc-card[class*="tc-tile-"] select option { background:#141d3a; }
+.tc-tile { position:relative; }
+.tc-tile-vlak { position:absolute; inset:0; z-index:1; border:none; border-radius:inherit; background:none; }
+.tc-tile:has(> .tc-tile-vlak:hover) { filter:brightness(1.08); }
+.tc-tile-link { position:relative; z-index:2; display:flex; align-items:center; gap:3px; margin:-8px; padding:8px; border:none; background:none; }
+.tc-tile .tc-tile-link { font-weight:600; font-size:15px; }
+.tc-tile-pijl { display:flex; align-items:center; gap:3px; }
+.tc-tile-link svg, .tc-tile-pijl svg { opacity:.75; }
+.tc-tile-link:hover { text-decoration:underline; text-underline-offset:3px; }
 button.tc-tile:hover { filter:brightness(1.08); }
 .tc-tile-head { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:26px; }
 .tc-tile-title { font-weight:600; font-size:15px; }
@@ -770,23 +778,19 @@ button.tc-tile:hover { filter:brightness(1.08); }
 .tc-vorm-drie strong { display:block; font-size:19px; }
 
 .tc-dash-duo { flex:1; display:grid; gap:16px; }
-.tc-week-kop { display:flex; align-items:center; flex-wrap:wrap; gap:6px 16px; }
-.tc-week-kop .tc-tile-tekst { flex:1 1 150px; }
-.tc-weekrijen { display:flex; flex-direction:column; gap:9px; font-size:13.5px; }
-.tc-weekrijen > span { display:grid; grid-template-columns:78px minmax(0,1fr) 42px; align-items:center; gap:10px; }
-.tc-weekrijen strong { text-align:right; }
-.tc-weekbalk { position:relative; height:12px; border-radius:6px; background:rgba(255,255,255,.1); }
-.tc-weekbalk i { display:block; height:100%; border-radius:6px; }
-.tc-weekrijen b { width:3px; height:18px; border-radius:2px; background:#fff; }
-.tc-weekbalk b { position:absolute; top:-3px; transform:translateX(-50%); }
-.tc-weekrijen small { display:flex; align-items:center; gap:8px; font-size:12px; color:#d6def3; }
-.tc-weekrijen small b { height:13px; }
-.tc-weekstaven { height:76px; margin-top:auto; display:flex; gap:5px; }
-.tc-weekstaven > span { flex:1; min-width:0; display:flex; flex-direction:column; justify-content:flex-end; gap:1.5px; opacity:.62; }
-.tc-weekstaven > span.nu { opacity:1; }
-.tc-weekstaven i { display:block; min-height:2px; border-radius:2px; }
-.tc-weekstaven i.leeg { background:rgba(255,255,255,.3); }
-.tc-weekstaven span span { flex:0 0 18px; font-size:11px; line-height:18px; height:18px; display:flex; justify-content:center; white-space:nowrap; }
+.tc-slaap-kop { display:flex; align-items:center; flex-wrap:wrap; gap:6px 16px; }
+.tc-slaap-kop .tc-tile-tekst { flex:1 1 150px; }
+.tc-fasen { display:flex; gap:2px; height:14px; border-radius:7px; overflow:hidden; }
+.tc-fasen i { flex:0 1 0; min-width:3px; }
+.tc-fasenamen { display:flex; flex-wrap:wrap; gap:4px 14px; margin-top:8px; font-size:12.5px; }
+.tc-fasenamen > span { display:flex; align-items:center; gap:5px; }
+.tc-fasenamen i { width:9px; height:9px; border-radius:2px; }
+.tc-nachten { display:block; margin-top:auto; }
+.tc-nachten-vlak { position:relative; display:flex; align-items:flex-end; gap:5px; height:60px; }
+.tc-nachten-vlak i { flex:1; border-radius:3px 3px 0 0; background:#5f7fc4; }
+.tc-nachten-vlak i.nu { background:#fff; }
+.tc-nachten-vlak b { position:absolute; left:0; right:0; border-top:2px dashed #ffd2a8; }
+.tc-nachten-as { display:flex; justify-content:space-between; margin-top:5px; font-size:11.5px; color:#d6def3; }
 .tc-oefeningen { flex:1; display:flex; flex-direction:column; justify-content:space-evenly; gap:7px; font-size:13.5px; }
 .tc-oefeningen > span { display:grid; grid-template-columns:minmax(0,1fr) auto 78px; gap:12px; }
 .tc-oefeningen > span > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -816,7 +820,8 @@ button.tc-tile:hover { filter:brightness(1.08); }
 .tc-ritme-sessies { flex:1; min-width:0; display:flex; flex-direction:column; gap:6px; }
 .tc-ritme-rust { color:#c3cce6; }
 .tc-ritme-dag.nu .tc-ritme-rust { color:#fff; }
-.tc-ritme-sessie { display:flex; gap:8px; }
+.tc-ritme-sessie { display:flex; gap:8px; width:100%; margin:-4px -6px; padding:4px 6px; border:none; border-radius:9px; background:none; text-align:left; }
+.tc-ritme-sessie:hover { background:rgba(255,255,255,.1); }
 .tc-ritme-sessie > span { min-width:0; }
 .tc-ritme-sessie small { display:block; font-size:12px; color:#d6def3; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .tc-ritme-stip { flex:0 0 16px; height:16px; margin-top:1px; border-radius:12px; border:1.5px solid #fff; display:flex; align-items:center; justify-content:center; }

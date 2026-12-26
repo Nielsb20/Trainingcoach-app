@@ -46,23 +46,6 @@ export function krachtNaam(naam) {
   return /kracht/i.test(naam) ? naam : `Kracht: ${naam}`;
 }
 
-/** Trainingstijd per sport per week, de lopende week als laatste. Kracht telt mee. */
-export function sportweken(cardioLogs, workoutLogs, vandaag, aantal = 8) {
-  const nu = maandagVan(vandaag);
-  const alles = [
-    ...cardioLogs.map((c) => ({ date: c.date, sport: sportVan(c.type), minuten: c.duration_min || 0 })),
-    ...workoutLogs.map((w) => ({ date: w.date, sport: "Kracht", minuten: w.durationMin || 0 })),
-  ];
-  return Array.from({ length: aantal }, (_, i) => {
-    const van = plusDagen(nu, (i - aantal + 1) * 7);
-    const tot = plusDagen(van, 6);
-    const week = alles.filter((x) => x.date >= van && x.date <= tot);
-    const sporten = {};
-    week.forEach((x) => { sporten[x.sport] = (sporten[x.sport] || 0) + x.minuten; });
-    return { van, sporten, minuten: som(week, "minuten"), aantal: week.length, zonderTijd: week.filter((x) => !x.minuten).length };
-  });
-}
-
 /** De laatste training, welke sport ook; op dezelfde dag de langste. */
 export function laatsteTraining(cardioLogs, workoutLogs) {
   const alles = [
@@ -151,14 +134,6 @@ export function krachtVergelijking(log, workoutLogs) {
   }).sort((a, b) => rang(a) - rang(b));
 }
 
-/** Je gemiddelde week per sport, over de weken voor de lopende. */
-export function gemiddeldeWeek(weken, aantal = 4) {
-  const eerder = weken.slice(-1 - aantal, -1);
-  const sporten = {};
-  eerder.forEach((w) => Object.entries(w.sporten).forEach(([s, m]) => { sporten[s] = (sporten[s] || 0) + m / eerder.length; }));
-  return { minuten: som(eerder, "minuten") / eerder.length, sporten };
-}
-
 /** De langste afstand in een sport van de laatste `dagen` dagen, of 0. */
 export function langsteAfstand(cardioLogs, sport, vandaag, dagen = 28) {
   const vanaf = plusDagen(vandaag, 1 - dagen);
@@ -196,16 +171,17 @@ export function weekritme(plans, cardioLogs, workoutLogs, vandaag) {
         status: p.status !== "gedaan" && p.discipline === "kracht" && kracht.length ? "gedaan" : p.status,
         kracht: p.discipline === "kracht",
         gepland: true,
+        // Wat je deed, zodat je vanaf hier meteen bij de analyse komt.
+        logId: p.completedCardioLogId ?? (p.discipline === "kracht" ? kracht[0]?.id : p.status === "gedaan" ? cardio[0]?.id : null) ?? null,
       }));
     // Alleen wat niet al bij een afgevinkte sessie hoort, anders staat het er twee keer.
-    if (!sessies.some((s) => !s.kracht && s.status === "gedaan")) {
-      cardio.forEach((c) => sessies.push({
-        id: c.id, naam: c.type, status: "gedaan", kracht: false, gepland: false,
-        uitleg: [c.distance_km ? `${getal(c.distance_km, 1)} km` : null, c.duration_min ? duur(c.duration_min) : null].filter(Boolean).join(" · "),
-      }));
-    }
+    const alGeteld = new Set(sessies.filter((s) => !s.kracht).map((s) => s.logId));
+    cardio.filter((c) => !alGeteld.has(c.id)).forEach((c) => sessies.push({
+      id: c.id, logId: c.id, naam: c.type, status: "gedaan", kracht: false, gepland: false,
+      uitleg: [c.distance_km ? `${getal(c.distance_km, 1)} km` : null, c.duration_min ? duur(c.duration_min) : null].filter(Boolean).join(" · "),
+    }));
     if (!sessies.some((s) => s.kracht)) {
-      kracht.forEach((w) => sessies.push({ id: w.id, naam: krachtNaam(w.dayName), uitleg: w.durationMin ? duur(w.durationMin) : "", status: "gedaan", kracht: true, gepland: false }));
+      kracht.forEach((w) => sessies.push({ id: w.id, logId: w.id, naam: krachtNaam(w.dayName), uitleg: w.durationMin ? duur(w.durationMin) : "", status: "gedaan", kracht: true, gepland: false }));
     }
     return { datum, sessies };
   });
