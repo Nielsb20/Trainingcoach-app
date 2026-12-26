@@ -1,0 +1,57 @@
+"use strict";
+/** Eén vorm uit fietsen, kracht en herstel. */
+const assert = require("node:assert");
+const calc = require("./calculations");
+
+const VANDAAG = "2026-03-20";
+const terug = (n) => {
+  const d = new Date(VANDAAG + "T00:00:00");
+  d.setDate(d.getDate() - n);
+  return calc.toDateStr(d);
+};
+
+// Kracht in punten
+assert.deepStrictEqual(calc.computeStrengthLoad({ rpe: 7, durationMin: 60 }), { punten: 70, geschat: false });
+assert.strictEqual(calc.computeStrengthLoad({ rpe: 7, duration_min: 30 }).punten, 35);
+assert.strictEqual(calc.computeStrengthLoad({ durationMin: 60 }), null, "zonder RPE en zonder geschiedenis: niets verzinnen");
+const drie = [5, 7, 8].map((rpe, i) => ({ date: terug(10 + i), rpe, durationMin: 40 + i * 10 }));
+assert.deepStrictEqual(calc.usualStrengthSession(drie), { rpe: 7, duur: 50 });
+assert.deepStrictEqual(calc.usualStrengthSession(drie.slice(1)), { rpe: null, duur: null });
+assert.deepStrictEqual(calc.computeStrengthLoad({}, { rpe: 7, duur: 60 }), { punten: 70, geschat: true });
+
+// Herstel
+const nachten = (extra = {}, n = 30) => Array.from({ length: n }, (_, i) => ({
+  date: terug(i), sleepMinutes: 440 + (i % 5) * 10, sleepingHr: 50 + (i % 3), hrvMs: 58 + (i % 4), ...(extra[i] || {}),
+}));
+const effect = (rijen) => calc.computeRecoveryEffect(rijen, VANDAAG);
+assert.strictEqual(effect(nachten()).punten, 0, "een gewone nacht verandert niets");
+const slecht = { sleepMinutes: 300, sleepingHr: 60, hrvMs: 42 };
+const een = effect(nachten({ 0: slecht })).punten;
+const driemaal = effect(nachten({ 0: slecht, 1: slecht, 2: slecht })).punten;
+assert.ok(een < -5 && driemaal <= een && driemaal >= -20, `${een} en ${driemaal}`);
+const alleenSlaap = effect(nachten({ 0: { sleepMinutes: 300 }, 1: { sleepMinutes: 300 } }));
+assert.ok(alleenSlaap.punten < 0 && alleenSlaap.onderdelen.find((o) => o.id === "hrv").punten === 0);
+const goed = effect(nachten({ 0: { sleepMinutes: 600, sleepingHr: 40, hrvMs: 90 } }));
+assert.ok(goed.punten > 0 && goed.punten <= 5, "goed herstel telt maar een beetje");
+assert.strictEqual(effect(nachten().slice(2)), null, "een meting van eergisteren zegt niets over vandaag");
+assert.strictEqual(effect(nachten({}, 6)), null, "te weinig nachten");
+assert.strictEqual(effect([]), null);
+// Server- en schermvorm geven hetzelfde
+const snake = nachten({ 0: slecht }).map((w) => ({ date: w.date, sleep_minutes: w.sleepMinutes, sleeping_hr: w.sleepingHr, hrv_ms: w.hrvMs }));
+assert.strictEqual(effect(snake).punten, een);
+
+// Samen
+const invoer = {
+  cardioLogs: [{ date: terug(5), type: "Fietsen", duration_min: 60, avg_power: 200 }],
+  workoutLogs: [{ date: terug(1), rpe: 8, durationMin: 60 }],
+  wellnessLogs: nachten({ 0: slecht }), profiel: { ftp: 250 }, vandaag: VANDAAG,
+};
+const vorm = calc.computeForm(invoer);
+assert.strictEqual(vorm.totaal, Math.round((vorm.training + een) * 10) / 10);
+assert.strictEqual(vorm.reeks.find((d) => d.date === terug(1)).kracht, 80);
+assert.ok(vorm.training < calc.computeForm({ ...invoer, workoutLogs: [] }).training);
+assert.strictEqual(calc.computeForm({ ...invoer, wellnessLogs: [] }).totaal, vorm.training, "zonder herstel blijft de belasting over");
+assert.strictEqual(calc.computeForm({ ...invoer, cardioLogs: [], workoutLogs: [] }), null);
+assert.strictEqual(calc.describeForm(vorm).uitHerstel, een);
+assert.strictEqual(calc.describeForm(null), null);
+console.log(`vorm: alles ok (training ${vorm.training}, herstel ${een}, totaal ${vorm.totaal})`);

@@ -33,6 +33,19 @@ console.log("\nopgebouwde vermoeidheid wordt wel opgemerkt");
   console.log("  ok  TSB -24 (net boven de grens) -> nog geen signaal");
 }
 
+console.log("\nslecht herstel telt mee in de vorm, en korte nachten geven een signaal");
+{
+  const vorm = { totaal: -27, training: -12, herstel: { punten: -15 } };
+  const s = detectSignals({ loadSeries: loadAt(-12), vorm, wellness: [], plans: [], events: [], today: TODAY });
+  assert.match(s.find((x) => x.code === "tsb_laag").reason, /-12 door training en -15 door slaap/);
+
+  const slaap = (kort) => Array.from({ length: 20 }, (_, i) => ({ date: daysBefore(i), sleep_minutes: i < kort ? 360 : 450 }));
+  const code = (kort) => detectSignals({ loadSeries: null, wellness: slaap(kort), plans: [], events: [], today: TODAY }).map((x) => x.code);
+  assert.deepStrictEqual(code(2), [], "twee korte nachten is nog geen patroon");
+  assert.deepStrictEqual(code(3), ["slaap_kort"]);
+  console.log("  ok  -12 training en -15 herstel -> signaal; drie korte nachten -> signaal");
+}
+
 console.log("\nherstel wordt tegen je eigen basislijn gemeten");
 {
   // Baseline 48, last two days 54 -> clearly elevated

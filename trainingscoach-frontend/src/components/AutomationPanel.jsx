@@ -175,8 +175,8 @@ export default function AutomationPanel() {
         <div>
           <span className="tc-planner-type">Tussentijds bij een signaal</span>
           <span className="tc-history-detail">
-            Alleen als er iets afwijkt: sterk gedaalde vorm (TSB), rusthartslag of HRV buiten je
-            basislijn, meerdere gemiste sessies, of een evenement dat nadert.
+            Alleen als er iets afwijkt: sterk gedaalde vorm, rusthartslag of HRV buiten je
+            basislijn, drie korte nachten op rij, meerdere gemiste sessies, of een evenement dat nadert.
           </span>
         </div>
       </label>

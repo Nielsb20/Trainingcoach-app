@@ -18,6 +18,7 @@
  */
 
 const { WEEKDAYS } = require("./calculations");
+const { VORM_UITLEG } = require("./coachPrompt");
 
 const TIME_OF_DAY = ["ochtend", "middag", "avond"];
 // Kept in step with CARDIO_TYPES in the frontend: the schema editor renders
@@ -97,7 +98,7 @@ function buildSchemaProposalSystemPrompt() {
     "CONTINUÏTEIT BOVEN VERNIEUWING. huidigSchema is wat de cliënt nu doet, en langetermijnSamenvattingKracht laat zien op welke oefeningen hij daadwerkelijk progressie boekt. Een schema is pas iets waard als het volgehouden wordt, en een compleet nieuw schema gooit alle opgebouwde referentiegewichten weg. Behoud daarom oefeningen die lopen, met exact dezelfde naam als in huidigSchema, zodat de logs en de vorige-sessie-referentie blijven werken. Verander alleen wat een aanwijsbaar probleem oplost: een doel dat niet gedekt wordt, een oefening die al lang stagneert, een spiergroep die ontbreekt, of een belasting die niet bij het herstel past. Benoem per wijziging in toelichting waarom. Is huidigSchema leeg, ontwerp dan wel een volledig schema vanaf nul. " +
     "Bouw het schema op volgens de gangbare principes: zware samengestelde oefeningen (squat, deadlift, bankdrukken, roeien, overhead press) eerst in de sessie en met de meeste rust, isolatie daarna; per spiergroep ongeveer 10 tot 20 werksets per week verdeeld over de dagen; kracht in het bereik van 3 tot 6 herhalingen, spiergroei in 6 tot 12, spieruithoudingsvermogen daarboven — kies het bereik dat bij doelen.doel past en meng waar dat logisch is. Plan minimaal 48 uur tussen twee zware sessies voor dezelfde spiergroep. " +
     "Stem kracht en cardio op elkaar af in plaats van ze los te ontwerpen. Zware beentraining en een zware duur- of intervalrit horen niet op opeenvolgende dagen; is de cliënt vooral duursporter, dan is kracht ondersteunend en houd je het volume beperkt; is kracht het doel, dan is cardio grotendeels laag-intensief. Gebruik moment (ochtend/middag/avond) om de werkelijke hersteltijd te sturen: een avondsessie gevolgd door een ochtendtraining geeft maar zo'n twaalf uur. " +
-    "trainingsbelasting (CTL/ATL/TSB) en herstel zijn hard berekend, niet door jou geschat. Wijzen ze op onvoldoende herstel of een sterk oplopende belasting, kies dan een voorzichtiger opbouw en zeg dat in waarschuwing. LET OP: CTL/ATL/TSB zijn uitsluitend op cardio gebaseerd; krachttraining zit er niet in. " +
+    "trainingsbelasting (CTL/ATL/TSB) en herstel zijn hard berekend, niet door jou geschat. Wijzen ze op onvoldoende herstel of een sterk oplopende belasting, kies dan een voorzichtiger opbouw en zeg dat in waarschuwing. CTL/ATL/TSB tellen cardio en kracht samen. In vormVandaag: " + VORM_UITLEG +
     "geplandeEvenementen bepaalt de periodisering: is er een evenement in zicht, laat het schema daar dan naartoe werken en beschrijf in opbouw hoe de weken tot dat moment verlopen, inclusief afbouw. " +
     "eerderAfgewezenSchemas bevat schemavoorstellen die de cliënt heeft afgewezen, met reden. Kom niet met hetzelfde terug: verwerk de reden of kies een andere aanpak. " +
     "vraagVanGebruiker gaat, als die niet null is, boven de standaardaanpak hierboven. " +

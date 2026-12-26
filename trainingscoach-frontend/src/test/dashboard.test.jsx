@@ -80,9 +80,9 @@ describe("De getallen op de startpagina", () => {
 });
 
 describe("De startpagina", () => {
-  const toon = async ({ plans = [], ...props } = {}) => {
+  const toon = async ({ plans = [], nachten = [], ...props } = {}) => {
     vi.spyOn(api, "getPlannedRange").mockResolvedValue({ plans });
-    vi.spyOn(api, "getWellnessLogs").mockResolvedValue([]);
+    vi.spyOn(api, "getWellnessLogs").mockResolvedValue(nachten);
     vi.spyOn(api, "getStravaStatus").mockResolvedValue({ connected: true });
     vi.spyOn(api, "getCardioProfile").mockResolvedValue({ profile: null, route: null });
     const fn = { onNavigate: vi.fn(), onStartStrength: vi.fn(), onStartTrainer: vi.fn(), onOpenSession: vi.fn(), onStravaImported: vi.fn() };
@@ -96,6 +96,16 @@ describe("De startpagina", () => {
     await toon();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Vandaag rust.");
     expect(screen.getByText("Nog geen ritten.")).toBeInTheDocument();
+  });
+
+  it("rekent vorm uit training en herstel samen", async () => {
+    const dag = (n) => new Date(Date.parse(NU) - n * 864e5).toISOString().slice(0, 10);
+    const nachten = Array.from({ length: 20 }, (_, i) => ({ date: dag(i), sleepMinutes: i ? 440 + (i % 3) * 10 : 320 }));
+    const workoutLogs = [{ id: "w", date: dag(1), dayName: "Dag A", rpe: 7, durationMin: 60, exercises: [] }];
+    await toon({ nachten, workoutLogs });
+    const tegel = screen.getByRole("button", { name: /^Vorm / });
+    expect(tegel).toHaveTextContent(/training −\d+, herstel −\d+/);
+    expect(tegel).toHaveTextContent(/Door slaap −\d+\./);
   });
 
   it("start de training van vandaag", async () => {

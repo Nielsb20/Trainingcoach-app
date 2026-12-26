@@ -39,6 +39,10 @@ const DEFAULTS = {
   restingHrSingleNightAbove: 10,
   hrvSingleNightFactor: 0.8,
 
+  // Slaapduur schommelt meer dan hartslag, dus hier pas na drie nachten.
+  shortNightsInARow: 3,
+  shortNightMinutesBelow: 45,
+
   // Missing the occasional session is normal; a pattern is worth discussing.
   missedSessionsIn7Days: 2,
 
@@ -57,6 +61,7 @@ function averageOf(rows, key) {
  *
  * @param {object} input
  * @param {Array}  input.loadSeries  - output of computeTrainingLoadSeries (may be null)
+ * @param {object} [input.vorm]      - output of computeForm; falls back to the TSB in loadSeries
  * @param {Array}  input.wellness    - daily rows, newest first
  * @param {Array}  input.plans       - planned sessions (any status)
  * @param {Array}  input.events      - upcoming events with { name, date, daysUntil }
@@ -64,7 +69,7 @@ function averageOf(rows, key) {
  * @param {object} [input.thresholds]
  * @returns {Array<{code: string, reason: string, severity: 'hoog'|'gemiddeld'}>}
  */
-function detectSignals({ loadSeries, wellness = [], plans = [], events = [], today, thresholds = {} }) {
+function detectSignals({ loadSeries, vorm = null, wellness = [], plans = [], events = [], today, thresholds = {} }) {
   const t = { ...DEFAULTS, ...thresholds };
   const signals = [];
 
@@ -73,11 +78,14 @@ function detectSignals({ loadSeries, wellness = [], plans = [], events = [], tod
   if (loadSeries && loadSeries.length > 0) {
     const current = loadSeries[loadSeries.length - 1];
 
-    if (current.tsb <= t.tsbOverreachingBelow) {
+    const stand = vorm ? vorm.totaal : current.tsb;
+    if (stand <= t.tsbOverreachingBelow) {
       signals.push({
         code: "tsb_laag",
         severity: "hoog",
-        reason: `TSB is ${current.tsb} — dat wijst op flink opgebouwde vermoeidheid.`,
+        reason: vorm?.herstel?.punten < 0
+          ? `Je vorm is ${stand}: ${vorm.training} door training en ${vorm.herstel.punten} door slaap en herstel.`
+          : `Je vorm is ${stand} — dat wijst op flink opgebouwde vermoeidheid.`,
       });
     }
 
@@ -173,6 +181,23 @@ function detectSignals({ loadSeries, wellness = [], plans = [], events = [], tod
           reason: `HRV was vannacht ${Math.round(laatsteNachtHrv)} ms tegen een basislijn van ${Math.round(baseHrv)} ms.`,
         });
       }
+    }
+  }
+
+  const nachten = [...wellness]
+    .sort((a, b) => (a.date > b.date ? -1 : 1))
+    .filter((w) => w.sleep_minutes != null);
+  const laatsteNachten = nachten.slice(0, t.shortNightsInARow);
+  const eerdereNachten = nachten.slice(t.shortNightsInARow, 28);
+  if (laatsteNachten.length === t.shortNightsInARow && eerdereNachten.length >= 5) {
+    const normaal = averageOf(eerdereNachten, "sleep_minutes");
+    if (laatsteNachten.every((w) => w.sleep_minutes <= normaal - t.shortNightMinutesBelow)) {
+      const uren = (min) => `${Math.floor(min / 60)}u${String(Math.round(min % 60)).padStart(2, "0")}`;
+      signals.push({
+        code: "slaap_kort",
+        severity: "hoog",
+        reason: `Je sliep ${t.shortNightsInARow} nachten op rij te kort: gemiddeld ${uren(Math.round(averageOf(laatsteNachten, "sleep_minutes")))} tegen normaal ${uren(Math.round(normaal))}.`,
+      });
     }
   }
 

@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef, Fragment } from "react";
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { TrendingUp, Search, Pencil, Loader2 } from "lucide-react";
 import ConfirmDeleteButton from "./shared/ConfirmDeleteButton";
-import { formatDateNL, computeAvgSpeedKmh, computeHrZones, computeTrainingLoadSeries, getWeightAtDate, computeSessionRpe, computeWeeklyStrengthLoad, subTypeLabel, surfaceLabel } from "../lib/calculations";
+import { formatDateNL, computeAvgSpeedKmh, computeForm, getWeightAtDate, computeSessionRpe, computeWeeklyStrengthLoad, subTypeLabel, surfaceLabel } from "../lib/calculations";
 import { komma, timeOfDayLabel } from "../lib/uiHelpers";
 import CijferTegels from "./shared/CijferTegels";
 import WorkoutLogEditor from "./WorkoutLogEditor";
@@ -10,6 +10,7 @@ import AnalyseTab from "./AnalyseTab";
 import WeightTab from "./WeightTab";
 import WellnessTab from "./WellnessTab";
 import * as api from "../api/client";
+import useVorm from "../lib/useVorm";
 import { sportenIn, sportVan } from "../lib/dashboard";
 import { AS, kleurVan, KLEUR, RASTER, TOOLTIP } from "../lib/kleuren";
 
@@ -111,12 +112,8 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
     .map((c) => ({ label: formatDateNL(c.date), [sportVan(c.type)]: c[maat] }));
   const lijnen = sporten.filter((s) => cardioChartData.some((d) => s in d));
 
-  const hrZonesForTss = schema.profile?.maxHr ? computeHrZones(schema.profile.maxHr, schema.profile.restingHr) : null;
-  const trainingLoadSeries = useMemo(
-    () => computeTrainingLoadSeries(cardioLogs, schema.profile?.ftp, hrZonesForTss, schema.profile?.thresholdPaceSecPerKm ?? null),
-    [cardioLogs, schema.profile?.ftp, schema.profile?.maxHr, schema.profile?.restingHr, schema.profile?.thresholdPaceSecPerKm]
-  );
-  const latestLoad = trainingLoadSeries ? trainingLoadSeries[trainingLoadSeries.length - 1] : null;
+  const vorm = useVorm({ cardioLogs, workoutLogs, profiel: schema.profile });
+  const trainingLoadSeries = vorm?.reeks ?? null;
   const recentLoadSeries = trainingLoadSeries
     ? trainingLoadSeries.slice(-90).map((d) => ({ ...d, label: korteDatum(d.date) }))
     : null;
@@ -355,24 +352,26 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
       {sub === "belasting" && (
         <div className="tc-helften">
           <section>
-          <h2 className="tc-section-title">Cardio: fitness, vermoeidheid en vorm</h2>
-          {!schema.profile?.ftp && !schema.profile?.maxHr ? (
+          <h2 className="tc-section-title">Fitheid, vermoeidheid en vorm</h2>
+          {!trainingLoadSeries && !schema.profile?.ftp && !schema.profile?.maxHr ? (
             <div className="tc-empty">
               <p>Vul je FTP en/of max. hartslag in bij Instellingen → Schema en profiel om trainingsbelasting (TSS/CTL/ATL) te berekenen.</p>
             </div>
           ) : !trainingLoadSeries ? (
-            <div className="tc-empty"><p>Nog geen cardiodata om belasting uit te berekenen.</p></div>
+            <div className="tc-empty"><p>Nog geen trainingen om belasting uit te berekenen.</p></div>
           ) : (
             <>
               <p className="tc-sub">
-                CTL (Fitness), ATL (Vermoeidheid) en TSB (Vorm) — hetzelfde Performance Management Chart-model als TrainingPeaks/WKO, puur berekend uit je sessies, niet door de AI geschat.
+                Fietsen en andere cardio tellen als TSS, kracht als uren × RPE × 10. Fitheid is je gemiddelde over 42 dagen (CTL), vermoeidheid over 7 dagen (ATL).
+                Je vorm is het verschil daartussen, plus wat je slaap, hartslag en HRV eraan veranderen.
               </p>
               {/* Zelfde kleuren als de lijnen eronder; onder de -10 wordt vorm rood. */}
               <CijferTegels tegels={[
-                { kleur: "paars", titel: "Fitness", waarde: komma(latestLoad.ctl), tekst: "CTL" },
-                { kleur: "teal", titel: "Vermoeidheid", waarde: komma(latestLoad.atl), tekst: "ATL" },
-                { kleur: latestLoad.tsb < -10 ? "rood" : "oranje", titel: "Vorm",
-                  waarde: `${latestLoad.tsb > 0 ? "+" : ""}${komma(latestLoad.tsb)}`, tekst: "TSB" },
+                { kleur: "paars", titel: "Fitheid", waarde: komma(vorm.ctl), tekst: "CTL" },
+                { kleur: "teal", titel: "Vermoeidheid", waarde: komma(vorm.atl), tekst: "ATL" },
+                { kleur: vorm.totaal < -10 ? "rood" : "oranje", titel: "Vorm",
+                  waarde: `${vorm.totaal > 0 ? "+" : ""}${komma(vorm.totaal)}`,
+                  tekst: vorm.herstel ? `training ${komma(vorm.training)}, herstel ${vorm.herstel.punten}` : "alleen training" },
               ]} />
               <div className="tc-chart-wrap">
                 <ResponsiveContainer width="100%" height={240}>
@@ -382,15 +381,16 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
                     <YAxis stroke={AS} fontSize={12} />
                     <Tooltip contentStyle={TOOLTIP} />
                     <Legend wrapperStyle={{ fontSize: 12 }} />
-                    <Line type="monotone" dataKey="ctl" stroke={KLEUR.paars} strokeWidth={2} dot={false} name="CTL (Fitness)" />
-                    <Line type="monotone" dataKey="atl" stroke={KLEUR.teal} strokeWidth={2} dot={false} name="ATL (Vermoeidheid)" />
-                    <Line type="monotone" dataKey="tsb" stroke={KLEUR.oranje} strokeWidth={2} dot={false} name="TSB (Vorm)" />
+                    <Line type="monotone" dataKey="ctl" stroke={KLEUR.paars} strokeWidth={2} dot={false} name="Fitheid (CTL)" />
+                    <Line type="monotone" dataKey="atl" stroke={KLEUR.teal} strokeWidth={2} dot={false} name="Vermoeidheid (ATL)" />
+                    <Line type="monotone" dataKey="tsb" stroke={KLEUR.oranje} strokeWidth={2} dot={false} name="Vorm uit training (TSB)" />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
               <p className="tc-import-help">
-                Vuistregel: TSB rond 0 = in balans, sterk negatief (onder -20/-30) = hoog vermoeidheidsrisico, sterk positief = uitgerust/getaperd (goed vóór een wedstrijd, maar te lang te positief kan op detraining wijzen).
-                {!schema.profile?.ftp && " Zonder FTP is dit een schatting op basis van hartslag, minder nauwkeurig dan met vermogensdata."}
+                De lijn voor vorm toont alleen het trainingsdeel; slaap en herstel tellen mee in het getal van vandaag.
+                Vuistregel: vorm rond 0 = in balans, sterk negatief (onder -20/-30) = hoog vermoeidheidsrisico, sterk positief = uitgerust/getaperd (goed vóór een wedstrijd, maar te lang te positief kan op detraining wijzen).
+                {!schema.profile?.ftp && schema.profile?.maxHr && " Zonder FTP is dit een schatting op basis van hartslag, minder nauwkeurig dan met vermogensdata."}
               </p>
             </>
           )}
@@ -411,8 +411,8 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
           ) : (
             <>
               <p className="tc-sub">
-                sRPE = duur × RPE, per week opgeteld. Dit is de gymtegenhanger van de cardiografiek: krachttraining
-                zit bewust niet in CTL/ATL/TSB, omdat daar geen vermogensmeter voor is en de eenheden niet vergelijkbaar zijn.
+                sRPE = duur × RPE, per week opgeteld. Zo zie je je krachtwerk los. In je vorm telt het al mee,
+                omgerekend naar dezelfde punten als een rit.
               </p>
               <CijferTegels tegels={[
                 { kleur: "oranje", titel: "Deze week", waarde: thisWeekSRpe.sRpe ?? "–", tekst: "sRPE tot nu toe" },

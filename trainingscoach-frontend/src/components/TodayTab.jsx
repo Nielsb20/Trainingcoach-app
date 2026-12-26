@@ -5,7 +5,7 @@ import { useGarmin } from "../lib/useGarmin";
 import { herstelOverzicht } from "../lib/recovery";
 import { krachtBezig } from "../lib/krachtsessie";
 import { kleurVan } from "../lib/kleuren";
-import { todayStr, formatDateNL, daysUntil, computeHrZones, computeTrainingLoadSeries, baseSportOf } from "../lib/calculations";
+import { todayStr, formatDateNL, daysUntil, computeForm, baseSportOf } from "../lib/calculations";
 import { gewichtTekst } from "../lib/uiHelpers";
 import {
   afstandVan, belastingPerDag, dagenRust, dagenTussen, duur, fietsweken, getal, laatsteRit, langsteRit, langsteSinds,
@@ -29,7 +29,7 @@ export default function TodayTab({
 }) {
   const vandaag = todayStr();
   const [plans, setPlans] = useState([]);
-  const [herstel, setHerstel] = useState(null);
+  const [nachten, setNachten] = useState([]);
   const [laden, setLaden] = useState(true);
 
   useEffect(() => {
@@ -42,18 +42,18 @@ export default function TodayTab({
     ]).then(([p, w]) => {
       if (weg) return;
       setPlans(p.status === "fulfilled" ? p.value.plans : []);
-      setHerstel(w.status === "fulfilled" ? herstelOverzicht(w.value) : null);
+      setNachten(w.status === "fulfilled" ? w.value : []);
       setLaden(false);
     });
     return () => { weg = true; };
     // Ook als er een training bij komt: die kan een sessie hebben afgevinkt.
   }, [vandaag, cardioLogs, workoutLogs]);
 
-  const reeks = useMemo(() => {
-    const p = schema.profile || {};
-    const zones = p.maxHr ? computeHrZones(p.maxHr, p.restingHr) : null;
-    return computeTrainingLoadSeries(cardioLogs, p.ftp, zones, p.thresholdPaceSecPerKm ?? null);
-  }, [cardioLogs, schema.profile]);
+  const herstel = useMemo(() => herstelOverzicht(nachten), [nachten]);
+  const vorm = useMemo(
+    () => computeForm({ cardioLogs, workoutLogs, wellnessLogs: nachten, profiel: schema.profile, vandaag }),
+    [cardioLogs, workoutLogs, nachten, schema.profile, vandaag]
+  );
 
   const rit = useMemo(() => laatsteRit(cardioLogs), [cardioLogs]);
   const evenement = (events || [])
@@ -63,7 +63,7 @@ export default function TodayTab({
   return (
     <div className="tc-dash">
       <div className="tc-dash-col">
-        <Kop {...{ vandaag, plans, herstel, laden, reeks, rit, evenement, cardioLogs, workoutLogs,
+        <Kop {...{ vandaag, plans, herstel, laden, vorm, rit, evenement, cardioLogs, workoutLogs,
           onNavigate, onStartStrength, onStartTrainer, onStravaImported, onOpgehaald }} />
         <div className="tc-dash-duo">
           <Fietsweek cardioLogs={cardioLogs} vandaag={vandaag} onClick={() => onNavigate("voortgang", "cardio")} />
@@ -72,18 +72,18 @@ export default function TodayTab({
         <Advies {...{ coachHistory, workoutLogs, herstel, vandaag, onNavigate }} />
       </div>
       <div className="tc-dash-col">
-        <Vorm reeks={reeks} rust={dagenRust(cardioLogs, workoutLogs, vandaag)} onClick={() => onNavigate("voortgang", "belasting")} />
+        <Vorm vorm={vorm} rust={dagenRust(cardioLogs, workoutLogs, vandaag)} onClick={() => onNavigate("voortgang", "belasting")} />
         <PerSport {...{ cardioLogs, workoutLogs, vandaag, evenement }} />
       </div>
       <div className="tc-dash-col">
-        <Belasting reeks={reeks} />
+        <Belasting reeks={vorm?.reeks} />
         <Weekritme {...{ plans, cardioLogs, workoutLogs, vandaag }} onClick={() => onNavigate("planning")} />
       </div>
     </div>
   );
 }
 
-const vormNaam = (tsb) => (tsb < -30 ? "zwaar belast" : tsb < -10 ? "productief" : tsb <= 5 ? "in balans" : "fris");
+const vormNaam = (tsb) => (tsb < -30 ? "zwaar belast" : tsb < -10 ? "licht belast" : tsb <= 5 ? "in balans" : "fris");
 
 function Tegel({ kleur, titel, rechts, onClick, label, className = "", children }) {
   const Element = onClick ? "button" : "section";
@@ -101,9 +101,10 @@ function Tegel({ kleur, titel, rechts, onClick, label, className = "", children 
 /* ---------------------------------- kop ---------------------------------- */
 
 /** De ene zin van vandaag. De belangrijkste reden wint: eerst je lijf, dan je plan. */
-function kopregel({ vandaag, sessies, herstel, rit, cardioLogs, volgende }) {
+function kopregel({ vandaag, sessies, herstel, vorm, rit, cardioLogs, volgende }) {
   const signaal = herstel?.datum >= plusDagen(vandaag, -1) ? herstel.signalen[0] : null;
   if (signaal) return ["Doe vandaag rustig aan.", `${signaal.label} ${signaal.verschil}`];
+  if (vorm?.totaal < -30) return ["Doe vandaag rustig aan.", `Je vorm is ${metTeken(vorm.totaal)}`];
   const open = sessies.find((s) => s.status === "gepland");
   if (open) return ["Vandaag op het programma:", open.naam];
   if (sessies.some((s) => s.status === "gedaan")) return ["Goed bezig.", "Training van vandaag gedaan"];
@@ -115,15 +116,14 @@ function kopregel({ vandaag, sessies, herstel, rit, cardioLogs, volgende }) {
 }
 
 function Kop({
-  vandaag, plans, herstel, laden, reeks, rit, evenement, cardioLogs, workoutLogs,
+  vandaag, plans, herstel, laden, vorm, rit, evenement, cardioLogs, workoutLogs,
   onNavigate, onStartStrength, onStartTrainer, onStravaImported, onOpgehaald,
 }) {
   const sessies = weekritme(plans, cardioLogs, workoutLogs, vandaag).find((d) => d.datum === vandaag).sessies;
   const open = sessies.filter((s) => s.status === "gepland").map((s) => plans.find((p) => p.id === s.id));
   const volgende = plans.filter((p) => p.status === "gepland" && p.date > vandaag).sort((a, b) => (a.date > b.date ? 1 : -1))[0];
   const voorstellen = plans.filter((p) => p.status === "voorgesteld").length;
-  const vorm = reeks?.length ? reeks[reeks.length - 1].tsb : null;
-  const [zin, accent] = laden ? ["Vandaag", ""] : kopregel({ vandaag, sessies, herstel, rit, cardioLogs, volgende });
+  const [zin, accent] = laden ? ["Vandaag", ""] : kopregel({ vandaag, sessies, herstel, vorm, rit, cardioLogs, volgende });
 
   return (
     <header className="tc-dash-kop">
@@ -138,7 +138,7 @@ function Kop({
       <h1>{zin}{accent && <em>{accent}</em>}</h1>
       <p className="tc-dash-sub">
         {laden && <><Loader2 className="spin" size={14} /> Laden… </>}
-        {vorm !== null && `Je vorm is ${vormNaam(vorm)}. `}
+        {vorm && `Je vorm is ${vormNaam(vorm.totaal)}. `}
         {!laden && (volgende
           ? `Volgende training: ${volgende.type}, ${dagNaam(volgende.date, { weekday: "long", day: "numeric", month: "short" })}.`
           : "Er staat nog niets gepland voor de komende twee weken.")}
@@ -232,28 +232,37 @@ function GarminVerversen({ onOpgehaald }) {
 
 /* --------------------------------- tegels -------------------------------- */
 
-function Vorm({ reeks, rust, onClick }) {
-  if (!reeks?.length) {
+const metTeken = (n) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(Math.round(n))}`;
+
+/** Wat slaap en herstel aan je vorm doen, in een zin: "slaap −6, HRV −3". */
+function herstelTekst(herstel) {
+  if (!herstel) return "Nog geen recente nacht gemeten, dus alleen je training telt nu.";
+  const delen = herstel.onderdelen.filter((o) => o.punten !== 0);
+  if (!delen.length) return "Slaap en herstel zijn normaal.";
+  return `Door ${delen.map((o) => `${o.naam} ${metTeken(o.punten)}`).join(", ")}.`;
+}
+
+function Vorm({ vorm, rust, onClick }) {
+  if (!vorm) {
     return (
       <Tegel kleur="rood" titel="Vorm">
-        <p className="tc-tile-tekst">Hier komt je vorm te staan zodra er ritten zijn met vermogen of hartslag, en je FTP of maximale hartslag is ingevuld.</p>
+        <p className="tc-tile-tekst">Hier komt je vorm te staan zodra er een krachttraining is met duur en RPE, of een rit met vermogen of hartslag. Voor ritten moet je FTP of maximale hartslag ingevuld zijn.</p>
       </Tegel>
     );
   }
-  const { ctl, atl, tsb } = reeks[reeks.length - 1];
+  const { ctl, atl, training, herstel, totaal } = vorm;
   // Van -40 (links) tot +20 (rechts); wat erbuiten valt blijft aan de rand staan.
   const hoek = (v) => Math.PI * (1 - (Math.min(20, Math.max(-40, v)) + 40) / 60);
   const punt = (v, r = 42) => [50 + r * Math.cos(hoek(v)), 50 - r * Math.sin(hoek(v))];
   const boog = (van, tot) => `M${punt(van).join(" ")}A42 42 0 0 1 ${punt(tot).join(" ")}`;
-  const [x, y] = punt(tsb);
-  const teken = tsb > 0 ? "+" : tsb < 0 ? "−" : "";
+  const [x, y] = punt(totaal);
   return (
-    <Tegel kleur="rood" titel="Vorm" rechts={vormNaam(tsb)} onClick={onClick}
-      label={`Vorm ${Math.round(tsb)}, ${vormNaam(tsb)}: open de belasting`}>
+    <Tegel kleur="rood" titel="Vorm" rechts={vormNaam(totaal)} onClick={onClick}
+      label={`Vorm ${Math.round(totaal)}, ${vormNaam(totaal)}: open de belasting`}>
       <span className="tc-vorm">
         <span>
-          <span className="tc-tile-groot">{teken}{Math.abs(Math.round(tsb))}</span>
-          <span className="tc-tile-tekst">fitheid min vermoeidheid</span>
+          <span className="tc-tile-groot">{metTeken(totaal)}</span>
+          <span className="tc-tile-tekst">training {metTeken(training)}{herstel && `, herstel ${metTeken(herstel.punten)}`}</span>
         </span>
         <span className="tc-vorm-meter">
           <svg viewBox="0 0 100 56" aria-hidden="true">
@@ -271,6 +280,7 @@ function Vorm({ reeks, rust, onClick }) {
         <span><strong>{Math.round(atl)}</strong>vermoeid</span>
         <span><strong>{rust ?? "–"}</strong>{rust === 1 ? "dag" : "dagen"} rust</span>
       </span>
+      <span className="tc-tile-tekst">{herstelTekst(herstel)}</span>
     </Tegel>
   );
 }
@@ -319,7 +329,7 @@ function Belasting({ reeks }) {
       </div>
       <p className="tc-tile-tekst">
         {gekozen
-          ? `${dagNaam(gekozen.date, { weekday: "short", day: "numeric", month: "short" })}: ${gekozen.tss} punten, gemiddeld ${Math.round(gekozen.gemiddeld)} per dag.`
+          ? `${dagNaam(gekozen.date, { weekday: "short", day: "numeric", month: "short" })}: ${gekozen.tss} punten${gekozen.kracht ? ` (${gekozen.kracht} kracht)` : ""}, gemiddeld ${Math.round(gekozen.gemiddeld)} per dag.`
           : `Laatste 7 dagen ${tel(-7)} punten, de 7 dagen ervoor ${tel(-14, -7)}.`}
       </p>
     </Tegel>
