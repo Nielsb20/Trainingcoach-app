@@ -143,9 +143,9 @@ describe("De startpagina", () => {
     fireEvent.click(screen.getByRole("button", { name: /Laatste training, Fietsen/ }));
     expect(fn.onOpenSession).toHaveBeenCalledWith("z");
     vi.spyOn(api, "syncStrava").mockResolvedValue({ imported: 2, failed: 0 });
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Strava verversen" })); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Verversen" })); });
     expect(fn.onStravaImported).toHaveBeenCalled();
-    expect(screen.getByText(/2 nieuw/)).toBeInTheDocument();
+    expect(screen.getByText(/2 nieuwe trainingen/)).toBeInTheDocument();
   });
 
   it("toont en opent een krachttraining als dat de laatste was", async () => {
@@ -197,15 +197,19 @@ describe("De startpagina", () => {
     expect(fn.onNavigate).toHaveBeenCalledWith("voortgang", "herstel");
   });
 
-  it("ververst Garmin als het script langskomt", async () => {
+  it("ververst Strava en Garmin met één knop", async () => {
     const status = { actief: true, bezig: false, wacht: false, klaarAt: 1, gelukt: true, melding: "" };
     vi.spyOn(api, "getGarmin").mockResolvedValue(status);
-    vi.spyOn(api, "haalGarminOp").mockResolvedValue({ ...status, wacht: true });
+    const garmin = vi.spyOn(api, "haalGarminOp").mockResolvedValue({ ...status, wacht: true });
+    const strava = vi.spyOn(api, "syncStrava").mockResolvedValue({ imported: 1, failed: 0 });
+    strava.mockClear();
     await toon();
-    expect(screen.queryByText(/Bijgewerkt uit Garmin/)).toBeNull();
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Garmin verversen" })); });
-    expect(screen.getByRole("button", { name: "Garmin verversen" })).toBeDisabled();
-    expect(screen.getByText(/begint binnen een minuut/)).toBeInTheDocument();
+    expect(screen.queryByText(/bijgewerkt/)).toBeNull();
+    const knop = screen.getByRole("button", { name: "Verversen" });
+    await act(async () => { fireEvent.click(knop); });
+    expect(screen.getByText(/1 nieuwe training\. Garmin begint binnen een minuut/)).toBeInTheDocument();
+    await act(async () => { fireEvent.click(knop); });
+    expect([strava.mock.calls.length, garmin.mock.calls.length]).toEqual([2, 1]);
   });
 
   it("telt trainingen per sport over de gekozen periode en onthoudt die", async () => {

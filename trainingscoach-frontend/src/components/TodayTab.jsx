@@ -197,8 +197,7 @@ function Kop({
         </button>
       )}
       <div className="tc-dash-verversen">
-        <StravaVerversen onImported={onStravaImported} />
-        <GarminVerversen onOpgehaald={onOpgehaald} />
+        <Verversen onImported={onStravaImported} onOpgehaald={onOpgehaald} />
       </div>
     </header>
   );
@@ -210,57 +209,52 @@ function ritZonderRpe(cardioLogs, vandaag) {
   return laatste && laatste.date >= plusDagen(vandaag, -1) && laatste.rpe == null ? laatste : null;
 }
 
-function StravaVerversen({ onImported }) {
+const klok = (ms) => new Date(ms).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" });
+
+/**
+ * Eén knop voor alles van buiten. Je trainingen komen via Strava en je nacht en
+ * krachthartslag via Garmin; welke van de twee je nodig hebt hoef je niet te weten.
+ * Garmin doet alleen mee als het script op de server langskomt.
+ */
+function Verversen({ onImported, onOpgehaald }) {
   const [gekoppeld, setGekoppeld] = useState(false);
   const [bezig, setBezig] = useState(false);
-  const [melding, setMelding] = useState("");
+  const [strava, setStrava] = useState("");
+  const [geklikt, setGeklikt] = useState(false);
+  const { status, loopt, fout, haalOp } = useGarmin(onOpgehaald);
   useEffect(() => { api.getStravaStatus().then((s) => setGekoppeld(s.connected), () => {}); }, []);
 
-  async function ververs() {
+  async function haalStrava() {
     setBezig(true);
-    setMelding("");
+    setStrava("Trainingen ophalen uit Strava…");
     try {
       const r = await api.syncStrava(20);
       await onImported();
-      const tijd = new Date().toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" });
-      setMelding(`Bijgewerkt uit Strava om ${tijd}: ${r.imported === 0 ? "niets nieuws" : `${r.imported} nieuw`}${r.failed ? `, ${r.failed} mislukt` : ""}`);
+      const nieuw = r.imported === 0 ? "geen nieuwe trainingen" : `${r.imported} nieuwe training${r.imported === 1 ? "" : "en"}`;
+      setStrava(`Strava om ${klok(Date.now())}: ${nieuw}${r.failed ? `, ${r.failed} mislukt` : ""}.`);
     } catch (err) {
-      setMelding(`Verversen mislukt: ${err.message}`);
+      setStrava(`Strava verversen mislukt: ${err.message}`);
     }
     setBezig(false);
   }
 
-  if (!gekoppeld) return null;
-  return (
-    <>
-      <button className="tc-dash-knop" onClick={ververs} disabled={bezig}>
-        <RefreshCw size={15} className={bezig ? "spin" : ""} /> Strava verversen
-      </button>
-      <span role="status">{melding}</span>
-    </>
-  );
-}
-
-/** Alleen als het Garmin-script op de server langskomt; anders doet de knop niets. */
-function GarminVerversen({ onOpgehaald }) {
-  const { status, loopt, fout, haalOp } = useGarmin(onOpgehaald);
-  const [geklikt, setGeklikt] = useState(false);
-
-  if (!status?.actief) return null;
-  let melding = fout && `Garmin verversen mislukt: ${fout}`;
-  if (!melding && geklikt) {
-    if (loopt) melding = status.bezig ? "Garmin wordt opgehaald…" : "Garmin begint binnen een minuut.";
-    else if (status.gelukt) {
-      const tijd = new Date(status.klaarAt).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" });
-      melding = `Bijgewerkt uit Garmin om ${tijd}.`;
-    } else melding = `Garmin verversen mislukt: ${status.melding}`;
+  if (!gekoppeld && !status?.actief) return null;
+  let garmin = fout && `Garmin verversen mislukt: ${fout}`;
+  if (!garmin && geklikt && status?.actief) {
+    if (loopt) garmin = status.bezig ? "Slaap en hartslag ophalen uit Garmin…" : "Garmin begint binnen een minuut.";
+    else garmin = status.gelukt ? `Garmin om ${klok(status.klaarAt)}: slaap en hartslag bijgewerkt.` : `Garmin verversen mislukt: ${status.melding}`;
   }
+  // Garmin doet er een minuut over; ondertussen mag je Strava gewoon nog eens proberen.
+  const dicht = bezig || (loopt && !gekoppeld);
   return (
     <>
-      <button className="tc-dash-knop" onClick={() => { haalOp(); setGeklikt(true); }} disabled={loopt}>
-        <RefreshCw size={15} className={loopt ? "spin" : ""} /> Garmin verversen
+      <button className="tc-dash-knop" disabled={dicht} onClick={() => {
+        if (gekoppeld) haalStrava();
+        if (status?.actief && !loopt) { haalOp(); setGeklikt(true); }
+      }}>
+        <RefreshCw size={15} className={bezig || loopt ? "spin" : ""} /> Verversen
       </button>
-      <span role="status">{melding}</span>
+      <span role="status">{strava}{strava && garmin ? " " : ""}{garmin}</span>
     </>
   );
 }
