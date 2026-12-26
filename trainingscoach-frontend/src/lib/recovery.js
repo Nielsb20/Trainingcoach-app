@@ -23,7 +23,6 @@ function spreiding(v) {
   const m = gemiddelde(v);
   return Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / (v.length - 1));
 }
-const afgerond = (n, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
 
 /** 437 -> "7u17" */
 export const minutenAlsDuur = (min) =>
@@ -71,12 +70,14 @@ const METRIEKEN = [
     },
   },
   {
-    id: "bodybattery",
-    veld: () => "bodyBatteryMax",
-    label: () => "Body battery",
-    eenheid: "max",
+    id: "score",
+    veld: () => "sleepScore",
+    label: () => "Slaapscore",
+    eenheid: "",
     richting: "lager",
-    signaal: ({ laatste, basis, sd }) => sd > 0 && laatste < basis - 1.5 * sd,
+    hoogste: 100,
+    // Garmin maakt hem uit duur, hartslag en HRV; die waarschuwen hierboven al.
+    signaal: () => false,
     verschil: verschilMetNormaal,
   },
 ];
@@ -118,10 +119,9 @@ export function herstelOverzicht(logs) {
       waarde: toon(laatste),
       verschil: m.verschil(ctx),
       afwijkend: m.signaal(ctx),
-      basis: afgerond(basis),
       band: [basis - marge, basis + marge],
       normaal: toon(basis),
-      bereik: `${toon(basis - marge)} tot ${toon(basis + marge)}`,
+      bereik: `${toon(basis - marge)} tot ${toon(Math.min(basis + marge, m.hoogste ?? Infinity))}`,
       reeks: metWaarde.slice(-30).map((l) => l[veld]),
     });
   }
@@ -138,23 +138,18 @@ const FASEN = [["deepSleepMin", "diep"], ["lightSleepMin", "licht"], ["remSleepM
 
 /**
  * De laatste nacht naast je gewone nacht.
- * `normaal` en `scoreNormaal` zijn je gemiddelde over de vier weken ervoor, of null bij te weinig nachten.
- * @returns {{datum, minuten, score, normaal, scoreNormaal, fasen: Array}|null}
+ * `normaal` is je gemiddelde over de vier weken ervoor, of null bij te weinig nachten.
+ * @returns {{datum, minuten, normaal, fasen: Array}|null}
  */
 export function slaapOverzicht(logs) {
   const nachten = (logs || []).filter((l) => l.sleepMinutes).sort((a, b) => (a.date > b.date ? 1 : -1));
   const laatste = nachten.at(-1);
   if (!laatste) return null;
-  const gewoon = (veld) => {
-    const reeks = nachten.slice(-(BASIS_DAGEN + 1), -1).map((l) => l[veld]).filter((v) => v != null);
-    return reeks.length >= MIN_BASIS ? Math.round(gemiddelde(reeks)) : null;
-  };
+  const basis = nachten.slice(-(BASIS_DAGEN + 1), -1).map((l) => l.sleepMinutes);
   return {
     datum: laatste.date,
     minuten: laatste.sleepMinutes,
-    score: laatste.sleepScore ?? null,
-    normaal: gewoon("sleepMinutes"),
-    scoreNormaal: gewoon("sleepScore"),
+    normaal: basis.length >= MIN_BASIS ? Math.round(gemiddelde(basis)) : null,
     fasen: laatste.deepSleepMin != null || laatste.remSleepMin != null
       ? FASEN.map(([veld, naam]) => ({ naam, minuten: laatste[veld] || 0 })).filter((f) => f.minuten) : [],
   };
