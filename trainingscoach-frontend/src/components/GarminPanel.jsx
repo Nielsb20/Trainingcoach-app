@@ -13,7 +13,7 @@ export default function GarminPanel({ onOpgehaald }) {
 
   if (!status) return null;
   return (
-    <CollapsibleCard id="schema-garmin" title="Garmin ophalen"
+    <CollapsibleCard id="cardio-garmin" title="Garmin ophalen"
       subtitle={status.actief ? "ook een kwartier na elke krachttraining" : "nog één stap op de server nodig"}>
       {status.actief ? (
         <>
@@ -24,7 +24,8 @@ export default function GarminPanel({ onOpgehaald }) {
             </button>
           </div>
           <p className="tc-import-help">
-            Laat je band eerst synchroniseren met Garmin Connect. Het ophalen begint meestal binnen een minuut.
+            Haalt je slaap, herstel en de hartslag van je krachttrainingen op; ritten komen via Strava binnen. Laat je
+            band eerst synchroniseren met Garmin Connect. Het ophalen begint meestal binnen een minuut.
           </p>
         </>
       ) : (

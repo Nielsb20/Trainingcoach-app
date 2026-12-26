@@ -380,7 +380,7 @@ Automatisch elke ochtend, via `crontab -e`:
 0 9 * * * cd ~/Trainingcoach-app/trainingscoach-server && npm run garmin -- --days 3 >> ~/garmin-fetch.log 2>&1
 ```
 
-En om ook een kwartier na een krachttraining op te halen, en met de knop in Instellingen, een
+En om ook een kwartier na een krachttraining op te halen, en met de knop bij Loggen > Cardio, een
 tweede regel eronder:
 
 ```

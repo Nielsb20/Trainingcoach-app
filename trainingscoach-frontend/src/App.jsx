@@ -451,6 +451,7 @@ export default function App() {
                 addCardioLogsBulk={addCardioLogsBulk}
                 weightLogs={weightLogs}
                 onStravaImported={refreshCardioLogs}
+                onOpgehaald={loadAll}
               />
             )}
           </>
@@ -498,7 +499,7 @@ export default function App() {
             </div>
             <div className="tc-embedded">
               {settingsPage === "schema" && (
-                <SchemaTab schema={schema} setSchema={setSchema} onRestored={laadNieuwSchema} onOpgehaald={loadAll} goToCoach={() => setTab("coach")} />
+                <SchemaTab schema={schema} setSchema={setSchema} onRestored={laadNieuwSchema} goToCoach={() => setTab("coach")} />
               )}
               {settingsPage === "evenementen" && (
                 <EventsTab events={events} addEvent={addEvent} updateEvent={updateEvent} deleteEvent={deleteEvent} />

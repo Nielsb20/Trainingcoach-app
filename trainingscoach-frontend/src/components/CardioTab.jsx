@@ -4,6 +4,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { UploadCloud, Check, X, Loader2 } from "lucide-react";
 import TimeOfDayPicker from "./shared/TimeOfDayPicker";
 import CollapsibleCard from "./shared/CollapsibleCard";
+import GarminPanel from "./GarminPanel";
 import StravaPanel from "./StravaPanel";
 import { CARDIO_TYPES, TIME_OF_DAY } from "../lib/constants";
 import { todayStr, formatDateNL, getWeightAtDate, subTypesFor, surfacesFor } from "../lib/calculations";
@@ -11,7 +12,7 @@ import { uid, defaultTimeOfDay, timeOfDayLabel } from "../lib/uiHelpers";
 import { mapActivitiesCsv, guessCardioType } from "../lib/csvImport";
 import { parseGpxToSession, readGpxFileAsText } from "../lib/gpxParser";
 
-export default function CardioTab({ cardioLogs, addCardioLog, addCardioLogsBulk, weightLogs, onStravaImported }) {
+export default function CardioTab({ cardioLogs, addCardioLog, addCardioLogsBulk, weightLogs, onStravaImported, onOpgehaald }) {
   // Komen ritten op dit moment vanzelf binnen? Dat bepaalt of het handmatige
   // formulier hieronder standaard openstaat.
   //
@@ -208,6 +209,8 @@ export default function CardioTab({ cardioLogs, addCardioLog, addCardioLogsBulk,
           geen instelling maar de manier waarop je sessies binnenkomen, dus het
           hoort hier, naast de andere manieren om cardio toe te voegen. */}
       <StravaPanel onImported={onStravaImported} />
+      {/* Om dezelfde reden staat Garmin hier en niet bij Instellingen. */}
+      <GarminPanel onOpgehaald={onOpgehaald} />
 
       <CollapsibleCard
         id="cardio-csv"
