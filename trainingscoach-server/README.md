@@ -539,6 +539,14 @@ niet mee.
 je hartslag, gerekend vanaf je rusthartslag. Een uur op je drempel is 100 punten,
 een uur rustig wandelen ongeveer 25. Zonder hartslag telt zo'n training niet mee.
 
+**Niet te snel opbouwen.** Een voorstel wordt omgerekend naar punten
+(`lib/planBelasting.js`). Komt een periode van zeven dagen boven wat je gewend
+bent plus 30% (en minstens 100 punten), dan moet de coach het lichter maken.
+
+**Geschatte FTP** komt alleen uit een rit waarin je hartslag lang genoeg op
+drempelniveau zat, of als je meer leverde dan je ingevulde FTP
+(`lib/vermogen.js`). Uit rustige ritten volgt geen schatting.
+
 **Vorm is training plus herstel.** Bij fitheid min vermoeidheid (TSB) komt wat je
 slaap, nachthartslag en HRV eraan veranderen ten opzichte van je eigen normaal
 van vier weken: van -20 tot +5 punten. Startpagina, coach, signalen en het
@@ -668,8 +676,8 @@ uit.
 **De signalen** (allemaal gemeten tegen je eigen basislijn, niet tegen absolute
 waarden):
 
-- Vorm onder -25 (training en herstel samen) — flink opgebouwde vermoeidheid
-- TSB tien dagen boven +20 — ruimte om op te bouwen
+- Vorm te laag voor je fitheid (training en herstel samen; grens tussen -15 en -25) — flink opgebouwde vermoeidheid
+- Tien dagen erg uitgerust voor je fitheid (grens tussen +4 en +20) — ruimte om op te bouwen
 - Rusthartslag twee dagen op rij minstens 5 slagen boven je basislijn
 - HRV twee dagen op rij onder 90% van je basislijn
 - Drie nachten op rij minstens 45 minuten korter geslapen dan normaal

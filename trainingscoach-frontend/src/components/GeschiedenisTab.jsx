@@ -16,7 +16,7 @@ import { AS, kleurVan, KLEUR, RASTER, TOOLTIP } from "../lib/kleuren";
 
 const ONDERTITEL = {
   kracht: "per oefening", cardio: "al je sessies", belasting: "fitness en vermoeidheid",
-  analyse: "zones en vermogen", gewicht: "je lichaam", herstel: "slaap en hartslag",
+  analyse: "wat je kunt", gewicht: "je lichaam", herstel: "slaap en hartslag",
 };
 
 const korteDatum = (d) => new Date(d + "T00:00:00").toLocaleDateString("nl-NL", { day: "numeric", month: "short" });
@@ -142,7 +142,7 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
         <button className={"tc-subtab" + (sub === "kracht" ? " active-strength" : "")} onClick={() => setSub("kracht")}>Kracht</button>
         <button className={"tc-subtab" + (sub === "cardio" ? " active-cardio" : "")} onClick={() => setSub("cardio")}>Cardio</button>
         <button className={"tc-subtab" + (sub === "belasting" ? " active-event" : "")} onClick={() => setSub("belasting")}>Belasting</button>
-        <button className={"tc-subtab" + (sub === "analyse" ? " active-cardio" : "")} onClick={() => setSub("analyse")}>Analyse</button>
+        <button className={"tc-subtab" + (sub === "analyse" ? " active-cardio" : "")} onClick={() => setSub("analyse")}>Zones en FTP</button>
         <button className={"tc-subtab" + (sub === "gewicht" ? " active-event" : "")} onClick={() => setSub("gewicht")}>Gewicht</button>
         <button className={"tc-subtab" + (sub === "herstel" ? " active-cardio" : "")} onClick={() => setSub("herstel")}>Herstel</button>
       </div>

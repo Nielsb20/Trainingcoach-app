@@ -1,0 +1,87 @@
+"use strict";
+
+/**
+ * vermogen.js — wat je ritten over je FTP en je duurvermogen zeggen.
+ *
+ * Gedeeld door het scherm Zones en FTP en door de coach, zodat die twee
+ * dezelfde cijfers zien.
+ */
+const { db } = require("../db/db");
+const calc = require("./calculations");
+
+const profielVan = () => db.prepare("SELECT * FROM profile WHERE id = 1").get() || {};
+const terug = (dagen) => {
+  const d = new Date(calc.todayStr() + "T00:00:00");
+  d.setDate(d.getDate() - dagen);
+  return calc.toDateStr(d);
+};
+const lees = (json) => (json ? JSON.parse(json) : null);
+
+/**
+ * Je FTP uit ritten van de laatste `dagen` dagen, of null.
+ *
+ * De bekende rekenregel (95% van je beste 20 minuten) geldt alleen voor een
+ * inspanning die je voluit deed. Uit rustige ritten kwam er zo 127 W uit bij
+ * iemand met een FTP van 211. Daarom telt een rit alleen als je hartslag er
+ * lang genoeg op drempelniveau zat, of als er meer uitkomt dan je hebt
+ * ingevuld: dat vermogen heb je dan gewoon geleverd.
+ */
+function ftpSchatting(dagen = 90) {
+  const profiel = profielVan();
+  const zones = profiel.max_hr ? calc.computeHrZones(profiel.max_hr, profiel.resting_hr) : null;
+  const ritten = db
+    .prepare("SELECT date, type, sub_type, power_curve_json, hr_histogram_json FROM cardio_logs WHERE power_curve_json IS NOT NULL AND date >= ?")
+    .all(terug(dagen))
+    .filter((r) => r.sub_type !== "ebike" && calc.baseSportOf(r.type) === "Fietsen");
+  let beste = null;
+  for (const r of ritten) {
+    const hist = lees(r.hr_histogram_json);
+    const secOpDrempel = hist && zones
+      ? Object.entries(hist).reduce((s, [bpm, sec]) => s + (Number(bpm) >= zones[3].vanBpm ? sec : 0), 0)
+      : 0;
+    for (const k of calc.ftpCandidates(lees(r.power_curve_json))) {
+      const voluit = secOpDrempel >= k.duurSec * 0.6;
+      if (!voluit && !(profiel.ftp && k.ftp > profiel.ftp)) continue;
+      if (!beste || k.ftp > beste.ftp) beste = { ftp: k.ftp, basis: k.basis, datum: r.date };
+    }
+  }
+  return beste;
+}
+
+/** Vermogen per hartslag boven rust: hetzelfde vermogen met een lagere hartslag is een hogere waarde. */
+function efficientie(van, tot, rust) {
+  const w = db
+    .prepare("SELECT type, sub_type, duration_min, avg_hr, avg_power, weighted_avg_power FROM cardio_logs WHERE date > ? AND date <= ? AND avg_hr > 0 AND avg_power > 0 AND duration_min >= 30")
+    .all(van, tot)
+    .filter((r) => r.sub_type !== "ebike" && calc.baseSportOf(r.type) === "Fietsen" && r.avg_hr - rust > 20)
+    .map((r) => (r.weighted_avg_power || r.avg_power) / (r.avg_hr - rust));
+  return w.length >= 2 ? { ritten: w.length, waarde: Math.round((w.reduce((a, b) => a + b, 0) / w.length) * 100) / 100 } : null;
+}
+
+/** Alles over vermogen wat de coach nodig heeft om watts te kunnen noemen. */
+function vermogenVoorCoach() {
+  const profiel = profielVan();
+  const rijen = db.prepare("SELECT date, power_curve_json FROM cardio_logs WHERE power_curve_json IS NOT NULL").all();
+  if (!profiel.ftp && !rijen.length) return null;
+  const curve = (r) => calc.mergePowerCurves(r.map((x) => lees(x.power_curve_json))) || {};
+  const ooit = curve(rijen);
+  const recent = curve(rijen.filter((r) => r.date >= terug(90)));
+  const gewicht = db.prepare("SELECT weight_kg FROM weight_logs ORDER BY date DESC LIMIT 1").get()?.weight_kg;
+  const rust = profiel.resting_hr || 0;
+  const nu = efficientie(terug(28), calc.todayStr(), rust);
+  const eerder = efficientie(terug(84), terug(28), rust);
+  return {
+    ftpWatt: profiel.ftp ?? null,
+    ftpWattPerKg: calc.computeWattsPerKg(profiel.ftp, gewicht),
+    vermogenszonesWatt: profiel.ftp
+      ? calc.computePowerZones(profiel.ftp).map((z) => ({ zone: z.zone, naam: z.naam, van: z.vanW, tot: z.totW }))
+      : null,
+    ftpUitZwareInspanning: ftpSchatting(),
+    besteVermogens: [60, 300, 1200, 3600]
+      .filter((d) => ooit[d])
+      .map((d) => ({ minuten: d / 60, laatste90Dagen: recent[d] ?? null, ooit: ooit[d] })),
+    wattPerHartslagBovenRust: nu && eerder ? { laatste4Weken: nu, de8WekenErvoor: eerder } : null,
+  };
+}
+
+module.exports = { ftpSchatting, vermogenVoorCoach };

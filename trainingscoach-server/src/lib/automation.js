@@ -21,8 +21,17 @@ const calc = require("./calculations");
 const DEFAULTS = {
   // Training Stress Balance. Sustained deep negatives mean accumulated fatigue;
   // a long stretch of high positives usually means the plan has gone too easy.
+  //
+  // De grenzen schalen mee met je fitheid. Bij een fitheid van 20 kan je vorm
+  // nooit boven +20 komen, dus een vaste grens van +20 ging nooit af, ook niet
+  // na vijf weken niets doen. Hetzelfde aan de andere kant: drie keer zoveel
+  // trainen als je gewend bent bleef boven de -25.
   tsbOverreachingBelow: -25,
+  overreachingShareOfCtl: 0.65,
+  overreachingAtLeast: -15,
   tsbDetrainingAbove: 20,
+  detrainingShareOfCtl: 0.4,
+  detrainingAtLeast: 4,
   tsbDetrainingDays: 10,
 
   // Recovery markers are judged against the athlete's own baseline, never
@@ -79,13 +88,14 @@ function detectSignals({ loadSeries, vorm = null, wellness = [], plans = [], eve
     const current = loadSeries[loadSeries.length - 1];
 
     const stand = vorm ? vorm.totaal : current.tsb;
-    if (stand <= t.tsbOverreachingBelow) {
+    const ondergrens = Math.max(t.tsbOverreachingBelow, Math.min(t.overreachingAtLeast, -t.overreachingShareOfCtl * current.ctl));
+    if (stand <= ondergrens) {
       signals.push({
         code: "tsb_laag",
         severity: "hoog",
         reason: vorm?.herstel?.punten < 0
           ? `Je vorm is ${stand}: ${vorm.training} door training en ${vorm.herstel.punten} door slaap en herstel.`
-          : `Je vorm is ${stand} — dat wijst op flink opgebouwde vermoeidheid.`,
+          : `Je vorm is ${stand} — dat is flink vermoeid voor wat je gewend bent.`,
       });
     }
 
@@ -94,12 +104,12 @@ function detectSignals({ loadSeries, vorm = null, wellness = [], plans = [], eve
     const recent = loadSeries.slice(-t.tsbDetrainingDays);
     if (
       recent.length === t.tsbDetrainingDays &&
-      recent.every((d) => d.tsb >= t.tsbDetrainingAbove)
+      recent.every((d) => d.tsb >= Math.min(t.tsbDetrainingAbove, Math.max(t.detrainingAtLeast, t.detrainingShareOfCtl * d.ctl)))
     ) {
       signals.push({
         code: "tsb_hoog",
         severity: "gemiddeld",
-        reason: `TSB ligt al ${t.tsbDetrainingDays} dagen boven +${t.tsbDetrainingAbove} — je bent uitgerust, er is ruimte om op te bouwen.`,
+        reason: `Je bent al ${t.tsbDetrainingDays} dagen erg uitgerust (vorm door training +${current.tsb}) en je fitheid zakt. Er is ruimte om rustig op te bouwen.`,
       });
     }
   }

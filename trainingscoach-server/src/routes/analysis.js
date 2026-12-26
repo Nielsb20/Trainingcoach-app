@@ -9,6 +9,7 @@
 
 const express = require("express");
 const { db } = require("../db/db");
+const { ftpSchatting } = require("../lib/vermogen");
 const calc = require("../lib/calculations");
 
 const router = express.Router();
@@ -150,7 +151,7 @@ router.get("/power-curve", (req, res) => {
       recent: recent?.[d] ?? null,
       altijdWattPerKg: weightKg && allTime[d] ? Math.round((allTime[d] / weightKg) * 100) / 100 : null,
     })),
-    ftpSchatting: calc.estimateFtpFromCurve(recent || allTime),
+    ftpSchatting: ftpSchatting(days),
     ingevuldeFtp: profile.ftp,
   });
 });

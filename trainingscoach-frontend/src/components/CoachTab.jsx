@@ -18,7 +18,11 @@ export default function CoachTab({ schema, workoutLogs, cardioLogs, events, weig
   const upcomingEvents = (events || []).filter((e) => daysUntil(e.date) >= 0).sort((a, b) => (a.date > b.date ? 1 : -1)).slice(0, 5);
   const cardioSchedule = schema.cardioDays || [];
   const cardioHistorySummary = useMemo(() => computeCardioHistorySummary(cardioLogs), [cardioLogs]);
-  const strengthHistorySummary = useMemo(() => computeStrengthHistorySummary(workoutLogs), [workoutLogs]);
+  const strengthHistorySummary = useMemo(() => {
+    const laatste = [...(weightLogs || [])].sort((a, b) => (a.date > b.date ? 1 : -1)).at(-1);
+    return computeStrengthHistorySummary(workoutLogs, laatste?.weight_kg ?? null);
+  }, [workoutLogs, weightLogs]);
+  const krachtVoortgang = (strengthHistorySummary?.voortgangPerOefening || []).filter((p) => p.verschilProcent !== null);
   // The coach is handed sRPE for the last two weeks; show the same thing here,
   // including when it's missing — "geen RPE ingevuld" tells you why the coach
   // stays silent about strength load far better than an absent line does.
@@ -125,9 +129,9 @@ export default function CoachTab({ schema, workoutLogs, cardioLogs, events, weig
                 <span className="tc-hint-badge tc-badge-strength">
                   {strengthHistorySummary.totaalAantalSessiesOoit} sessies · {strengthHistorySummary.periode}
                 </span>
-                {strengthHistorySummary.voortgangPerOefeningSindsEersteLog.length > 0 && (
+                {krachtVoortgang.length > 0 && (
                   <p className="tc-history-detail">
-                    voortgang: {strengthHistorySummary.voortgangPerOefeningSindsEersteLog.map((p) => `${p.oefening} ${komma(p.eersteLog)} naar ${komma(p.laatsteLog)} kg`).join(" · ")}
+                    laatste 4 weken naast de 8 weken ervoor: {krachtVoortgang.map((p) => `${p.oefening} ${p.verschilProcent > 0 ? "+" : ""}${p.verschilProcent}%`).join(" · ")}
                   </p>
                 )}
                 {strengthLoad && (

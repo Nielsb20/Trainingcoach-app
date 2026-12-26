@@ -21,7 +21,7 @@ function formatMinutes(min) {
 /**
  * Zone distribution and power curve.
  *
- * Rendered inside the Geschiedenis tab as its "Analyse" subtab, hence
+ * Rendered inside the Geschiedenis tab as its "Zones en FTP" subtab, hence
  * `embedded`: there it sits under that tab's own title and a second <h1>
  * would just repeat the tab name back at you.
  */
@@ -29,7 +29,7 @@ export default function AnalyseTab({ embedded = false }) {
   const [sub, setSub] = useState("zones");
   return (
     <div>
-      {!embedded && <h1 className="tc-title">Analyse</h1>}
+      {!embedded && <h1 className="tc-title">Zones en FTP</h1>}
       <div className="tc-subtabs">
         <button className={"tc-subtab" + (sub === "zones" ? " active-cardio" : "")} onClick={() => setSub("zones")}>
           Zoneverdeling
@@ -160,9 +160,9 @@ function PowerCurve() {
       </p>
 
       <CijferTegels tegels={[
-        data.ftpSchatting && {
-          kleur: "paars", titel: "Geschatte FTP", waarde: data.ftpSchatting.ftp, eenheid: "W", tekst: data.ftpSchatting.basis,
-        },
+        data.ftpSchatting
+          ? { kleur: "paars", titel: "Geschatte FTP", waarde: data.ftpSchatting.ftp, eenheid: "W", tekst: data.ftpSchatting.basis }
+          : { kleur: "paars", titel: "Geschatte FTP", waarde: "–", tekst: `geen zware inspanning in ${data.dagenRecent} dagen` },
         data.ingevuldeFtp && { kleur: "oranje", titel: "Ingevulde FTP", waarde: data.ingevuldeFtp, eenheid: "W" },
         { kleur: "teal", titel: "Sessies met vermogen", waarde: data.sessies },
       ]} />
@@ -173,6 +173,13 @@ function PowerCurve() {
           ({data.ftpSchatting.ftp} W). Overweeg de waarde bij Instellingen → Schema en profiel bij te werken —
           die voedt ook je vermogenszones en de TSS-berekening.
         </div>
+      )}
+
+      {!data.ftpSchatting && (
+        <p className="tc-import-help">
+          Je FTP is alleen te schatten uit een rit waarin je minstens 8 minuten echt diep ging, met je hartslag op
+          drempelniveau. Uit rustige ritten komt altijd een te laag getal. Tot die tijd geldt wat je zelf hebt ingevuld.
+        </p>
       )}
 
       <div className="tc-duo">

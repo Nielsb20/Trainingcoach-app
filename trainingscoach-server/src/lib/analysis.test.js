@@ -61,14 +61,12 @@ console.log("\ncomputePowerCurve");
   console.log("  ok  pieken correct gevonden per tijdsduur");
 }
 
-console.log("\nestimateFtpFromCurve");
+console.log("\nftpCandidates");
 {
-  assert.strictEqual(calc.estimateFtpFromCurve({ 1200: 300 }).ftp, 285, "95% van 300 = 285");
-  console.log("  ok  20-min basis -> FTP", calc.estimateFtpFromCurve({ 1200: 300 }).ftp, "W");
-  assert.strictEqual(calc.estimateFtpFromCurve({ 3600: 260, 1200: 300 }).ftp, 260, "echte 60min wint");
-  console.log("  ok  gemeten 60 minuten krijgt voorrang boven schatting");
-  assert.strictEqual(calc.estimateFtpFromCurve(null), null);
-  console.log("  ok  geen data -> null (geen verzonnen getal)");
+  assert.deepStrictEqual(calc.ftpCandidates({ 1200: 300 }).map((k) => [k.ftp, k.duurSec]), [[285, 1200]]);
+  assert.deepStrictEqual(calc.ftpCandidates({ 3600: 260, 1200: 300, 480: 320 }).map((k) => k.ftp), [260, 285, 288]);
+  assert.deepStrictEqual(calc.ftpCandidates(null), []);
+  console.log("  ok  elke duur met zijn eigen rekenregel");
 }
 
 console.log("\nmergePowerCurves");
