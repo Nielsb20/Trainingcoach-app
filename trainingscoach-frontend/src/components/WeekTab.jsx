@@ -8,6 +8,7 @@ import { pauzeTekst } from "./shared/PauzePaneel";
 import { komma, metTeken } from "../lib/uiHelpers";
 import { duur, krachtNaam } from "../lib/dashboard";
 import { formatDateNL, toDateStr, todayStr } from "../lib/calculations";
+import Uitleg from "./shared/Uitleg";
 
 const STATUS = {
   gedaan: ["gedaan", Check], overgeslagen: ["niet gedaan", X], gepland: ["staat nog open", Clock],
@@ -119,6 +120,7 @@ export default function WeekTab({ onOpenSession, onOpenKracht, onPlanning }) {
               ? <ul className="tc-weeklijst">{opbrengst.map((zin) => <li key={zin}>{zin}</li>)}</ul>
               : <p className="tc-import-help">Nog te weinig gegevens om iets te vergelijken.</p>}
           </section>
+          <Uitleg begrippen={["fitheid", "maximum", "normaal", "extra", "rpe"]} />
           <CoachOordeel key={week.van} bewaard={week.oordeel} vraag={(force) => api.getWeekOordeel(week.van, force)}
             uitleg={week.lopend
               ? "De week loopt nog. De coach kijkt naar wat er al is, en zegt wat er volgende week anders moet."

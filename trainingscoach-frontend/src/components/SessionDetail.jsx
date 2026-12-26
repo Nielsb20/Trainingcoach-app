@@ -11,6 +11,7 @@ import Stat from "./shared/Stat";
 import { komma } from "../lib/uiHelpers";
 import { AS, KLEUR, RASTER, TOOLTIP } from "../lib/kleuren";
 import { formatDateNL, subTypesFor, surfacesFor } from "../lib/calculations";
+import Uitleg from "./shared/Uitleg";
 
 
 const formatDuration = (min) => {
@@ -182,7 +183,7 @@ export default function SessionDetail({ sessionId, onClose, onRpe }) {
           <Stat label="Hartslag" value={sessie.avg_hr ? `${sessie.avg_hr}/${sessie.max_hr || "–"}` : "–"} unit="bpm" />
           <Stat label="Vermogen" value={sessie.avg_power ? `${sessie.avg_power}` : "–"} unit={sessie.weighted_avg_power ? `W · NP ${sessie.weighted_avg_power}` : "W"} />
           <Stat label="W/kg" value={berekend.wattPerKg ?? "–"} unit={berekend.gewichtKg ? `bij ${berekend.gewichtKg} kg` : ""} />
-          <Stat label="TSS" value={berekend.tss ?? "–"} unit={berekend.intensiteitsfactor ? `IF ${berekend.intensiteitsfactor}` : ""} />
+          <Stat label="Belasting" value={berekend.tss ?? "–"} unit={berekend.intensiteitsfactor ? `punten · IF ${komma(berekend.intensiteitsfactor)}` : "punten"} />
           <Stat label="Hoogte" value={sessie.elevation_gain_m ? `↑${sessie.elevation_gain_m} m` : "–"} />
         </div>
 
@@ -355,6 +356,8 @@ export default function SessionDetail({ sessionId, onClose, onRpe }) {
             </div>
           </>
         )}
+
+        <Uitleg begrippen={["belasting", "intensiteit", "np", "wattPerKg", "hartslagzones", "besteVermogen", "klimmen", "rpe"]} />
 
         <CoachOordeel key={sessie.id} bewaard={data.feedback} vraag={(force) => api.getSessionFeedback(sessionId, force)}
           uitleg="Vraag de coach om deze sessie te beoordelen. Hij kijkt naar het verloop, de zones en je eerdere sessies van vergelijkbare afstand — met de hoogtemeters erbij, zodat een tragere tijd op een zwaarder parcours niet als vormverlies leest." />

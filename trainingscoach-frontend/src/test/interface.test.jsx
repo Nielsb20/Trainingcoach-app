@@ -765,7 +765,8 @@ describe("Blokplan in de planner", () => {
     expect(screen.getByText("6,5 u · 2× kracht")).toBeInTheDocument();
     expect(screen.getByText("lange duurrit 3 uur")).toBeInTheDocument();
     expect(screen.getByText("Veluwerit")).toBeInTheDocument();
-    expect(screen.queryByText("Blokplan")).not.toBeInTheDocument();
+    // De uitvouwbare uitleg onderaan noemt het woord wel (dt).
+    expect(screen.queryByText("Blokplan", { ignore: "dt" })).not.toBeInTheDocument();
   });
 
   it("zet de trainingen van het blokplan als voorlopige sessies op hun dag", async () => {

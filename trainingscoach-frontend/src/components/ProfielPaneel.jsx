@@ -160,7 +160,7 @@ export default function ProfielPaneel({ schema, setSchema }) {
             </div>
           </div>
           <p className="tc-import-help" style={{ marginTop: 4 }}>
-            FTP (Functional Threshold Power) is het vermogen dat je ongeveer een uur kunt volhouden. Dit voedt de vermogenszones hieronder én de TSS/CTL/ATL-belastingberekening (zie Belasting) — dat zijn dezelfde formules die tools als TrainingPeaks gebruiken, puur wiskundig, niet door de AI geschat.
+            FTP (Functional Threshold Power) is het vermogen dat je ongeveer een uur kunt volhouden. Dit voedt de vermogenszones hieronder én je belasting en vorm (zie Belasting). Dat zijn dezelfde formules die TrainingPeaks gebruikt, niet door de AI geschat.
           </p>
           {schema.profile?.ftp && (
             <table className="tc-table" style={{ marginTop: 12 }}>

@@ -9,6 +9,7 @@ import { computeWeeklyStrengthLoad, todayStr } from "../lib/calculations";
 import { duur, getal, getild, krachtNaam, krachtRegel, maandagVan, oefeningVoortgang, srpePunten, wanneer } from "../lib/dashboard";
 import { AS, KLEUR, RASTER, TOOLTIP } from "../lib/kleuren";
 import { datumKort, komma, verschilTekst } from "../lib/uiHelpers";
+import Uitleg from "./shared/Uitleg";
 
 const AANTAL = 5;
 
@@ -63,6 +64,7 @@ export default function KrachtOverzicht({ workoutLogs, onOpenKracht, onBewerk, o
               </tbody>
             </table>
           </div>
+          <Uitleg begrippen={["besteSet", "verschil", "volume", "rpe"]} />
         </section>
         <section>
           <h2 className="tc-section-title">Belasting per week</h2>

@@ -900,6 +900,11 @@ button.tc-tile:hover { filter:brightness(1.08); }
 .tc-table-smal .tc-link-btn { text-align:left; }
 .tc-uitleg { max-width:720px; }
 .tc-uitleg summary { cursor:pointer; }
+.tc-uitleg dl { margin:10px 0; display:grid; gap:8px; }
+.tc-uitleg dl > div { display:grid; grid-template-columns:130px minmax(0,1fr); gap:2px 14px; }
+.tc-uitleg dt { color: var(--text); font-weight:600; }
+.tc-uitleg dd { margin:0; }
+@media (max-width: 760px) { .tc-uitleg dl > div { grid-template-columns:minmax(0,1fr); } }
 .tc-uitleg .tc-table { margin:10px 0; }
 .tc-uitleg td { vertical-align:top; }
 .tc-detail-smal { max-width:680px; }

@@ -7,6 +7,7 @@ import * as api from "../api/client";
 import { todayStr, toDateStr, formatDateNL } from "../lib/calculations";
 import { bewaarKracht, krachtBezig, minutenVan, startKracht, wisKracht } from "../lib/krachtsessie";
 import { gewichtTekst, uid, defaultTimeOfDay, timeOfDayLabel } from "../lib/uiHelpers";
+import { BEGRIPPEN } from "../lib/begrippen";
 
 const naamSleutel = (s) => String(s || "").trim().toLowerCase();
 const kg = (w) => String(w).replace(".", ",");
@@ -254,7 +255,8 @@ export default function KrachtTab({ schema, workoutLogs, addWorkoutLog, goToSche
           </div>
         </div>
         <p className="tc-import-help">
-          Duur maal RPE is de gangbare maat voor gymbelasting; de coach weegt het mee naast je cardio.
+          {BEGRIPPEN.rpe[0]}: {BEGRIPPEN.rpe[1].charAt(0).toLowerCase() + BEGRIPPEN.rpe[1].slice(1)} Samen met de duur bepaalt het hoe zwaar deze
+          training in je vorm meetelt.
         </p>
         <label className="tc-label" htmlFor="kracht-notities">Notities</label>
         <textarea id="kracht-notities" className="tc-input tc-textarea" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Hoe voelde de training aan? Vermoeidheid, pijntjes, motivatie..." />

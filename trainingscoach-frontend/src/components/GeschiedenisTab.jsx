@@ -17,6 +17,7 @@ import * as api from "../api/client";
 import useVorm from "../lib/useVorm";
 import { sportenIn, sportVan } from "../lib/dashboard";
 import { AS, kleurVan, KLEUR, RASTER, TOOLTIP } from "../lib/kleuren";
+import Uitleg from "./shared/Uitleg";
 
 const ONDERTITEL = {
   week: "je week op een rij",
@@ -285,6 +286,7 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
                 </tbody>
               </table>
               </div>
+              <Uitleg begrippen={["cadans", "np", "wattPerKg"]} />
             </>
           )}
         </div>
@@ -294,7 +296,7 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
         <>
           {!trainingLoadSeries && !schema.profile?.ftp && !schema.profile?.maxHr ? (
             <div className="tc-empty">
-              <p>Vul je FTP en/of max. hartslag in bij <button className="tc-link-btn" onClick={() => setSub("analyse")}>Zones en FTP</button> om trainingsbelasting (TSS/CTL/ATL) te berekenen.</p>
+              <p>Vul je FTP en/of max. hartslag in bij <button className="tc-link-btn" onClick={() => setSub("analyse")}>Zones en FTP</button> om je belasting te berekenen.</p>
             </div>
           ) : !trainingLoadSeries ? (
             <div className="tc-empty"><p>Nog geen trainingen om belasting uit te berekenen.</p></div>
@@ -322,9 +324,9 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
                     <YAxis stroke={AS} fontSize={12} />
                     <Tooltip contentStyle={TOOLTIP} />
                     <Legend wrapperStyle={{ fontSize: 12 }} />
-                    <Line type="monotone" dataKey="ctl" stroke={KLEUR.paars} strokeWidth={2} dot={false} name="Fitheid (CTL)" />
-                    <Line type="monotone" dataKey="atl" stroke={KLEUR.teal} strokeWidth={2} dot={false} name="Vermoeidheid (ATL)" />
-                    <Line type="monotone" dataKey="tsb" stroke={KLEUR.oranje} strokeWidth={2} dot={false} name="Vorm uit training (TSB)" />
+                    <Line type="monotone" dataKey="ctl" stroke={KLEUR.paars} strokeWidth={2} dot={false} name="Fitheid" />
+                    <Line type="monotone" dataKey="atl" stroke={KLEUR.teal} strokeWidth={2} dot={false} name="Vermoeidheid" />
+                    <Line type="monotone" dataKey="tsb" stroke={KLEUR.oranje} strokeWidth={2} dot={false} name="Vorm uit training" />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
