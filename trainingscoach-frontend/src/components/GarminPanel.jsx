@@ -24,7 +24,7 @@ export default function GarminPanel({ onOpgehaald }) {
             </button>
           </div>
           <p className="tc-import-help">
-            Haalt je slaap, herstel en de hartslag van je krachttrainingen op; ritten komen via Strava binnen. Laat je
+            Haalt je slaap, herstel en de hartslag van je krachttrainingen op; ritten en wandelingen komen via Strava binnen. Laat je
             band eerst synchroniseren met Garmin Connect. Het ophalen begint meestal binnen een minuut.
           </p>
         </>
