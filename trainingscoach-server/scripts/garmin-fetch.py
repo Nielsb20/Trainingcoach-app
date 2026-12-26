@@ -93,7 +93,57 @@ def load_env_file():
 load_env_file()
 
 
+def vraag_app(path, payload):
+    """POST naar de app, zonder uitleg bij fouten: die is aan wie dit aanroept."""
+    sleutel = app_sleutel()
+    req = urllib.request.Request(
+        f"{SERVER_URL}{path}",
+        data=json.dumps(payload).encode(),
+        headers={"Content-Type": "application/json", **({"X-App-Sleutel": sleutel} if sleutel else {})},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return json.loads(resp.read() or "{}")
+
+
+# Pas aan zodra het script echt draait; een test of --dry-run meldt niets.
+_meld_aan_app = False
+
+
+def meld(gelukt, melding):
+    """Laat de app weten hoe het afliep, zodat het in Instellingen staat."""
+    if not _meld_aan_app:
+        return
+    try:
+        vraag_app("/api/garmin/resultaat", {"gelukt": gelukt, "melding": melding})
+    except Exception as err:
+        print(f"  (kon het resultaat niet aan de app melden: {err})")
+
+
+OP_VERZOEK = "--op-verzoek"
+
+
+def moet_ophalen():
+    """Vraagt de app of er iets op te halen valt. Is hij niet bereikbaar, dan niet."""
+    try:
+        return bool(vraag_app("/api/garmin/opdracht", {}).get("ophalen"))
+    except urllib.error.HTTPError as err:
+        print(f"De app weigerde de vraag (HTTP {err.code}).", file=sys.stderr)
+    except Exception:
+        pass  # de app start net opnieuw op; over een minuut weer een kans
+    return False
+
+
+# Vóór het laden van garminconnect: dit draait elke minuut, en die bibliotheek
+# laden kost op een Pi seconden.
+if __name__ == "__main__":
+    if OP_VERZOEK in sys.argv and not moet_ophalen():
+        sys.exit(0)
+    _meld_aan_app = "--dry-run" not in sys.argv
+
+
 def fail(message, hint=None):
+    meld(False, message)
     print(f"FOUT: {message}", file=sys.stderr)
     if hint:
         print(f"      {hint}", file=sys.stderr)
@@ -251,8 +301,13 @@ def is_rate_limited(err):
     return "429" in text or "rate limit" in text or "too many requests" in text
 
 
-def login():
-    """Logs in, reusing cached tokens when possible so we don't hammer Garmin's login."""
+def login(alleen_bewaard=False):
+    """
+    Logs in, reusing cached tokens when possible so we don't hammer Garmin's login.
+
+    Met alleen_bewaard nooit een nieuwe login: op verzoek draait dit vaker op een
+    dag, en juist herhaald inloggen lokt de blokkade van Garmin uit.
+    """
     if not _tokens_look_valid():
         print("Geen bruikbare opgeslagen sessie gevonden; nieuwe login nodig.")
     else:
@@ -265,6 +320,10 @@ def login():
             # Worth reporting: a fresh login is the step that can hit Garmin's
             # rate limiting, so knowing it's coming explains a later failure.
             print(f"Opgeslagen sessie werkte niet ({type(err).__name__}); nieuwe login nodig.")
+
+    if alleen_bewaard:
+        fail("de bewaarde Garmin-sessie werkt niet meer. Draai het script op de server een keer met de "
+             "hand, dan logt het opnieuw in: npm run garmin -- --days 1")
 
     email = os.environ.get("GARMIN_EMAIL")
     password = os.environ.get("GARMIN_PASSWORD")
@@ -702,16 +761,8 @@ def collect_weight(client, start, end):
 
 
 def post(path, payload):
-    sleutel = app_sleutel()
-    req = urllib.request.Request(
-        f"{SERVER_URL}{path}",
-        data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json", **({"X-App-Sleutel": sleutel} if sleutel else {})},
-        method="POST",
-    )
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            return json.loads(resp.read() or "{}")
+        return vraag_app(path, payload)
     except urllib.error.HTTPError as err:
         # The server answered, so "can't reach the server" would be misleading.
         # Show what it actually said — that's what points at the real problem.
@@ -736,9 +787,11 @@ def main():
     parser = argparse.ArgumentParser(description="Haalt Garmin-welzijnsgegevens op en stuurt ze naar Trainingscoach.")
     parser.add_argument("--days", type=int, default=7, help="aantal dagen terug (standaard 7)")
     parser.add_argument("--dry-run", action="store_true", help="alleen tonen, niets versturen")
+    parser.add_argument(OP_VERZOEK, action="store_true",
+                        help="alleen ophalen als de app erom vraagt (voor cron, elke minuut)")
     args = parser.parse_args()
 
-    client = login()
+    client = login(alleen_bewaard=args.op_verzoek)
 
     # Do this before fetching: without it every day-stats call fails with
     # "Display name is not set", and that's not something the user can fix in
@@ -799,8 +852,13 @@ def main():
     if weights:
         print(f"{sent} van {len(weights)} gewichtsmetingen verstuurd.")
 
+    meld(True, f"Herstelgegevens van {len(entries)} dag(en), krachtactiviteiten: {len(kracht)}.")
     print("\nKlaar. Klik in de app op 'Ververs gegevens' om ze te zien.")
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as err:
+        meld(False, f"het script liep vast: {err}")
+        raise

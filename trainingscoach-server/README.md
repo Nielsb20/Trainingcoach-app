@@ -380,6 +380,16 @@ Automatisch elke ochtend, via `crontab -e`:
 0 9 * * * cd ~/Trainingcoach-app/trainingscoach-server && npm run garmin -- --days 3 >> ~/garmin-fetch.log 2>&1
 ```
 
+En om ook een kwartier na een krachttraining op te halen, en met de knop in Instellingen, een
+tweede regel eronder:
+
+```
+* * * * * cd ~/Trainingcoach-app/trainingscoach-server && ./scripts/garmin-venv/bin/python scripts/garmin-fetch.py --days 2 --op-verzoek >> ~/garmin-fetch.log 2>&1
+```
+
+Die vraagt elke minuut aan de app of er iets te doen is en stopt anders meteen, zonder contact met
+Garmin. Hij gebruikt alleen de bewaarde sessie en logt nooit zelf opnieuw in.
+
 Negen uur is bewuster gekozen dan zeven: je horloge synchroniseert de nacht
 meestal pas als je 's ochtends je telefoon oppakt, dus vroeger draaien levert
 vaak nog niets op. `--days 3` haalt de laatste drie dagen op, zodat een gemiste

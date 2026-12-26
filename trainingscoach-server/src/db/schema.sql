@@ -578,3 +578,15 @@ CREATE TABLE IF NOT EXISTS kracht_opnames (
 -- Het tijdstip (ms) waarop de trainingsklok begon. Daarmee is de hartslag van
 -- die training terug te vinden in wat Garmin de hele dag bijhoudt.
 ALTER TABLE workout_logs ADD COLUMN started_at INTEGER;
+-- Wanneer het Garmin-script moet draaien en hoe dat afliep; zie
+-- lib/garminOphalen.js. Tijdstippen in ms.
+CREATE TABLE IF NOT EXISTS garmin_ophalen (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  gezien_at INTEGER,              -- laatste keer dat het script kwam vragen
+  gevraagd_at INTEGER,            -- laatste klik op de knop
+  gestart_at INTEGER,
+  klaar_at INTEGER,
+  gelukt INTEGER,
+  melding TEXT
+);
+INSERT OR IGNORE INTO garmin_ophalen (id) VALUES (1);
