@@ -452,6 +452,29 @@ router.get("/", (req, res) => {
     };
   });
 
+  // Cardio you did without planning it: a walk on a strength day belongs in the
+  // week view for the same reason. Links are checked across all plans, because
+  // a session may fulfil one just outside this range.
+  const gekoppeld = new Set([
+    ...db.prepare("SELECT completed_cardio_log_id AS id FROM planned_sessions WHERE completed_cardio_log_id IS NOT NULL").all().map((r) => r.id),
+    ...eventsWithLogs.map((e) => e.sessie?.id),
+  ]);
+  const extraCardio = db
+    .prepare(
+      `SELECT id, date, type, duration_min, distance_km, avg_hr FROM cardio_logs
+       WHERE date >= ? AND date <= ? ORDER BY date`
+    )
+    .all(fromStr, toStr || "9999-12-31")
+    .filter((c) => !gekoppeld.has(c.id))
+    .map((c) => ({
+      id: c.id,
+      date: c.date,
+      type: c.type,
+      durationMin: c.duration_min,
+      distanceKm: c.distance_km,
+      avgHr: c.avg_hr,
+    }));
+
   // The next event regardless of the visible range: three weeks out it won't
   // appear in the fortnight on screen, which is precisely when it's easy to
   // forget it's coming.
@@ -473,6 +496,7 @@ router.get("/", (req, res) => {
     plans,
     pauzes: allePauzes(),
     krachttrainingen: strength,
+    extraCardio,
     evenementen: eventsWithLogs,
     volgendEvenement,
     samenvatting: {

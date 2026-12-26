@@ -22,7 +22,6 @@ import {
  * naar het hele verhaal.
  */
 const WEEKDAG_KORT = ["ma", "di", "wo", "do", "vr", "za", "zo"];
-const dagKort = (datum) => `${Number(datum.slice(8))}/${Number(datum.slice(5, 7))}`;
 const dagNaam = (datum, opties) => new Date(datum + "T00:00:00").toLocaleDateString("nl-NL", opties);
 
 export default function TodayTab({
@@ -341,14 +340,19 @@ function Slaap({ nachten, herstel, vandaag, onClick }) {
     );
   }
   const verschil = s.normaal === null ? null : s.minuten - s.normaal;
-  const top = Math.max(...s.nachten.map((n) => n.minuten), s.normaal || 0);
   const totaal = s.fasen.reduce((som, f) => som + f.minuten, 0);
   // Alleen metingen van dezelfde nacht; een oude waarde hoort hier niet naast.
   const meting = (id) => herstel?.tegels.find((t) => t.id === id && t.datum === s.datum);
+  const vakje = (naam, waarde, basis) => {
+    if (basis === null) return { naam, waarde };
+    const normaal = Math.round(basis);
+    const d = Math.round(waarde) - normaal;
+    return { naam, waarde, tegen: d === 0 ? "gelijk aan normaal" : `${metTeken(d)}, normaal ${normaal}` };
+  };
   const vakjes = [
-    s.score !== null && { naam: "slaapscore", waarde: s.score },
-    meting("hartslag") && { naam: meting("hartslag").label.toLowerCase(), waarde: meting("hartslag").waarde },
-    meting("hrv") && { naam: "HRV", waarde: meting("hrv").waarde },
+    s.score !== null && vakje("slaapscore", s.score, s.scoreNormaal),
+    meting("hartslag") && vakje(meting("hartslag").label.toLowerCase(), meting("hartslag").waarde, meting("hartslag").basis),
+    meting("hrv") && vakje("HRV", meting("hrv").waarde, meting("hrv").basis),
   ].filter(Boolean);
   return (
     <Tegel kleur="navy" titel="Slaap" onClick={onClick}
@@ -370,16 +374,7 @@ function Slaap({ nachten, herstel, vandaag, onClick }) {
           </span>
         </span>
       )}
-      {vakjes.length > 0 && <span className="tc-vorm-drie">{vakjes.map((v) => <span key={v.naam}><strong>{v.waarde}</strong>{v.naam}</span>)}</span>}
-      {s.nachten.length > 1 && (
-        <span className="tc-nachten" aria-hidden="true">
-          <span className="tc-nachten-vlak">
-            {s.normaal && <b style={{ bottom: `${(s.normaal / top) * 100}%` }} />}
-            {s.nachten.map((n) => <i key={n.date} className={n.date === s.datum ? "nu" : ""} style={{ height: `${(n.minuten / top) * 100}%` }} title={`${formatDateNL(n.date)}: ${minutenAlsDuur(n.minuten)}`} />)}
-          </span>
-          <span className="tc-nachten-as"><span>{dagKort(s.nachten[0].date)}</span>{s.normaal && <span>streep: je normale nacht</span>}<span>{dagKort(s.datum)}</span></span>
-        </span>
-      )}
+      {vakjes.length > 0 && <span className="tc-vorm-drie">{vakjes.map((v) => <span key={v.naam}><strong>{v.waarde}</strong>{v.naam}{v.tegen && <em>{v.tegen}</em>}</span>)}</span>}
     </Tegel>
   );
 }
