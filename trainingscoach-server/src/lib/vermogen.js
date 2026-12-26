@@ -22,25 +22,27 @@ const lees = (json) => (json ? JSON.parse(json) : null);
  *
  * De bekende rekenregel (95% van je beste 20 minuten) geldt alleen voor een
  * inspanning die je voluit deed. Uit rustige ritten kwam er zo 127 W uit bij
- * iemand met een FTP van 211. Daarom telt een rit alleen als je hartslag er
- * lang genoeg op drempelniveau zat, of als er meer uitkomt dan je hebt
- * ingevuld: dat vermogen heb je dan gewoon geleverd.
+ * iemand met een FTP van 211, en uit tempoblokken van acht minuten 154 W.
+ * Lager dan ingevuld telt daarom alleen na minstens twintig minuten met een
+ * hartslag die bij voluit rijden hoort. Komt er meer uit dan je hebt ingevuld,
+ * dan telt het altijd: dat vermogen heb je dan gewoon geleverd.
  */
 function ftpSchatting(dagen = 90) {
   const profiel = profielVan();
-  const zones = profiel.max_hr ? calc.computeHrZones(profiel.max_hr, profiel.resting_hr) : null;
+  // Een tempoblok komt met wat oplopende hartslag al in zone 4; dit ligt hoger.
+  const voluitBpm = profiel.max_hr
+    ? (profiel.resting_hr ? profiel.resting_hr + 0.85 * (profiel.max_hr - profiel.resting_hr) : 0.88 * profiel.max_hr)
+    : Infinity;
   const ritten = db
     .prepare("SELECT date, type, sub_type, power_curve_json, hr_histogram_json FROM cardio_logs WHERE power_curve_json IS NOT NULL AND date >= ?")
     .all(terug(dagen))
     .filter((r) => r.sub_type !== "ebike" && calc.baseSportOf(r.type) === "Fietsen");
   let beste = null;
   for (const r of ritten) {
-    const hist = lees(r.hr_histogram_json);
-    const secOpDrempel = hist && zones
-      ? Object.entries(hist).reduce((s, [bpm, sec]) => s + (Number(bpm) >= zones[3].vanBpm ? sec : 0), 0)
-      : 0;
+    const secVoluit = Object.entries(lees(r.hr_histogram_json) || {})
+      .reduce((s, [bpm, sec]) => s + (Number(bpm) >= voluitBpm ? sec : 0), 0);
     for (const k of calc.ftpCandidates(lees(r.power_curve_json))) {
-      const voluit = secOpDrempel >= k.duurSec * 0.6;
+      const voluit = k.duurSec >= 1200 && secVoluit >= k.duurSec * 0.8;
       if (!voluit && !(profiel.ftp && k.ftp > profiel.ftp)) continue;
       if (!beste || k.ftp > beste.ftp) beste = { ftp: k.ftp, basis: k.basis, datum: r.date };
     }
