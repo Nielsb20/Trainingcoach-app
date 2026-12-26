@@ -920,6 +920,23 @@ button.tc-tile:hover { filter:brightness(1.08); }
 .tc-training-punten { margin-left:auto; padding-left:10px; font-size:17px; font-weight:600; }
 .tc-training-som { display:flex; justify-content:space-between; margin:2px 22px 0 16px; font-size:14px; }
 .tc-chart-klik .recharts-surface { cursor:pointer; }
+/* Twee tegels naast elkaar, even hoog: de grafiek vult op wat de lijst ernaast nodig heeft. */
+.tc-helften-gelijk { align-items:stretch; }
+.tc-chart-vul { display:flex; flex-direction:column; }
+.tc-chart-vul > div { flex:1; position:relative; min-height:250px; }
+@media (min-width: 761px) { .tc-chart-klik.tc-chart-vul > div { min-height:330px; } }
+.tc-chart-vul > div > .recharts-responsive-container { position:absolute; inset:0; }
+.tc-chart-vul h3, .tc-weektegel h3, .tc-tegelkop { margin:0; font-size:15px; font-weight:600; }
+.tc-chart-vul h3 { margin:0 0 10px 4px; }
+.tc-tegelkop { margin:6px 8px 8px; }
+.tc-blokkop .tc-import-help { margin:0; }
+.tc-vormkop { margin-top:34px; margin-bottom:10px; scroll-margin-top:80px; }
+.tc-weektegel-kop { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:4px 8px 8px; }
+/* In de tegel staan de trainingen als regels onder elkaar, niet als losse kaarten. */
+.tc-weektegel .tc-trainingen { gap:0; margin-bottom:4px; }
+.tc-weektegel .tc-training { padding:0; border-radius:0; border-top:1px solid var(--border); background:none; }
+.tc-weektegel .tc-training-open { padding:8px; border-radius:0; }
+.tc-weektegel .tc-training-som { margin:0; padding:10px 8px 4px; border-top:1px solid var(--border); font-weight:600; }
 .tc-weekkeuze { display:flex; gap:6px; }
 .tc-cijfers button.tc-tile { color:inherit; font:inherit; cursor:pointer; }
 .tc-cijfers .tc-tile-title svg { margin-left:4px; vertical-align:-2px; }
