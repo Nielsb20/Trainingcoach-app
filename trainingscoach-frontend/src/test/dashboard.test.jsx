@@ -5,7 +5,7 @@ import TodayTab from "../components/TodayTab";
 import * as api from "../api/client";
 import { adviesPunten, eersteZinnen, weekVergelijking } from "../lib/adviesPunten";
 import {
-  afstandVan, dagenRust, krachtNaam, laatsteTraining, langsteSinds, perSport, sportweken, routePunten, wanneer, weekritme,
+  afstandVan, dagenRust, gemiddeldeWeek, krachtNaam, krachtVergelijking, laatsteTraining, langsteSinds, perSport, sportweken, routePunten, wanneer, weekritme,
 } from "../lib/dashboard";
 
 const NU = "2026-12-24"; // donderdag
@@ -20,6 +20,21 @@ describe("De getallen op de startpagina", () => {
       [{ id: "k", date: "2026-12-23", durationMin: 30 }, { id: "l", date: "2026-12-24" }], NU);
     expect(w.at(-1)).toEqual({ van: "2026-12-21", sporten: { Fietsen: 45, Wandelen: 40, Kracht: 30 }, minuten: 115, aantal: 4, zonderTijd: 1 });
     expect(w.at(-2)).toMatchObject({ van: "2026-12-14", minuten: 60 });
+  });
+
+  it("legt een krachttraining naast de vorige keer per oefening", () => {
+    const oef = (name, ...sets) => ({ name, sets: sets.map(([weight, reps]) => ({ weight, reps })) });
+    const nu = { id: "n", date: "2026-12-23", exercises: [oef("Row", [40, 8]), oef("Dip", [0, 9]), oef("Curl", [10, 8]), oef("Squat", [60, 5], [62.5, 5]), oef("Press", [20, 8])] };
+    const oud = { id: "o", date: "2026-12-10", exercises: [oef("squat ", [60, 8]), oef("Row", [40, 8]), oef("Dip", [0, 12])] };
+    const ouder = { id: "p", date: "2026-12-01", exercises: [oef("Squat", [100, 1]), oef("Press", [25, 8])] };
+    expect(krachtVergelijking(nu, [nu, ouder, oud]).map((o) => [o.naam, o.verschil, o.eenheid])).toEqual([
+      ["Squat", 2.5, "kg"], ["Dip", -3, "herh."], ["Press", -5, "kg"], ["Curl", null, "herh."], ["Row", 0, "herh."],
+    ]);
+  });
+
+  it("rekent een gemiddelde week zonder de lopende, en telt lege weken mee", () => {
+    const w = sportweken([rit("a", "2026-12-15", 20, 80), rit("nu", NU, 20, 500)], [{ date: "2026-12-08", durationMin: 40 }], NU);
+    expect(gemiddeldeWeek(w)).toEqual({ minuten: 30, sporten: { Fietsen: 20, Kracht: 10 } });
   });
 
   it("neemt als laatste training ook kracht", () => {
@@ -116,8 +131,10 @@ describe("De startpagina", () => {
     const workoutLogs = [{ id: "w", date: dag(1), dayName: "Dag A", rpe: 7, durationMin: 60, exercises: [] }];
     await toon({ nachten, workoutLogs });
     const tegel = screen.getByRole("button", { name: /^Vorm / });
-    expect(tegel).toHaveTextContent(/training −\d+, herstel −\d+/);
-    expect(tegel).toHaveTextContent(/Door slaap −\d+\./);
+    // De drie vakjes tellen op tot het grote getal.
+    const [totaal, fit, moe, herstel] = tegel.textContent.replace(/−/g, "-").match(/^Vorm.*?([+-]?\d+)zwaarfris(\d+)fitheid(-\d+)vermoeid(-\d+)herstel/).slice(1).map(Number);
+    expect(fit + moe + herstel).toBe(totaal);
+    expect(tegel).toHaveTextContent(/Herstel: slaap −\d+\. ?Je laatste training was gisteren\./);
   });
 
   it("start de training van vandaag", async () => {
@@ -148,11 +165,11 @@ describe("De startpagina", () => {
       workoutLogs: [{ id: "k", date: "2026-12-23", dayName: "Dinsdag", durationMin: 32, rpe: 6, exercises: [{ name: "Squat", sets: [{ weight: 40, reps: 10 }, { weight: 42.5, reps: 8 }] }] }],
     });
     const tegel = screen.getByRole("button", { name: /Laatste training, Kracht/ });
-    expect(tegel).toHaveTextContent("Squat42,5 kg");
+    expect(tegel).toHaveTextContent("Squat42,5 kg × 8eerste keer");
     expect(tegel).toHaveTextContent(/0u322\s+sets · 740\s+kg\s+getild · RPE\s+6/);
     fireEvent.click(tegel);
     expect(fn.onOpenKracht).toHaveBeenCalledWith("k");
-    expect(screen.getByRole("button", { name: /^Deze week 0u32/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Deze week 0u32, 1 training/ })).toBeInTheDocument();
   });
 
   it("ververst Garmin als het script langskomt", async () => {

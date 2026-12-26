@@ -124,6 +124,41 @@ export function perSport(cardioLogs, workoutLogs, vandaag, dagen = 28) {
 export const getild = (log) =>
   Math.round((log.exercises || []).flatMap((e) => e.sets || []).reduce((s, x) => s + (x.weight || 0) * (x.reps || 0), 0));
 
+/** De beste set: het zwaarste gewicht, en daarbinnen de meeste herhalingen. */
+const besteSet = (oefening) =>
+  (oefening.sets || []).map((s) => ({ kg: s.weight || 0, herh: s.reps || 0 }))
+    .reduce((a, b) => (!a || b.kg > a.kg || (b.kg === a.kg && b.herh > a.herh) ? b : a), null);
+
+/**
+ * Per oefening de beste set van een krachttraining, naast de beste set van de
+ * vorige keer dat je die oefening deed. `verschil` is in kilo's, of in
+ * herhalingen als het gewicht gelijk bleef; null als er geen vorige keer is.
+ * Wat veranderde staat voorop, want dat is wat je wilt weten.
+ */
+export function krachtVergelijking(log, workoutLogs) {
+  const sleutel = (naam) => (naam || "").trim().toLowerCase();
+  const eerder = workoutLogs.filter((w) => w.id !== log.id && w.date < log.date).sort((a, b) => (a.date > b.date ? -1 : 1));
+  const rang = (o) => (o.verschil > 0 ? 0 : o.verschil < 0 ? 1 : o.verschil === null ? 2 : 3);
+  return (log.exercises || []).filter((e) => e.sets?.length).map((e) => {
+    const nu = besteSet(e);
+    const toen = eerder.map((w) => (w.exercises || []).find((x) => sleutel(x.name) === sleutel(e.name) && x.sets?.length)).find(Boolean);
+    const vorige = toen ? besteSet(toen) : null;
+    const inKg = vorige && vorige.kg !== nu.kg;
+    return {
+      naam: e.name, ...nu, eenheid: inKg ? "kg" : "herh.",
+      verschil: vorige ? Math.round((inKg ? nu.kg - vorige.kg : nu.herh - vorige.herh) * 100) / 100 : null,
+    };
+  }).sort((a, b) => rang(a) - rang(b));
+}
+
+/** Je gemiddelde week per sport, over de weken voor de lopende. */
+export function gemiddeldeWeek(weken, aantal = 4) {
+  const eerder = weken.slice(-1 - aantal, -1);
+  const sporten = {};
+  eerder.forEach((w) => Object.entries(w.sporten).forEach(([s, m]) => { sporten[s] = (sporten[s] || 0) + m / eerder.length; }));
+  return { minuten: som(eerder, "minuten") / eerder.length, sporten };
+}
+
 /** De langste afstand in een sport van de laatste `dagen` dagen, of 0. */
 export function langsteAfstand(cardioLogs, sport, vandaag, dagen = 28) {
   const vanaf = plusDagen(vandaag, 1 - dagen);

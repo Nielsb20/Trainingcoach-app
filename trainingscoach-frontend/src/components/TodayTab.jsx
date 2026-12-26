@@ -6,11 +6,11 @@ import { herstelOverzicht } from "../lib/recovery";
 import { krachtBezig } from "../lib/krachtsessie";
 import { kleurVan } from "../lib/kleuren";
 import { todayStr, formatDateNL, daysUntil, computeForm, baseSportOf, formatPace } from "../lib/calculations";
-import { gewichtTekst, metTeken, vormNaam } from "../lib/uiHelpers";
+import { gewichtTekst, komma, metTeken, vormNaam } from "../lib/uiHelpers";
 import RpeKeuze from "./shared/RpeKeuze";
 import { adviesPunten, eersteZinnen, weekVergelijking } from "../lib/adviesPunten";
 import {
-  dagenRust, dagenTussen, duur, getal, getild, krachtNaam, laatsteTraining, langsteSinds,
+  dagenRust, dagenTussen, duur, gemiddeldeWeek, getal, getild, krachtNaam, krachtVergelijking, laatsteTraining, langsteSinds,
   maandagVan, perSport, plusDagen, routePunten, sportVan, sportweken, wanneer, weekritme,
 } from "../lib/dashboard";
 
@@ -75,12 +75,12 @@ export default function TodayTab({
           onNavigate, onStartStrength, onStartTrainer, onStravaImported, onOpgehaald, onRpe: onStravaImported }} />
         <div className="tc-dash-duo">
           <Week {...{ cardioLogs, workoutLogs, vandaag }} onClick={() => onNavigate("voortgang", "week")} />
-          <LaatsteTraining key={laatste?.log.id} training={laatste} onOpen={laatste?.sport === "Kracht" ? onOpenKracht : onOpenSession} />
+          <PerSport {...{ cardioLogs, workoutLogs, vandaag }} />
         </div>
       </div>
       <div className="tc-dash-col">
         <Vorm vorm={vorm} rust={dagenRust(cardioLogs, workoutLogs, vandaag)} onClick={() => onNavigate("voortgang", "belasting")} />
-        <PerSport {...{ cardioLogs, workoutLogs, vandaag }} />
+        <LaatsteTraining key={laatste?.log.id} training={laatste} {...{ cardioLogs, workoutLogs }} onOpen={laatste?.sport === "Kracht" ? onOpenKracht : onOpenSession} />
       </div>
       <div className="tc-dash-col">
         {!laden && (
@@ -259,12 +259,16 @@ function GarminVerversen({ onOpgehaald }) {
 
 /* --------------------------------- tegels -------------------------------- */
 
-/** Wat slaap en herstel aan je vorm doen, in een zin: "slaap −6, HRV −3". */
+/** Waar de punten voor herstel vandaan komen: "Herstel: slaap 0, HRV −3". */
 function herstelTekst(herstel) {
-  if (!herstel) return "Nog geen recente nacht gemeten, dus alleen je training telt nu.";
-  const delen = herstel.onderdelen.filter((o) => o.punten !== 0);
-  if (!delen.length) return "Slaap en herstel zijn normaal.";
-  return `Door ${delen.map((o) => `${o.naam} ${metTeken(o.punten)}`).join(", ")}.`;
+  if (!herstel) return "Er is geen recente nacht gemeten, dus herstel telt nu niet mee.";
+  return `Herstel: ${herstel.onderdelen.map((o) => `${o.naam} ${metTeken(o.punten)}`).join(", ")}.`;
+}
+
+function rustTekst(rust) {
+  if (rust === null) return "";
+  if (rust === 0) return "Je hebt vandaag getraind. ";
+  return rust === 1 ? "Je laatste training was gisteren. " : `Je laatste training is ${rust} dagen geleden. `;
 }
 
 function Vorm({ vorm, rust, onClick }) {
@@ -275,7 +279,11 @@ function Vorm({ vorm, rust, onClick }) {
       </Tegel>
     );
   }
-  const { ctl, atl, training, herstel, totaal } = vorm;
+  const { ctl, herstel, totaal } = vorm;
+  // De drie vakjes zijn een som. Vermoeid volgt uit de rest, zodat afronden hem nooit laat mislopen.
+  const fit = Math.round(ctl);
+  const punten = Math.round(herstel?.punten ?? 0);
+  const vermoeid = fit + punten - Math.round(totaal);
   // Van -40 (links) tot +20 (rechts); wat erbuiten valt blijft aan de rand staan.
   const hoek = (v) => Math.PI * (1 - (Math.min(20, Math.max(-40, v)) + 40) / 60);
   const punt = (v, r = 42) => [50 + r * Math.cos(hoek(v)), 50 - r * Math.sin(hoek(v))];
@@ -288,7 +296,6 @@ function Vorm({ vorm, rust, onClick }) {
       <span className="tc-vorm">
         <span>
           <span className="tc-tile-groot">{metTeken(totaal)}</span>
-          <span className="tc-tile-tekst">training {metTeken(training)}{herstel && `, herstel ${metTeken(herstel.punten)}`}</span>
         </span>
         <span className="tc-vorm-meter">
           <svg viewBox="0 0 100 56" aria-hidden="true">
@@ -302,11 +309,12 @@ function Vorm({ vorm, rust, onClick }) {
         </span>
       </span>
       <span className="tc-vorm-drie">
-        <span><strong>{Math.round(ctl)}</strong>fitheid</span>
-        <span><strong>{Math.round(atl)}</strong>vermoeid</span>
-        <span><strong>{rust ?? "–"}</strong>{rust === 1 ? "dag" : "dagen"} rust</span>
+        <span><strong>{fit}</strong>fitheid</span>
+        <span><strong>−{vermoeid}</strong>vermoeid</span>
+        <span><strong>{herstel ? metTeken(punten) : "–"}</strong>herstel</span>
       </span>
-      <span className="tc-tile-tekst">{vergelijking && `${vergelijking} `}{herstelTekst(herstel)}</span>
+      <span className="tc-tile-tekst">{herstelTekst(herstel)}</span>
+      <span className="tc-tile-tekst">{rustTekst(rust)}{vergelijking}</span>
     </Tegel>
   );
 }
@@ -315,15 +323,40 @@ function Vorm({ vorm, rust, onClick }) {
 function Week({ cardioLogs, workoutLogs, vandaag, onClick }) {
   const weken = useMemo(() => sportweken(cardioLogs, workoutLogs, vandaag), [cardioLogs, workoutLogs, vandaag]);
   const nu = weken.at(-1);
-  const vorige = weken.at(-2);
   const top = Math.max(...weken.map((w) => w.minuten), 1);
   // Overal dezelfde volgorde, anders wisselen de kleuren per week van plek.
   const sporten = [...new Set(weken.flatMap((w) => Object.keys(w.sporten)))].sort();
+  const normaal = gemiddeldeWeek(weken);
+  const rijen = [...new Set([...Object.keys(nu.sporten), ...Object.keys(normaal.sporten)])]
+    .map((sport) => ({ sport, nu: nu.sporten[sport] || 0, normaal: normaal.sporten[sport] || 0 }))
+    .sort((a, b) => b.nu - a.nu || b.normaal - a.normaal);
+  const langste = Math.max(...rijen.map((x) => Math.max(x.nu, x.normaal)), 1);
+  const verschil = Math.round(nu.minuten - normaal.minuten);
   return (
     <Tegel kleur="navy" titel="Deze week" rechts={`${nu.aantal} ${nu.aantal === 1 ? "training" : "trainingen"}`} onClick={onClick}
-      label={`Deze week ${duur(nu.minuten)} in ${nu.aantal} trainingen, vorige week ${duur(vorige.minuten)}. Open de week.`}>
-      <span className="tc-tile-groot">{duur(nu.minuten)}</span>
-      <span className="tc-tile-tekst">vorige week {duur(vorige.minuten)}{nu.zonderTijd > 0 && ` · ${nu.zonderTijd}× zonder tijd`}</span>
+      label={`Deze week ${duur(nu.minuten)}, ${nu.aantal} ${nu.aantal === 1 ? "training" : "trainingen"}, gemiddeld ${duur(normaal.minuten)} per week. Open de week.`}>
+      <span className="tc-week-kop">
+        <span className="tc-tile-groot">{duur(nu.minuten)}</span>
+        <span className="tc-tile-tekst">
+          {normaal.minuten
+            ? `${Math.abs(verschil) < 10 ? "Ongeveer evenveel als" : `${duur(Math.abs(verschil))} ${verschil > 0 ? "meer" : "minder"} dan`} je gemiddelde week (${duur(normaal.minuten)})`
+            : "In de vier weken ervoor trainde je niet"}
+          {nu.zonderTijd > 0 && `, ${nu.zonderTijd}× zonder tijd`}
+        </span>
+      </span>
+      <span className="tc-weekrijen">
+        {rijen.map((x) => (
+          <span key={x.sport}>
+            <span>{x.sport}</span>
+            <span className="tc-weekbalk" aria-hidden="true">
+              <i style={{ width: `${(x.nu / langste) * 100}%`, background: kleurVan(x.sport) }} />
+              {x.normaal > 0 && <b style={{ left: `${(x.normaal / langste) * 100}%` }} />}
+            </span>
+            <strong>{x.nu ? duur(x.nu) : "–"}</strong>
+          </span>
+        ))}
+        {normaal.minuten > 0 && <small><b aria-hidden="true" /> je gemiddelde van de vier weken ervoor</small>}
+      </span>
       <span className="tc-weekstaven" aria-hidden="true">
         {weken.map((w, i) => (
           <span key={w.van} className={w === nu ? "nu" : ""} title={`Week van ${formatDateNL(w.van)}: ${duur(w.minuten)}`}>
@@ -335,7 +368,6 @@ function Week({ cardioLogs, workoutLogs, vandaag, onClick }) {
           </span>
         ))}
       </span>
-      <span className="tc-sportnamen">{sporten.map((s) => <span key={s}><i style={{ background: kleurVan(s) }} />{s}</span>)}</span>
     </Tegel>
   );
 }
@@ -349,7 +381,30 @@ function tempoTekst(sport, log) {
   return sport === "Zwemmen" ? null : `${getal(log.distance_km / (log.duration_min / 60), 1)} km/u`;
 }
 
-function LaatsteTraining({ training, onOpen }) {
+/** Eén oefening naast de vorige keer dat je hem deed. */
+function Oefening({ naam, kg, herh, verschil, eenheid }) {
+  const teken = verschil > 0 ? "+" : "−";
+  return (
+    <span>
+      <span>{naam}</span>
+      <strong>{kg ? `${gewichtTekst(kg)} × ${herh}` : `${herh} herh.`}</strong>
+      <em className={verschil > 0 ? "op" : ""}>
+        {verschil === null ? "eerste keer" : verschil === 0 ? "gelijk" : `${teken}${komma(Math.abs(verschil))} ${eenheid}`}
+      </em>
+    </span>
+  );
+}
+
+/** "3 beter, 4 gelijk en 2 lichter dan de vorige keer" */
+function krachtTekst(oefeningen) {
+  const tel = (f) => oefeningen.filter((o) => o.verschil !== null && f(o.verschil)).length;
+  const delen = [[tel((v) => v > 0), "beter"], [tel((v) => v === 0), "gelijk"], [tel((v) => v < 0), "lichter"]]
+    .filter(([n]) => n).map(([n, woord]) => `${n} ${woord}`);
+  if (!delen.length) return "Er is nog geen vorige keer om mee te vergelijken.";
+  return `${delen.length > 1 ? `${delen.slice(0, -1).join(", ")} en ${delen.at(-1)}` : delen[0]}, vergeleken met de vorige keer.`;
+}
+
+function LaatsteTraining({ training, cardioLogs, workoutLogs, onOpen }) {
   const [detail, setDetail] = useState(null);
   const { log, sport } = training || {};
   const kracht = sport === "Kracht";
@@ -364,8 +419,10 @@ function LaatsteTraining({ training, onOpen }) {
   const route = routePunten(detail?.route);
   // Binnen is er geen route. Dan het verloop van de sessie zelf.
   const verloop = !route && (detail?.profile || []).map((p) => p.gemVermogen ?? p.gemHartslag).filter((v) => v != null);
-  const oefeningen = kracht ? (log.exercises || []).filter((e) => e.sets?.length) : [];
-  const sets = oefeningen.reduce((s, e) => s + e.sets.length, 0);
+  const eerder = kracht ? [] : cardioLogs.filter((c) => c.id !== log.id && sportVan(c.type) === sport && c.date <= log.date)
+    .sort((a, b) => (a.date > b.date ? -1 : 1)).slice(0, 4);
+  const oefeningen = kracht ? krachtVergelijking(log, workoutLogs) : [];
+  const sets = kracht ? (log.exercises || []).reduce((s, e) => s + (e.sets?.length || 0), 0) : 0;
   const Icoon = SPORTICOON[sport] || Activity;
   const feiten = (kracht
     ? [log.durationMin ? `${sets} sets` : null, getild(log) ? `${getal(getild(log))} kg getild` : null, log.rpe ? `RPE ${getal(log.rpe)}` : null]
@@ -377,34 +434,48 @@ function LaatsteTraining({ training, onOpen }) {
     ? (log.durationMin ? duur(log.durationMin) : <>{sets}<small>sets</small></>)
     : log.distance_km ? <>{getal(log.distance_km, 1)}<small>km</small></> : duur(log.duration_min || 0);
   return (
-    <Tegel kleur="teal" titel={`Laatst: ${sport.toLowerCase()}`} rechts={dagNaam(log.date, { weekday: "short", day: "numeric", month: "short" })}
+    <Tegel kleur="teal" className="tc-tile-groei" titel={`Laatst: ${sport.toLowerCase()}`} rechts={dagNaam(log.date, { weekday: "short", day: "numeric", month: "short" })}
       onClick={() => onOpen(log.id)} label={`Laatste training, ${sport} ${formatDateNL(log.date)}: open de details`}>
-      <span className="tc-rit-beeld">
-        {route && (
-          <svg viewBox="0 0 100 100" aria-hidden="true">
-            <polyline points={route.map((p) => p.join(",")).join(" ")} fill="none" stroke="#c5f2ee" strokeWidth="2" strokeLinejoin="round" />
-            <circle cx={route[0][0]} cy={route[0][1]} r="3" fill="#ffb37a" />
-          </svg>
-        )}
-        {verloop?.length > 2 && (
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-            <polyline points={verloop.map((v, i) => `${(i / (verloop.length - 1)) * 100},${95 - (v / Math.max(...verloop)) * 85}`).join(" ")}
-              fill="none" stroke="#c5f2ee" strokeWidth="2" vectorEffect="non-scaling-stroke" />
-          </svg>
-        )}
-        {oefeningen.length > 0 && (
-          <span className="tc-oefeningen">
-            {oefeningen.slice(0, 4).map((e, i) => {
-              const zwaarste = Math.max(...e.sets.map((s) => s.weight || 0));
-              return <span key={i}><span>{e.name}</span><strong>{zwaarste ? gewichtTekst(zwaarste) : `${e.sets.length}×`}</strong></span>;
-            })}
-            {oefeningen.length > 4 && <small>en nog {oefeningen.length - 4}</small>}
-          </span>
-        )}
-        {!route && !(verloop?.length > 2) && !oefeningen.length && <Icoon size={44} strokeWidth={1.2} aria-hidden="true" />}
+      <span>
+        <span className="tc-tile-groot">{groot}</span>
+        <span className="tc-tile-tekst">{feiten.map((f) => f.replace(/ /g, "\u00a0")).join(" · ")}</span>
+        {oefeningen.length > 0 && <span className="tc-tile-tekst">{krachtTekst(oefeningen)}</span>}
       </span>
-      <span className="tc-tile-groot">{groot}</span>
-      <span className="tc-tile-tekst">{feiten.map((f) => f.replace(/ /g, "\u00a0")).join(" · ")}</span>
+      {!kracht && (
+        <span className="tc-rit-beeld">
+          {route && (
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+              <polyline points={route.map((p) => p.join(",")).join(" ")} fill="none" stroke="#c5f2ee" strokeWidth="2" strokeLinejoin="round" />
+              <circle cx={route[0][0]} cy={route[0][1]} r="3" fill="#ffb37a" />
+            </svg>
+          )}
+          {verloop?.length > 2 && (
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <polyline points={verloop.map((v, i) => `${(i / (verloop.length - 1)) * 100},${95 - (v / Math.max(...verloop)) * 85}`).join(" ")}
+                fill="none" stroke="#c5f2ee" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+            </svg>
+          )}
+          {!route && !(verloop?.length > 2) && <Icoon size={44} strokeWidth={1.2} aria-hidden="true" />}
+        </span>
+      )}
+      {eerder.length > 0 && (
+        <span className="tc-oefeningen tc-eerder">
+          <small>De keren ervoor</small>
+          {eerder.map((c) => (
+            <span key={c.id}>
+              <span>{dagNaam(c.date, { weekday: "short", day: "numeric", month: "short" })}</span>
+              <strong>{c.distance_km ? `${getal(c.distance_km, 1)} km` : duur(c.duration_min || 0)}</strong>
+              <em>{tempoTekst(sport, c) || (c.avg_power ? `${c.avg_power} W` : c.avg_hr ? `${c.avg_hr} bpm` : "")}</em>
+            </span>
+          ))}
+        </span>
+      )}
+      {oefeningen.length > 0 && (
+        <span className="tc-oefeningen">
+          {oefeningen.slice(0, 8).map((o, i) => <Oefening key={i} {...o} />)}
+          {oefeningen.length > 8 && <small>en nog {oefeningen.length - 8}</small>}
+        </span>
+      )}
     </Tegel>
   );
 }
