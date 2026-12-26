@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import BelastingWeken from "../components/BelastingWeken";
+import GeschiedenisTab from "../components/GeschiedenisTab";
 import WeekTab from "../components/WeekTab";
 import * as api from "../api/client";
 import { computeForm, todayStr } from "../lib/calculations";
@@ -50,5 +51,16 @@ describe("Waar je belasting uit bestaat", () => {
     expect(popup.getByText("Belasting: 91 punten")).toBeInTheDocument();
     fireEvent.click(popup.getByText("42 min op RPE 6"));
     expect(open).toHaveBeenCalledWith("k1");
+  });
+
+  it("opent vanaf Vandaag het tabblad Belasting bij het blok over je vorm", async () => {
+    vi.spyOn(api, "getWellnessLogs").mockResolvedValue([]);
+    const naar = vi.fn();
+    window.HTMLElement.prototype.scrollIntoView = naar;
+    render(<GeschiedenisTab schema={{ profile: profiel }} cardioLogs={cardioLogs} workoutLogs={workoutLogs} weightLogs={[]} sub="vorm" onSubChange={() => {}} />);
+    const kop = await screen.findByText("Je vorm");
+    expect(naar.mock.contexts).toContain(kop.closest(".tc-vormkop"));
+    expect(screen.getByText("Belasting per week")).toBeInTheDocument();
+    delete window.HTMLElement.prototype.scrollIntoView;
   });
 });

@@ -46,6 +46,7 @@ function HerstelOpbouw({ herstel, onHerstel }) {
   const som = herstel.onderdelen.reduce((s, o) => s + o.punten, 0);
   return (
     <section className="tc-tabel-tegel" aria-label="Opbouw van je herstel">
+      <h3 className="tc-tegelkop">Herstel per meting</h3>
       <table className="tc-table tc-table-smal">
         <thead><tr><th /><th>{vannacht ? "Vannacht" : "Laatste nacht"}</th><th>3 nachten</th><th>Normaal</th><th>Punten</th></tr></thead>
         <tbody>
@@ -67,7 +68,9 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
   // App mag het onderdeel bepalen (Vandaag springt zo naar Herstel of
   // Belasting); zonder die props houdt het tabblad het zelf bij.
   const [eigenSub, setEigenSub] = useState("kracht");
-  const sub = subVanBuiten ?? eigenSub;
+  // "vorm" is geen eigen tabblad: het opent Belasting, bij het blok over je vorm.
+  const naarVorm = subVanBuiten === "vorm";
+  const sub = naarVorm ? "belasting" : subVanBuiten ?? eigenSub;
   const setSub = onSubChange ?? setEigenSub;
   // Op een telefoon schuift de rij; kom je via Vandaag binnen op Herstel, dan
   // moet dat onderdeel wel in beeld staan.
@@ -75,6 +78,7 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
   useEffect(() => {
     subRij.current?.querySelector('[class*="active-"]')?.scrollIntoView?.({ inline: "center", block: "nearest" });
   }, [sub]);
+  const vormKop = useRef(null);
   const [expandedProfileId, setExpandedProfileId] = useState(null);
   const [isolatedSeries, setIsolatedSeries] = useState(null);
   const [editingLogId, setEditingLogId] = useState(null);
@@ -126,6 +130,10 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
 
   const vorm = useVorm({ cardioLogs, workoutLogs, profiel: schema.profile });
   const trainingLoadSeries = vorm?.reeks ?? null;
+  const heeftVorm = Boolean(vorm);
+  useEffect(() => {
+    if (naarVorm && heeftVorm) vormKop.current?.scrollIntoView?.({ block: "start" });
+  }, [naarVorm, heeftVorm]);
   const recentLoadSeries = trainingLoadSeries
     ? trainingLoadSeries.slice(-90).map((d) => ({ ...d, label: korteDatum(d.date) }))
     : null;
@@ -303,6 +311,9 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
             <div className="tc-empty"><p>Nog geen trainingen om belasting uit te berekenen.</p></div>
           ) : (
             <>
+              <BelastingWeken cardioLogs={cardioLogs} workoutLogs={workoutLogs} profiel={schema.profile} onOpenSession={onOpenSession} onOpenKracht={onOpenKracht} />
+              <BelastingUitleg />
+              <div className="tc-blokkop tc-vormkop" ref={vormKop}><h2>Je vorm</h2></div>
               {/* Van links naar rechts een som, in de kleuren van de lijnen eronder; onder de -10 wordt vorm rood. */}
               <CijferTegels tegels={[
                 { kleur: "paars", titel: "Fitheid", waarde: komma(vorm.ctl), tekst: "gemiddelde van 42 dagen" },
@@ -310,31 +321,26 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
                 { kleur: "blauw", titel: "Herstel", waarde: vorm.herstel ? metPlus(vorm.herstel.punten) : "–", tekst: vorm.herstel ? "uit je nachten" : "telt nog niet mee" },
                 { kleur: vorm.totaal < -10 ? "rood" : "oranje", titel: "Vorm", waarde: metPlus(vorm.totaal), tekst: "alles samen" },
               ]} />
-              <BelastingWeken cardioLogs={cardioLogs} workoutLogs={workoutLogs} profiel={schema.profile} onOpenSession={onOpenSession} onOpenKracht={onOpenKracht} />
-              <div className="tc-helften">
-                <section>
-                  <h2 className="tc-section-title">Herstel per meting</h2>
-                  <HerstelOpbouw herstel={vorm.herstel} onHerstel={() => setSub("herstel")} />
-                </section>
-                <section>
-                  <h2 className="tc-section-title">Verloop van je vorm</h2>
-              <div className="tc-chart-wrap">
-                <ResponsiveContainer width="100%" height={240}>
-                  <LineChart data={recentLoadSeries} margin={{ top: 5, right: 40, left: 0, bottom: 0 }}>
-                    <CartesianGrid stroke={RASTER} strokeDasharray="3 3" />
-                    <XAxis dataKey="label" stroke={AS} fontSize={11} minTickGap={28} interval="preserveStartEnd" />
-                    <YAxis stroke={AS} fontSize={12} />
-                    <Tooltip contentStyle={TOOLTIP} />
-                    <Legend wrapperStyle={{ fontSize: 12 }} />
-                    <Line type="monotone" dataKey="ctl" stroke={KLEUR.paars} strokeWidth={2} dot={false} name="Fitheid" />
-                    <Line type="monotone" dataKey="atl" stroke={KLEUR.teal} strokeWidth={2} dot={false} name="Vermoeidheid" />
-                    <Line type="monotone" dataKey="tsb" stroke={KLEUR.oranje} strokeWidth={2} dot={false} name="Vorm uit training" />
-                  </LineChart>
-                </ResponsiveContainer>
+              <div className="tc-helften tc-helften-gelijk">
+                <div className="tc-chart-wrap tc-chart-vul">
+                  <h3>Verloop</h3>
+                  <div>
+                    <ResponsiveContainer width="100%" height="100%">
+                        <LineChart data={recentLoadSeries} margin={{ top: 5, right: 16, left: -12, bottom: 0 }}>
+                          <CartesianGrid stroke={RASTER} strokeDasharray="3 3" />
+                          <XAxis dataKey="label" stroke={AS} fontSize={11} minTickGap={28} interval="preserveStartEnd" />
+                          <YAxis stroke={AS} fontSize={12} />
+                          <Tooltip contentStyle={TOOLTIP} />
+                          <Legend wrapperStyle={{ fontSize: 12 }} />
+                          <Line type="monotone" dataKey="ctl" stroke={KLEUR.paars} strokeWidth={2} dot={false} isAnimationActive={false} name="Fitheid" />
+                          <Line type="monotone" dataKey="atl" stroke={KLEUR.teal} strokeWidth={2} dot={false} isAnimationActive={false} name="Vermoeidheid" />
+                          <Line type="monotone" dataKey="tsb" stroke={KLEUR.oranje} strokeWidth={2} dot={false} isAnimationActive={false} name="Vorm uit training" />
+                        </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+                <HerstelOpbouw herstel={vorm.herstel} onHerstel={() => setSub("herstel")} />
               </div>
-                </section>
-              </div>
-              <BelastingUitleg />
               <details className="tc-import-help tc-uitleg">
                 <summary>Hoe worden fitheid, vermoeidheid, herstel en vorm berekend?</summary>
                 <p>
