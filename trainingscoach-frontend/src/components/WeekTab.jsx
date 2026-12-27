@@ -5,6 +5,7 @@ import BelastingDetail from "./BelastingDetail";
 import BelastingUitleg from "./shared/BelastingUitleg";
 import CijferTegels from "./shared/CijferTegels";
 import CoachOordeel from "./shared/CoachOordeel";
+import useVeeg from "../lib/useVeeg";
 import SportDetail from "./SportDetail";
 import SportRing from "./shared/SportRing";
 import { pauzeTekst } from "./shared/PauzePaneel";
@@ -39,6 +40,15 @@ export default function WeekTab({ cardioLogs = [], workoutLogs = [], profiel, on
     return () => { weg = true; };
   }, [datum]);
 
+  // Naar rechts vegen haalt de vorige week erbij, zoals je in een agenda bladert.
+  const [richting, setRichting] = useState("");
+  const magVerder = week && week.tot < todayStr();
+  const blader = (weken) => {
+    setRichting(weken < 0 ? " tc-week-terug" : " tc-week-verder");
+    setDatum(verschuif(week.van, 7 * weken));
+  };
+  const veeg = useVeeg({ naarRechts: () => blader(-1), naarLinks: () => { if (magVerder) blader(1); } });
+
   if (fout) return <div className="tc-error"><span>De week is niet op te halen: {fout}</span></div>;
   if (!week) return <p className="tc-import-help"><Loader2 size={14} className="spin" /> Laden…</p>;
 
@@ -56,12 +66,13 @@ export default function WeekTab({ cardioLogs = [], workoutLogs = [], profiel, on
     punten?.normaal && weekZin(punten.week / punten.normaal, week.lopend),
   ].filter(Boolean);
   return (
-    <div className="tc-week">
+    <div className="tc-week" {...veeg}>
+      <div key={week.van} className={"tc-week-blad" + richting}>
       <div className="tc-planner-nav">
-        <button className="tc-btn tc-btn-ghost tc-btn-sm" aria-label="Vorige week" onClick={() => setDatum(verschuif(week.van, -7))}><ChevronLeft size={14} /></button>
+        <button className="tc-btn tc-btn-ghost tc-btn-sm" aria-label="Vorige week" onClick={() => blader(-1)}><ChevronLeft size={14} /></button>
         <span className="tc-planner-range">{week.lopend ? "Deze week, " : ""}{formatDateNL(week.van)} tot en met {formatDateNL(week.tot)}</span>
-        <button className="tc-btn tc-btn-ghost tc-btn-sm" aria-label="Volgende week" disabled={week.tot >= todayStr()}
-          onClick={() => setDatum(verschuif(week.van, 7))}><ChevronRight size={14} /></button>
+        <button className="tc-btn tc-btn-ghost tc-btn-sm" aria-label="Volgende week" disabled={!magVerder}
+          onClick={() => blader(1)}><ChevronRight size={14} /></button>
       </div>
 
       {week.pauzes.map((p) => <p className="tc-import-help" key={p.id}><Palmtree size={14} /> {pauzeTekst(p)}</p>)}
@@ -117,6 +128,7 @@ export default function WeekTab({ cardioLogs = [], workoutLogs = [], profiel, on
         uitleg={week.lopend
           ? "De week loopt nog. De coach kijkt naar wat er al is, en zegt wat er volgende week anders moet."
           : "De coach kijkt terug op deze week en zegt wat er in de week erna anders moet."} />
+      </div>
 
       {sportPopup && (
         <SportDetail {...sportPopup} periode={week.lopend ? "Deze week" : `${formatDateNL(week.van)} tot en met ${formatDateNL(week.tot)}`}

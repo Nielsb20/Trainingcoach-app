@@ -989,6 +989,12 @@ button.tc-tile:hover { filter:brightness(1.08); }
 .tc-week .tc-blokkop { min-height:36px; margin-top:8px; }
 .tc-week .tc-card .tc-weeklijst { margin-top:0; }
 .tc-week .tc-cijfers { margin-bottom:16px; }
+/* Zijwaarts vegen bladert door de weken; op en neer blijft gewoon scrollen. */
+.tc-week { touch-action:pan-y pinch-zoom; overflow-x:clip; }
+.tc-week-terug { animation:tc-week-in .22s ease-out; --van:-32px; }
+.tc-week-verder { animation:tc-week-in .22s ease-out; --van:32px; }
+@keyframes tc-week-in { from { opacity:0; transform:translateX(var(--van)); } }
+@media (prefers-reduced-motion: reduce) { .tc-week-terug, .tc-week-verder { animation:none; } }
 .tc-week .tc-helften { gap:16px; margin:16px 0; }
 .tc-week .tc-helften h3 { margin:0; }
 .tc-week .tc-helften .tc-card { margin:0; }
