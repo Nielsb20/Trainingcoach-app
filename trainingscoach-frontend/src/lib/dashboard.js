@@ -5,7 +5,7 @@
  * beginnen, dagen zonder training die wel moeten meetellen, en ritten zonder
  * afstand (binnen, in ERG-modus).
  */
-import { baseSportOf, computeSessionLoads, toDateStr, WEEKDAYS } from "./calculations";
+import { baseSportOf, computeAvgSpeedKmh, computeSessionLoads, subTypeLabel, surfaceLabel, toDateStr, WEEKDAYS } from "./calculations";
 
 export const getal = (n, decimalen = 0) =>
   n.toLocaleString("nl-NL", { minimumFractionDigits: decimalen, maximumFractionDigits: decimalen });
@@ -110,6 +110,44 @@ export function trainingenIn(cardioLogs, workoutLogs, vandaag, dagen) {
     ...cardioLogs.map((log) => ({ log, sport: sportVan(log.type) })),
     ...workoutLogs.map((log) => ({ log, sport: "Kracht" })),
   ].filter(({ log }) => log.date >= vanaf && log.date <= vandaag).sort((a, b) => (a.log.date > b.log.date ? -1 : a.log.date < b.log.date ? 1 : 0));
+}
+
+/** Wat je van een cardiotraining wilt weten, op één regel; wat er niet is valt weg. */
+export function cardioRegel(c) {
+  const snelheid = computeAvgSpeedKmh(c.distance_km, c.duration_min);
+  return [
+    c.duration_min && `${Math.round(c.duration_min)} min`,
+    c.distance_km && `${getal(c.distance_km, 1)} km`,
+    snelheid && `${getal(snelheid, 1)} km/u`,
+    c.avg_power && `${Math.round(c.avg_power)} W`,
+    c.avg_hr && `${Math.round(c.avg_hr)} bpm`,
+    c.rpe && `RPE ${String(c.rpe).replace(".", ",")}`,
+    subTypeLabel(c.subType),
+    surfaceLabel(c.surface),
+  ].filter(Boolean).join(" · ");
+}
+
+/**
+ * Per sport de laatste vier weken naast de vier weken ervoor, de laatst gedane
+ * sport bovenaan. In kilometers, of in minuten als er in een van beide periodes
+ * een training zonder afstand zit: anders lijkt een rit binnen op stilstand.
+ * `verschil` is null als je de sport toen nog niet deed.
+ */
+export function sportVoortgang(cardioLogs, vandaag) {
+  const nuVanaf = plusDagen(vandaag, -27);
+  const toenVanaf = plusDagen(vandaag, -55);
+  return sportenIn(cardioLogs).map((sport) => {
+    const alle = cardioLogs.filter((c) => sportVan(c.type) === sport && c.date <= vandaag);
+    const nu = alle.filter((c) => c.date >= nuVanaf);
+    const toen = alle.filter((c) => c.date >= toenVanaf && c.date < nuVanaf);
+    const inKm = [...nu, ...toen].every((c) => c.distance_km);
+    const veld = inKm ? "distance_km" : "duration_min";
+    return {
+      sport, aantal: nu.length, maat: inKm ? "km" : "min", nu: som(nu, veld),
+      datum: alle.reduce((m, c) => (c.date > m ? c.date : m), ""),
+      verschil: alle.some((c) => c.date < nuVanaf) ? som(nu, veld) - som(toen, veld) : null,
+    };
+  }).filter((r) => r.datum).sort((a, b) => (a.datum > b.datum ? -1 : a.datum < b.datum ? 1 : 0));
 }
 
 /** Gewicht keer herhalingen, over alle sets. */
