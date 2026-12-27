@@ -994,7 +994,18 @@ button.tc-tile:hover { filter:brightness(1.08); }
 .tc-week .tc-card .tc-weeklijst { margin-top:0; }
 .tc-week .tc-cijfers { margin-bottom:16px; }
 /* Zijwaarts vegen bladert door de weken; op en neer blijft gewoon scrollen. */
-.tc-week { touch-action:pan-y pinch-zoom; overflow-x:clip; }
+.tc-week, .tc-veegbaar { touch-action:pan-y pinch-zoom; overflow-x:clip; }
+/* Een tabel die toch te breed is moet zelf kunnen schuiven. */
+@media (min-width: 701px) { .tc-veegbaar .tc-table-scroll { touch-action:auto; } }
+.tc-table tfoot td { border-bottom:none; border-top:1px solid var(--border); font-weight:600; }
+.tc-smal { display:none; }
+@media (max-width: 700px) {
+  .tc-breed { display:none; }
+  .tc-smal { display:block; }
+  .tc-veegbaar .tc-table-scroll .tc-table { display:table; white-space:normal; }
+  .tc-veegbaar .tc-table-scroll th, .tc-veegbaar .tc-table-scroll td { padding-left:4px; padding-right:4px; }
+  .tc-veegbaar .tc-table-scroll td.tc-mono { white-space:nowrap; }
+}
 .tc-week-terug { animation:tc-week-in .22s ease-out; --van:-32px; }
 .tc-week-verder { animation:tc-week-in .22s ease-out; --van:32px; }
 @keyframes tc-week-in { from { opacity:0; transform:translateX(var(--van)); } }

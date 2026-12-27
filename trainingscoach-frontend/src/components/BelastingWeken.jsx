@@ -6,6 +6,7 @@ import { todayStr } from "../lib/calculations";
 import { belastingPerWeek } from "../lib/dashboard";
 import { AS, kleurVan, RASTER, TOOLTIP } from "../lib/kleuren";
 import { datumKort } from "../lib/uiHelpers";
+import useVeeg from "../lib/useVeeg";
 
 /** Belasting per week, met ernaast de trainingen van de week die je aanklikt. */
 export default function BelastingWeken({ cardioLogs, workoutLogs, profiel, onOpenSession, onOpenKracht }) {
@@ -15,9 +16,18 @@ export default function BelastingWeken({ cardioLogs, workoutLogs, profiel, onOpe
   const week = weken[gekozen];
   const sporten = [...new Set(weken.flatMap((w) => Object.keys(w.perSport)))];
   const data = weken.map((w) => ({ ...w.perSport, kort: datumKort(w.van) }));
+  const [richting, setRichting] = useState("");
+  const blader = (n) => {
+    if (!weken[gekozen + n]) return;
+    setRichting(n < 0 ? " tc-week-terug" : " tc-week-verder");
+    setGekozen(gekozen + n);
+  };
+  const veeg = useVeeg({ naarRechts: () => blader(-1), naarLinks: () => blader(1) });
   const kies = (e) => {
     const i = Number(e?.activeTooltipIndex ?? NaN);
-    if (weken[i]) setGekozen(i);
+    if (!weken[i]) return;
+    setRichting("");
+    setGekozen(i);
   };
   return (
     <section>
@@ -25,7 +35,7 @@ export default function BelastingWeken({ cardioLogs, workoutLogs, profiel, onOpe
         <h2>Belasting per week</h2>
         <span className="tc-import-help">Klik op een week om te zien waar die uit bestaat.</span>
       </div>
-      <div className="tc-helften tc-helften-gelijk">
+      <div className="tc-helften tc-helften-gelijk tc-veegbaar" {...veeg}>
         <div className="tc-chart-wrap tc-chart-klik tc-chart-vul">
           <div>
             <ResponsiveContainer width="100%" height="100%">
@@ -51,11 +61,13 @@ export default function BelastingWeken({ cardioLogs, workoutLogs, profiel, onOpe
               <span className="tc-history-detail">{week.normaal ? `normaal ${week.normaal} punten per week` : `${datumKort(week.van)} tot en met ${datumKort(week.tot)}`}</span>
             </div>
             <span className="tc-weekkeuze">
-              <button className="tc-btn tc-btn-ghost tc-btn-sm" aria-label="Vorige week" disabled={gekozen === 0} onClick={() => setGekozen(gekozen - 1)}><ChevronLeft size={14} /></button>
-              <button className="tc-btn tc-btn-ghost tc-btn-sm" aria-label="Volgende week" disabled={week.lopend} onClick={() => setGekozen(gekozen + 1)}><ChevronRight size={14} /></button>
+              <button className="tc-btn tc-btn-ghost tc-btn-sm" aria-label="Vorige week" disabled={gekozen === 0} onClick={() => blader(-1)}><ChevronLeft size={14} /></button>
+              <button className="tc-btn tc-btn-ghost tc-btn-sm" aria-label="Volgende week" disabled={week.lopend} onClick={() => blader(1)}><ChevronRight size={14} /></button>
             </span>
           </div>
-          <BelastingLijst week={week} onOpenSession={onOpenSession} onOpenKracht={onOpenKracht} />
+          <div key={week.van} className={"tc-week-blad" + richting}>
+            <BelastingLijst week={week} onOpenSession={onOpenSession} onOpenKracht={onOpenKracht} />
+          </div>
         </section>
       </div>
     </section>

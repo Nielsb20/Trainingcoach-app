@@ -628,6 +628,20 @@ describe("Cardio per sport", () => {
     expect(screen.getByText("40 km")).toBeInTheDocument();
     expect(screen.getByText("25 km")).toBeInTheDocument();
   });
+
+  it("begint bij de week van je laatste sessie en bladert terug", () => {
+    const rit = (id, date, distance_km) => ({ id, type: "Fietsen", distance_km, duration_min: 60, date });
+    render(<GeschiedenisTab schema={{ days: [], cardioDays: [], profile: {} }} workoutLogs={[]} weightLogs={[]}
+      cardioLogs={[rit("1", "2026-09-16", 41), rit("2", "2026-09-02", 33)]} sub="cardio" />);
+    expect(screen.getByText("41 km")).toBeInTheDocument();
+    expect(screen.queryByText("33 km")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Vorige week" }));
+    expect(screen.getByText("Geen cardio in deze week.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Vorige week" }));
+    expect(screen.getByText("33 km")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Toon alle 2 sessies" }));
+    expect(screen.getByText("41 km")).toBeInTheDocument();
+  });
 });
 
 describe("Slot", () => {
@@ -712,20 +726,33 @@ describe("Hersteltabel", () => {
     expect(screen.queryByText(/12\.2999/)).not.toBeInTheDocument();
   });
 
-  it("toont standaard een week en de rest pas op verzoek", async () => {
-    const dagen = Array.from({ length: 34 }, (_, i) =>
-      dag(`2026-09-${String(i + 1).padStart(2, "0")}`)
-    );
-    vi.spyOn(api, "getWellnessLogs").mockResolvedValue(dagen);
-    render(<WellnessTab />);
+  it("bladert per week, met de knoppen en met een veeg, en toont alles op verzoek", async () => {
+    // 1 tot en met 20 september 2026; de laatste week begint op maandag 14 september.
+    vi.spyOn(api, "getWellnessLogs").mockResolvedValue(Array.from({ length: 20 }, (_, i) =>
+      dag(`2026-09-${String(i + 1).padStart(2, "0")}`, { sleepScore: 60 + i })));
+    const { container } = render(<WellnessTab />);
+    await screen.findByText(/14 sep.* tot en met 20 sep/);
+    const rijen = () => container.querySelectorAll("tbody tr").length;
+    expect(rijen()).toBe(7);
+    expect(screen.getByText("Gemiddeld").closest("tr")).toHaveTextContent("76");
 
-    const knop = await screen.findByRole("button", { name: "Toon alle 34 dagen" });
-    // Honderdtwintig regels openklappen duwt alles eronder van het scherm af.
-    expect(document.querySelectorAll("tbody tr")).toHaveLength(7);
+    fireEvent.click(screen.getByRole("button", { name: "Vorige week" }));
+    expect(screen.getByText(/7 sep.* tot en met 13 sep/)).toBeInTheDocument();
+    const veeg = (van, naar) => {
+      fireEvent.touchStart(container.querySelector("tbody td"), { touches: [{ clientX: van, clientY: 300 }] });
+      fireEvent.touchEnd(container.querySelector("tbody td"), { changedTouches: [{ clientX: naar, clientY: 305 }] });
+    };
+    veeg(100, 300);
+    expect(rijen()).toBe(6);
+    // Verder terug staat er niets.
+    expect(screen.getByRole("button", { name: "Vorige week" })).toBeDisabled();
+    veeg(300, 100);
+    expect(rijen()).toBe(7);
 
-    fireEvent.click(knop);
-    expect(document.querySelectorAll("tbody tr")).toHaveLength(34);
-    expect(screen.getByRole("button", { name: "Toon alleen de laatste 7 dagen" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Toon alle 20 dagen" }));
+    expect(rijen()).toBe(20);
+    fireEvent.click(screen.getByRole("button", { name: "Toon per week" }));
+    expect(rijen()).toBe(7);
   });
 });
 
@@ -974,7 +1001,7 @@ describe("Voortgang, Kracht", () => {
     const lijst = screen.getByRole("region", { name: "Je oefeningen" });
     expect(lijst).toHaveTextContent(/90 kg × 6\+10 kgsinds/);
     expect(lijst).toHaveTextContent("40 herh.eerste keer");
-    expect(screen.getByText("Belasting", { selector: ".tc-tile-title" }).parentElement).toHaveTextContent(/50punten deze week, normaal 13/);
+    expect(screen.getByText("Belasting", { selector: ".tc-tile-title" }).parentElement).toHaveTextContent(/50punten, normaal 13 per week/);
     expect(screen.getByText(/Wat is belasting/).closest("details")).toHaveTextContent("30 min op RPE 6 is 30");
     fireEvent.click(screen.getByRole("button", { name: "Plank" }));
     expect(screen.getByRole("dialog", { name: "Verloop Plank" })).toHaveTextContent("1 keer gedaan");
@@ -986,5 +1013,15 @@ describe("Voortgang, Kracht", () => {
     expect(open).toHaveBeenCalledWith("b");
     fireEvent.keyDown(verloop, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
+
+    // Een week terug: de tegels en de lijst gaan mee, de oefeningen blijven staan.
+    fireEvent.click(screen.getByRole("button", { name: "Vorige week" }));
+    expect(screen.getByText(/^Trainingen, week van/)).toBeInTheDocument();
+    expect(screen.getByText("Getild").parentElement).toHaveTextContent("525");
+    expect(lijst).toHaveTextContent(/90 kg × 6/);
+    fireEvent.click(screen.getByRole("button", { name: "Vorige week" }));
+    expect(screen.getByText("Geen krachttraining in deze week.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Toon alle 3 trainingen" }));
+    expect(screen.getAllByTitle("Bekijk de analyse")).toHaveLength(3);
   });
 });

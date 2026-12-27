@@ -3,7 +3,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { TrendingUp, Search, Loader2 } from "lucide-react";
 import ConfirmDeleteButton from "./shared/ConfirmDeleteButton";
 import { formatDateNL, todayStr, computeAvgSpeedKmh, computeForm, getWeightAtDate, computeSessionRpe, subTypeLabel, surfaceLabel } from "../lib/calculations";
-import { komma, timeOfDayLabel, zonderVannacht } from "../lib/uiHelpers";
+import { dagKort, komma, timeOfDayLabel, zonderVannacht } from "../lib/uiHelpers";
 import BelastingWeken from "./BelastingWeken";
 import BelastingUitleg from "./shared/BelastingUitleg";
 import CijferTegels from "./shared/CijferTegels";
@@ -14,8 +14,10 @@ import WeightTab from "./WeightTab";
 import WellnessTab from "./WellnessTab";
 import { minutenAlsDuur } from "../lib/recovery";
 import WeekTab from "./WeekTab";
+import WeekKop from "./shared/WeekKop";
 import * as api from "../api/client";
 import useVorm from "../lib/useVorm";
+import useWeken from "../lib/useWeken";
 import { sportenIn, sportVan } from "../lib/dashboard";
 import { AS, kleurVan, KLEUR, RASTER, TOOLTIP } from "../lib/kleuren";
 import Uitleg from "./shared/Uitleg";
@@ -118,6 +120,11 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
   const [gekozenSport, setGekozenSport] = useState(null);
   const sport = sporten.includes(gekozenSport) ? gekozenSport : null;
   const zichtbareLogs = sport ? cardioLogs.filter((c) => sportVan(c.type) === sport) : cardioLogs;
+  const [alleCardio, setAlleCardio] = useState(false);
+  const datums = cardioLogs.map((c) => c.date);
+  // Op maandagochtend is deze week leeg; begin bij de week van je laatste sessie.
+  const blad = useWeken({ datums, begin: datums.reduce((max, d) => (d > max ? d : max), ""), uit: alleCardio });
+  const tabelLogs = alleCardio ? zichtbareLogs : zichtbareLogs.filter((c) => blad.bevat(c.date));
   // Zwemmen of een rit in ERG-modus heeft vaak geen afstand; dan zegt de duur meer.
   const maat = zichtbareLogs.some((c) => c.distance_km) ? "distance_km" : "duration_min";
   const cardioChartData = [...zichtbareLogs]
@@ -190,15 +197,20 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
                   </LineChart>
                 </ResponsiveContainer>
               </div>
-              <div className="tc-tabel-tegel tc-table-scroll">
+              <div className="tc-veegbaar" {...blad.veeg}>
+              {!alleCardio && <WeekKop {...blad} />}
+              <div key={alleCardio ? "alles" : blad.van} className={"tc-tabel-tegel tc-table-scroll tc-week-blad" + blad.richting}>
+              {tabelLogs.length === 0 ? (
+                <p className="tc-import-help">Geen {sport ? `sessies ${sport.toLowerCase()}` : "cardio"} in deze week.</p>
+              ) : (
               <table className="tc-table">
-                <thead><tr><th>Datum</th><th>Moment</th><th>Type</th><th>Duur</th><th>Afstand</th><th>Gem./Max HR</th><th>Snelheid</th><th>Vermogen</th><th>Cadans</th><th>Hoogte</th><th></th><th></th></tr></thead>
+                <thead><tr><th>Datum</th><th className="tc-breed">Moment</th><th>Type</th><th>Duur</th><th>Afstand</th><th className="tc-breed">Gem./Max HR</th><th className="tc-breed">Snelheid</th><th className="tc-breed">Vermogen</th><th className="tc-breed">Cadans</th><th className="tc-breed">Hoogte</th><th></th><th></th></tr></thead>
                 <tbody>
-                  {zichtbareLogs.map((c) => (
+                  {tabelLogs.map((c) => (
                     <Fragment key={c.id}>
                       <tr>
-                        <td>{formatDateNL(c.date)}</td>
-                        <td>{c.timeOfDay ? timeOfDayLabel(c.timeOfDay) : "–"}</td>
+                        <td>{alleCardio ? formatDateNL(c.date) : dagKort(c.date)}</td>
+                        <td className="tc-breed">{c.timeOfDay ? timeOfDayLabel(c.timeOfDay) : "–"}</td>
                         {/* Met het fietstype erbij, want dit is de tabel waar je
                             16,6 km/u naast 25,2 km/u ziet staan en je afvraagt
                             wat er aan de hand is. */}
@@ -212,21 +224,25 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
                               {[subTypeLabel(c.subType), surfaceLabel(c.surface), c.rpe && `RPE ${komma(c.rpe)}`].filter(Boolean).join(" · ")}
                             </div>
                           )}
+                          {/* Op een telefoon vallen die kolommen weg, zodat de tabel past en je kunt vegen. */}
+                          <div className="tc-table-sublabel tc-smal">
+                            {[c.avg_hr && `${c.avg_hr} bpm`, computeAvgSpeedKmh(c.distance_km, c.duration_min) && `${komma(computeAvgSpeedKmh(c.distance_km, c.duration_min))} km/u`, c.avg_power && `${c.avg_power} W`].filter(Boolean).join(" · ")}
+                          </div>
                         </td>
                         <td className="tc-mono">
                           {c.duration_min ? `${komma(c.duration_min)} min` : "–"}
                           {c.total_duration_min && c.total_duration_min > c.duration_min ? ` (${komma(c.total_duration_min)})` : ""}
                         </td>
                         <td className="tc-mono">{c.distance_km ? `${komma(c.distance_km)} km` : "–"}</td>
-                        <td className="tc-mono">{c.avg_hr ? `${c.avg_hr}` : "–"}{c.max_hr ? ` / ${c.max_hr} bpm` : (c.avg_hr ? " bpm" : "")}</td>
-                        <td className="tc-mono">{computeAvgSpeedKmh(c.distance_km, c.duration_min) ? `${komma(computeAvgSpeedKmh(c.distance_km, c.duration_min))} km/u` : "–"}</td>
-                        <td className="tc-mono">
+                        <td className="tc-mono tc-breed">{c.avg_hr ? `${c.avg_hr}` : "–"}{c.max_hr ? ` / ${c.max_hr} bpm` : (c.avg_hr ? " bpm" : "")}</td>
+                        <td className="tc-mono tc-breed">{computeAvgSpeedKmh(c.distance_km, c.duration_min) ? `${komma(computeAvgSpeedKmh(c.distance_km, c.duration_min))} km/u` : "–"}</td>
+                        <td className="tc-mono tc-breed">
                           {c.avg_power ? `${c.avg_power}` : "–"}{c.max_power ? ` / ${c.max_power} W` : (c.avg_power ? " W" : "")}
                           {c.weighted_avg_power ? ` (NP ${c.weighted_avg_power})` : ""}
                           {c.avg_power && getWeightAtDate(weightLogs, c.date) ? ` · ${komma((c.avg_power / getWeightAtDate(weightLogs, c.date)).toFixed(1))} W/kg` : ""}
                         </td>
-                        <td className="tc-mono">{c.avg_cadence ? `${c.avg_cadence}` : "–"}{c.max_cadence ? ` / ${c.max_cadence}` : ""}</td>
-                        <td className="tc-mono">{c.elevation_gain_m ? `↑${c.elevation_gain_m}m` : "–"}{c.elevation_loss_m ? ` ↓${c.elevation_loss_m}m` : ""}</td>
+                        <td className="tc-mono tc-breed">{c.avg_cadence ? `${c.avg_cadence}` : "–"}{c.max_cadence ? ` / ${c.max_cadence}` : ""}</td>
+                        <td className="tc-mono tc-breed">{c.elevation_gain_m ? `↑${c.elevation_gain_m}m` : "–"}{c.elevation_loss_m ? ` ↓${c.elevation_loss_m}m` : ""}</td>
                         <td>
                           <button className="tc-icon-btn" title="Analyse en beoordeling"
                             onClick={() => onOpenSession && onOpenSession(c.id)}>
@@ -288,7 +304,12 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
                   ))}
                 </tbody>
               </table>
+              )}
               </div>
+              </div>
+              {(alleCardio || zichtbareLogs.length > tabelLogs.length) && (
+                <button className="tc-link-btn" onClick={() => setAlleCardio(!alleCardio)}>{alleCardio ? "Toon per week" : `Toon alle ${zichtbareLogs.length} sessies`}</button>
+              )}
               <Uitleg begrippen={["cadans", "np", "wattPerKg"]} />
             </>
           )}
