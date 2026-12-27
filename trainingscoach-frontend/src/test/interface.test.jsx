@@ -627,18 +627,20 @@ describe("Voortgang, Cardio", () => {
     toon([rit("1", "2026-09-16", 41), rit("2", "2026-09-02", 33)]);
     const trainingen = () => screen.queryAllByTitle("Bekijk de analyse").map((k) => k.textContent);
     expect(trainingen()).toEqual([expect.stringContaining("41,0 km")]);
-    expect(screen.getByText("Afstand").parentElement).toHaveTextContent("41,0km");
+    expect(screen.getByText("Afstand", { selector: ".tc-tile-title" }).parentElement).toHaveTextContent("41,0km");
     // Normaal is het gemiddelde van de weken ervoor, ook als er een lege tussen zit.
-    expect(screen.getByText("Tijd").parentElement).toHaveTextContent("1u00normaal 0u30 per week");
+    expect(screen.getByText("Trainingen", { selector: ".tc-tile-title" }).parentElement).toHaveTextContent("11u00, normaal 0u30 per week");
     fireEvent.click(screen.getByRole("button", { name: "Vorige week" }));
-    expect(screen.getByText("Geen cardio in deze week.")).toBeInTheDocument();
+    expect(screen.getByText(/Geen fietsen in deze week/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Vorige week" }));
     expect(trainingen()).toEqual([expect.stringContaining("33,0 km")]);
     fireEvent.click(screen.getByRole("button", { name: "Toon alle 2 trainingen" }));
     expect(trainingen()).toHaveLength(2);
   });
 
-  it("zet per sport vier weken naast de vier ervoor, en opent het verloop", () => {
+  afterEach(() => localStorage.clear());
+
+  it("zet per sport vier weken naast de vier ervoor, en laat er één zien als je die kiest", () => {
     const open = vi.fn();
     toon([rit("a", dag(1), 40), rit("b", dag(30), 25, "Fietsen (Herstel)"), rit("c", dag(2), 5, "Wandelen"), rit("d", dag(3), null, "Zwemmen")], open);
     const sporten = screen.getByRole("region", { name: "Je sporten" });
@@ -646,11 +648,16 @@ describe("Voortgang, Cardio", () => {
     // Zonder afstand telt de tijd, en zonder eerdere weken is er geen verschil.
     expect(sporten).toHaveTextContent(/Zwemmen.*1u001×–/);
     fireEvent.click(within(sporten).getByRole("button", { name: "Fietsen" }));
-    const verloop = screen.getByRole("dialog", { name: "Fietsen" });
-    expect(verloop).toHaveTextContent("Afstand per training");
-    expect(verloop).toHaveTextContent("65,0km");
-    fireEvent.click(within(verloop).getAllByTitle("Bekijk de analyse")[1]);
+    // Nu gaat alles alleen over fietsen, en dat blijft zo als je terugkomt.
+    expect(screen.queryByRole("region", { name: "Je sporten" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Verloop Fietsen" })).toHaveTextContent(/Trainingen11gelijkTijd1u001u00gelijkAfstand40,0 km25,0 km\+15,0 kmSnelheid40,0 km\/u25,0 km\/u\+15,0 km\/u/);
+    fireEvent.click(screen.getByRole("button", { name: "Toon alle 2 trainingen" }));
+    const lijst = screen.getAllByTitle("Bekijk de analyse");
+    expect(lijst).toHaveLength(2);
+    fireEvent.click(lijst[1]);
     expect(open).toHaveBeenCalledWith("b");
+    fireEvent.click(within(screen.getByRole("group", { name: "Sport" })).getByRole("button", { name: "Alles" }));
+    expect(screen.getByRole("region", { name: "Je sporten" })).toBeInTheDocument();
   });
 });
 

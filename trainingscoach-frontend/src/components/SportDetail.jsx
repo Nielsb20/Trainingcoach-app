@@ -1,19 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import CijferTegels from "./shared/CijferTegels";
 import { cardioRegel, duur, getal, krachtNaam, krachtRegel, sportVan, trainingenIn } from "../lib/dashboard";
-import { AS, kleurVan, RASTER, TOOLTIP } from "../lib/kleuren";
+import { kleurVan } from "../lib/kleuren";
 import { datumKort } from "../lib/uiHelpers";
 
 const AANTAL = 20;
 
 /**
  * De trainingen achter "Trainingen per sport", in een pop-up. `sporten` komt uit
- * perSport, zodat de cijfers hier dezelfde zijn als op de tegel. Met `verloop`
- * staat er bij één sport ook een lijn van al die trainingen.
+ * perSport, zodat de cijfers hier dezelfde zijn als op de tegel.
  */
-export default function SportDetail({ begin, periode, sporten, cardioLogs, workoutLogs, vandaag, dagen, verloop = false, onOpenSession, onOpenKracht, onClose }) {
+export default function SportDetail({ begin, periode, sporten, cardioLogs, workoutLogs, vandaag, dagen, onOpenSession, onOpenKracht, onClose }) {
   const [sport, setSport] = useState(begin);
   const [alles, setAlles] = useState(false);
   const sluit = useRef(null);
@@ -22,9 +20,6 @@ export default function SportDetail({ begin, periode, sporten, cardioLogs, worko
   const gekozen = sporten.filter((s) => !sport || s.sport === sport);
   const totaal = (veld) => gekozen.reduce((s, x) => s + (x[veld] || 0), 0);
   const lijst = trainingenIn(cardioLogs, workoutLogs, vandaag, dagen).filter((t) => !sport || t.sport === sport);
-  // Zwemmen of een rit in ERG-modus heeft vaak geen afstand; dan zegt de duur meer.
-  const maat = lijst.some((t) => t.log.distance_km) ? { veld: "distance_km", eenheid: "km", kop: "Afstand per training" } : { veld: "duration_min", eenheid: "min", kop: "Duur per training" };
-  const punten = verloop && sport ? lijst.filter((t) => t.log[maat.veld]).reverse().map((t) => ({ kort: datumKort(t.log.date), waarde: t.log[maat.veld] })) : [];
   const kies = (s) => { setSport(s); setAlles(false); };
 
   return (
@@ -55,21 +50,6 @@ export default function SportDetail({ begin, periode, sporten, cardioLogs, worko
           totaal("km") > 0 && { kleur: "paars", titel: "Afstand", waarde: getal(totaal("km"), 1), eenheid: "km" },
           sport === "Kracht" && { kleur: "oranje", titel: "Getild", waarde: getal(totaal("kg")), eenheid: "kg" },
         ]} />
-
-        {punten.length > 1 && (
-          <div className="tc-chart-wrap">
-            <h3 className="tc-tegelkop">{maat.kop}</h3>
-            <ResponsiveContainer width="100%" height={180}>
-              <LineChart data={punten} margin={{ top: 5, right: 20, left: 0, bottom: 0 }}>
-                <CartesianGrid stroke={RASTER} strokeDasharray="3 3" />
-                <XAxis dataKey="kort" stroke={AS} fontSize={11} minTickGap={24} />
-                <YAxis stroke={AS} fontSize={12} width={56} unit={` ${maat.eenheid}`} />
-                <Tooltip contentStyle={TOOLTIP} formatter={(v) => [`${getal(v, 1)} ${maat.eenheid}`, sport]} />
-                <Line type="monotone" dataKey="waarde" stroke={kleurVan(sport)} strokeWidth={2} dot={{ r: 3, fill: kleurVan(sport) }} isAnimationActive={false} />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        )}
 
         <div className="tc-trainingen">
           {(alles ? lijst : lijst.slice(0, AANTAL)).map(({ log, sport: s }) => {
