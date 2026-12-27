@@ -127,6 +127,19 @@ export function cardioRegel(c) {
   ].filter(Boolean).join(" · ");
 }
 
+/** Gemiddelde snelheid in km/u over de trainingen met een afstand én een duur, of null. */
+export function snelheidVan(logs) {
+  const mee = logs.filter((c) => c.distance_km && c.duration_min);
+  return mee.length ? som(mee, "distance_km") / (som(mee, "duration_min") / 60) : null;
+}
+
+/** Hardlopers rekenen in minuten per kilometer, de rest in km/u. */
+export function tempoTekst(sport, kmu) {
+  if (sport !== "Hardlopen") return `${getal(kmu, 1)} km/u`;
+  const sec = Math.round(3600 / kmu);
+  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")} /km`;
+}
+
 /**
  * Per sport de laatste vier weken naast de vier weken ervoor, de laatst gedane
  * sport bovenaan. In kilometers, of in minuten als er in een van beide periodes

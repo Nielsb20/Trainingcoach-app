@@ -1018,3 +1018,5 @@ button.tc-tile:hover { filter:brightness(1.08); }
 /* In .tc-chart-vul rekt elke div uit; de keuze hoort zo hoog te zijn als zijn knoppen. */
 .tc-chart-vul > .tc-lijnkeuze { flex:none; height:auto; min-height:0; margin:0 0 12px; }
 .tc-lijnkeuze .tc-subtab { flex:1 1 auto; padding:7px 8px; font-size:12.5px; }
+.tc-chart-wrap > .tc-lijnkeuze { margin:0 0 12px; }
+.tc-sportkeuze { margin-bottom:12px; }

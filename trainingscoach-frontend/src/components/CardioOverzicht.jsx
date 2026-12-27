@@ -1,33 +1,43 @@
 import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import SportDetail from "./SportDetail";
+import SportVerloop from "./SportVerloop";
 import CijferTegels from "./shared/CijferTegels";
 import ConfirmDeleteButton from "./shared/ConfirmDeleteButton";
 import Uitleg from "./shared/Uitleg";
 import WeekKop from "./shared/WeekKop";
 import { todayStr } from "../lib/calculations";
-import { belastingPerWeek, cardioRegel, dagenTussen, duur, getal, maandagVan, perSport, sportenIn, sportVan, sportVoortgang, wanneer } from "../lib/dashboard";
+import { belastingPerWeek, cardioRegel, dagenTussen, duur, getal, maandagVan, snelheidVan, sportenIn, sportVan, sportVoortgang, tempoTekst, wanneer } from "../lib/dashboard";
 import { AS, kleurVan, RASTER, TOOLTIP } from "../lib/kleuren";
 import { datumKort } from "../lib/uiHelpers";
 import useWeken from "../lib/useWeken";
 
 const WEKEN = 12;
+const BEWAARD = "voortgang-cardio-sport";
 const som = (lijst, veld) => lijst.reduce((s, x) => s + (x[veld] || 0), 0);
 
 /**
  * Voortgang, Cardio, met dezelfde opbouw als Kracht: hoe je week eruitziet, hoe
  * elke sport ervoor staat, hoeveel je per week deed en wat je in die week deed.
- * Een sport opent zijn verloop, een training zijn analyse.
+ * Met de keuze bovenaan gaat alles over één sport; kilometers wandelen en fietsen
+ * bij elkaar zeggen weinig. Een training opent zijn analyse.
  */
-export default function CardioOverzicht({ cardioLogs, profiel, onOpenSession, onVerwijder }) {
-  const [sport, setSport] = useState(null);
+export default function CardioOverzicht({ cardioLogs: alleLogs, profiel, onOpenSession, onVerwijder }) {
+  const alleSporten = useMemo(() => sportenIn(alleLogs), [alleLogs]);
+  const [gekozenSport, setGekozenSport] = useState(() => localStorage.getItem(BEWAARD));
+  // Eén sport is altijd die ene; een bewaarde sport kan inmiddels weg zijn.
+  const sport = alleSporten.length === 1 ? alleSporten[0] : alleSporten.includes(gekozenSport) ? gekozenSport : null;
+  const kiesSport = (s) => {
+    setGekozenSport(s);
+    if (s) localStorage.setItem(BEWAARD, s); else localStorage.removeItem(BEWAARD);
+  };
+  const cardioLogs = useMemo(() => (sport ? alleLogs.filter((c) => sportVan(c.type) === sport) : alleLogs), [alleLogs, sport]);
   const [alles, setAlles] = useState(false);
   const vandaag = todayStr();
   const trainingen = useMemo(() => [...cardioLogs].sort((a, b) => (a.date > b.date ? -1 : a.date < b.date ? 1 : 0)), [cardioLogs]);
   const laatste = trainingen[0];
-  const eerste = trainingen.at(-1).date;
+  const eerste = alleLogs.reduce((min, c) => (c.date < min ? c.date : min), vandaag);
   // Op maandagochtend is deze week leeg; begin bij de week van je laatste training.
-  const blad = useWeken({ datums: trainingen.map((c) => c.date), begin: laatste.date, uit: alles });
+  const blad = useWeken({ datums: alleLogs.map((c) => c.date), begin: laatste.date, uit: alles });
 
   const alleWeken = useMemo(() => {
     const aantal = Math.max(1, Math.round(dagenTussen(maandagVan(eerste), maandagVan(vandaag)) / 7) + 1);
@@ -43,7 +53,13 @@ export default function CardioOverzicht({ cardioLogs, profiel, onOpenSession, on
   const ervoor = alleWeken.slice(Math.max(0, nr - 4), nr);
   const normaleTijd = ervoor.length ? som(ervoor, "minuten") / ervoor.length : null;
   const km = som(week, "distance_km");
-  const langste = week.reduce((m, c) => ((c.distance_km || 0) > (m?.distance_km || 0) ? c : m), null);
+  const ervoorLogs = ervoor.flatMap((w) => w.sessies.map((t) => t.log));
+  const normaleKm = ervoor.length ? som(ervoorLogs, "distance_km") / ervoor.length : null;
+  const snelheid = snelheidVan(week);
+  const normaleSnelheid = snelheidVan(ervoorLogs);
+  const kmPerSport = sportenIn(week)
+    .map((s) => ({ s, km: som(week.filter((c) => sportVan(c.type) === s), "distance_km") }))
+    .filter((x) => x.km).map((x) => `${getal(x.km, 1)} ${x.s.toLowerCase()}`);
 
   // De grafiek schuift pas mee als je verder terug bent dan hij laat zien.
   const vanaf = Math.max(0, Math.min(nr, alleWeken.length - WEKEN));
@@ -57,32 +73,45 @@ export default function CardioOverzicht({ cardioLogs, profiel, onOpenSession, on
   const verschil = (rij) => {
     if (rij.verschil === null) return "–";
     const v = rij.maat === "km" ? getal(Math.abs(rij.verschil), 1) : duur(Math.abs(rij.verschil));
-    if (/^0(,0|u00)$/.test(v)) return "gelijk";
+    if (!/[1-9]/.test(v)) return "gelijk";
     return `${rij.verschil > 0 ? "+" : "−"}${v}${rij.maat === "km" ? " km" : ""}`;
   };
 
   return (
     <div className="tc-veegbaar" {...blad.veeg}>
+      {alleSporten.length > 1 && (
+        <div className="tc-subtabs tc-sportkeuze" role="group" aria-label="Sport">
+          {[null, ...alleSporten].map((s) => (
+            <button key={s || "alles"} className={"tc-subtab" + (s === sport ? " active-event" : "")} aria-pressed={s === sport} onClick={() => kiesSport(s)}>{s || "Alles"}</button>
+          ))}
+        </div>
+      )}
       <WeekKop {...blad} />
-      <div key={blad.van} className={"tc-week-blad" + blad.richting}>
-        <CijferTegels tegels={[
+      <div key={`${sport}-${blad.van}`} className={"tc-week-blad" + blad.richting}>
+        <CijferTegels tegels={sport ? [
+          { kleur: "teal", titel: "Trainingen", waarde: week.length, tekst: week.length ? `${duur(deWeek.minuten)}${normaleTijd === null ? "" : `, normaal ${duur(normaleTijd)} per week`}` : "niets gelogd" },
+          { kleur: "paars", titel: "Afstand", waarde: getal(km, 1), eenheid: "km", tekst: normaleKm === null ? "in deze week" : `normaal ${getal(normaleKm, 1)} km per week` },
+          { kleur: "blauw", titel: sport === "Hardlopen" ? "Tempo" : "Snelheid", waarde: snelheid ? tempoTekst(sport, snelheid) : "–",
+            tekst: normaleSnelheid ? `gemiddeld, normaal ${tempoTekst(sport, normaleSnelheid)}` : "gemiddeld" },
+          { kleur: "oranje", titel: "Belasting", waarde: deWeek.punten, tekst: deWeek.normaal ? `punten, normaal ${deWeek.normaal} per week` : "punten" },
+        ] : [
           { kleur: "teal", titel: "Trainingen", waarde: week.length,
             tekst: sportenIn(week).map((s) => `${week.filter((c) => sportVan(c.type) === s).length}× ${s.toLowerCase()}`).join(", ") || (blad.lopend ? "nog niets gelogd" : "niets gelogd") },
           { kleur: "blauw", titel: "Tijd", waarde: duur(deWeek.minuten), tekst: normaleTijd === null ? "in deze week" : `normaal ${duur(normaleTijd)} per week` },
           { kleur: "paars", titel: "Afstand", waarde: getal(km, 1), eenheid: "km",
-            tekst: langste ? `langste ${getal(langste.distance_km, 1)} km, ${sportVan(langste.type).toLowerCase()}` : "geen afstand gemeten" },
+            tekst: kmPerSport.join(", ") || "geen afstand gemeten" },
           { kleur: "oranje", titel: "Belasting", waarde: deWeek.punten, tekst: deWeek.normaal ? `punten, normaal ${deWeek.normaal} per week` : "punten" },
         ]} />
       </div>
       <div className="tc-helften">
-        <section aria-label="Je sporten">
+        {sport ? <SportVerloop key={sport} sport={sport} logs={cardioLogs} vandaag={vandaag} /> : <section aria-label="Je sporten">
           <h2 className="tc-section-title">Je sporten</h2>
           <div className="tc-tabel-tegel">
             <table className="tc-table tc-table-smal">
               <thead><tr><th>Sport</th><th>Laatste 4 weken</th><th>Verschil</th></tr></thead>
               <tbody>
                 {sportVoortgang(cardioLogs, vandaag).map((r) => (
-                  <tr key={r.sport} className="tc-rij-klik" onClick={() => setSport(r.sport)}>
+                  <tr key={r.sport} className="tc-rij-klik" onClick={() => kiesSport(r.sport)}>
                     <td><button className="tc-link-btn">{r.sport}</button><small>{wanneer(r.datum, vandaag)}</small></td>
                     <td className="tc-mono">{r.aantal ? vanSport(r) : "–"}<small>{r.aantal}×</small></td>
                     <td className="tc-mono">{verschil(r)}{r.verschil !== null && <small>met de 4 weken ervoor</small>}</td>
@@ -91,8 +120,8 @@ export default function CardioOverzicht({ cardioLogs, profiel, onOpenSession, on
               </tbody>
             </table>
           </div>
-          <p className="tc-import-help">Klik op een sport voor het verloop en alle trainingen.</p>
-        </section>
+          <p className="tc-import-help">Klik op een sport om alleen die te zien, met het verloop.</p>
+        </section>}
         <section>
           <h2 className="tc-section-title">Tijd per week</h2>
           <div className="tc-chart-wrap tc-chart-klik">
@@ -112,7 +141,9 @@ export default function CardioOverzicht({ cardioLogs, profiel, onOpenSession, on
             </ResponsiveContainer>
           </div>
           <h2 className="tc-section-title">{alles ? "Alle trainingen" : blad.lopend ? "Trainingen van deze week" : `Trainingen, week van ${datumKort(blad.van)}`}</h2>
-          {!alles && !week.length && <p className="tc-import-help">Geen cardio in deze week.</p>}
+          {!alles && !week.length && <p className="tc-import-help">Geen {sport ? sport.toLowerCase() : "cardio"} in deze week.{" "}
+            {laatste.date < blad.van && <button className="tc-link-btn" onClick={() => blad.kies(maandagVan(laatste.date))}>Naar je laatste training</button>}
+          </p>}
           <div key={alles ? "alles" : blad.van} className={"tc-trainingen tc-week-blad" + blad.richting}>
             {(alles ? trainingen : week).map((c) => (
               <div className="tc-training" key={c.id}>
@@ -130,11 +161,6 @@ export default function CardioOverzicht({ cardioLogs, profiel, onOpenSession, on
         </section>
       </div>
       <Uitleg begrippen={["belasting", "rpe"]} />
-      {sport && (
-        <SportDetail begin={sport} periode="Alles wat je hebt gelogd" verloop vandaag={vandaag} dagen={dagenTussen(eerste, vandaag) + 1}
-          sporten={perSport(cardioLogs, [], vandaag, dagenTussen(eerste, vandaag) + 1)} cardioLogs={cardioLogs} workoutLogs={[]}
-          onOpenSession={onOpenSession} onClose={() => setSport(null)} />
-      )}
     </div>
   );
 }
