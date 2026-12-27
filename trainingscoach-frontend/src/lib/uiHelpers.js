@@ -35,6 +35,16 @@ export const gewichtTekst = (w) => (Number(w) === 0 ? "eigen gewicht" : `${komma
 /** Een vorm of verandering met zijn teken: +5, −12, 0. */
 export const metTeken = (n) => `${Math.round(n) > 0 ? "+" : Math.round(n) < 0 ? "−" : ""}${Math.abs(Math.round(n))}`;
 
+/**
+ * Rekent het herstel nog met de nacht van gisteren? Fitheid en vermoeidheid
+ * gaan om middernacht een dag verder, je nacht komt pas later binnen.
+ */
+export function zonderVannacht(herstel, vandaag) {
+  if (!herstel) return false;
+  const slaap = herstel.onderdelen.find((o) => o.id === "slaap");
+  return slaap ? slaap.datum < vandaag : herstel.onderdelen.every((o) => o.datum < vandaag);
+}
+
 /** Vorm in woorden; dezelfde grenzen als op de meter van Vandaag. */
 export const vormNaam = (tsb) => (tsb < -30 ? "zwaar belast" : tsb < -10 ? "licht belast" : tsb <= 5 ? "in balans" : "fris");
 

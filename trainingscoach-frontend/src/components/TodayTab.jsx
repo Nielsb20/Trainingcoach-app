@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { Activity, Bike, Check, ChevronRight, Dumbbell, Footprints, Loader2, Minus, RefreshCw, Sparkles } from "lucide-react";
 import * as api from "../api/client";
 import { useGarmin } from "../lib/useGarmin";
@@ -6,7 +6,7 @@ import { herstelOverzicht, minutenAlsDuur, slaapOverzicht } from "../lib/recover
 import { krachtBezig } from "../lib/krachtsessie";
 import { KLEUR } from "../lib/kleuren";
 import { todayStr, formatDateNL, daysUntil, computeForm, baseSportOf, formatPace } from "../lib/calculations";
-import { gewichtTekst, komma, metTeken, vormNaam } from "../lib/uiHelpers";
+import { gewichtTekst, komma, metTeken, vormNaam, zonderVannacht } from "../lib/uiHelpers";
 import SportDetail from "./SportDetail";
 import RpeKeuze from "./shared/RpeKeuze";
 import SportRing from "./shared/SportRing";
@@ -65,6 +65,10 @@ export default function TodayTab({
     [cardioLogs, workoutLogs, nachten, schema.profile, vandaag]
   );
 
+  // Voor vijf uur slaap je nog; na twee uur 's middags droeg je hem blijkbaar niet.
+  const uur = new Date().getHours();
+  const nachtOntbreekt = nachten.length > 0 && uur >= 5 && uur < 14 && !nachten.some((n) => n.date === vandaag && n.sleepMinutes);
+
   const [sportPopup, setSportPopup] = useState(null);
   const laatste = useMemo(() => laatsteTraining(cardioLogs, workoutLogs), [cardioLogs, workoutLogs]);
   const evenement = (events || [])
@@ -75,7 +79,7 @@ export default function TodayTab({
     <>
     <div className="tc-dash">
       <div className="tc-dash-col">
-        <Kop {...{ vandaag, plans, pauze, herstel, laden, vorm, laatste, evenement, cardioLogs, workoutLogs,
+        <Kop {...{ vandaag, plans, pauze, herstel, laden, vorm, laatste, evenement, cardioLogs, workoutLogs, nachtOntbreekt,
           onNavigate, onStartStrength, onStartTrainer, onStravaImported, onOpgehaald, onRpe: onStravaImported }} />
         <div className="tc-dash-duo">
           <Slaap nachten={nachten} herstel={herstel} vandaag={vandaag} onClick={() => onNavigate("voortgang", "herstel")} />
@@ -83,7 +87,7 @@ export default function TodayTab({
         </div>
       </div>
       <div className="tc-dash-col">
-        <Vorm vorm={vorm} rust={dagenRust(cardioLogs, workoutLogs, vandaag)} onClick={() => onNavigate("voortgang", "belasting")} />
+        <Vorm vorm={vorm} vandaag={vandaag} rust={dagenRust(cardioLogs, workoutLogs, vandaag)} onClick={() => onNavigate("voortgang", "belasting")} />
         <LaatsteTraining key={laatste?.log.id} training={laatste} {...{ cardioLogs, workoutLogs }} onOpen={laatste?.sport === "Kracht" ? onOpenKracht : onOpenSession}
           onTitel={() => onNavigate("voortgang", laatste.sport === "Kracht" ? "kracht" : "cardio")} />
       </div>
@@ -150,7 +154,7 @@ function kopregel({ vandaag, sessies, pauze, herstel, vorm, laatste, cardioLogs,
 }
 
 function Kop({
-  vandaag, plans, pauze, herstel, laden, vorm, laatste, evenement, cardioLogs, workoutLogs,
+  vandaag, plans, pauze, herstel, laden, vorm, laatste, evenement, cardioLogs, workoutLogs, nachtOntbreekt,
   onNavigate, onStartStrength, onStartTrainer, onStravaImported, onOpgehaald, onRpe,
 }) {
   const zonderRpe = ritZonderRpe(cardioLogs, vandaag);
@@ -173,7 +177,7 @@ function Kop({
       <h1>{zin}{accent && <em>{accent}</em>}</h1>
       <p className="tc-dash-sub">
         {laden && <><Loader2 className="spin" size={14} /> Laden… </>}
-        {vorm && `Je vorm is ${vormNaam(vorm.totaal)}. `}
+        {vorm && `Je vorm is ${zonderVannacht(vorm.herstel, vandaag) ? "voorlopig " : ""}${vormNaam(vorm.totaal)}. `}
         {!laden && (volgende
           ? `Volgende training: ${naamVan(volgende)}, ${dagNaam(volgende.date, { weekday: "long", day: "numeric", month: "short" })}.`
           : "Er staat nog niets gepland voor de komende twee weken.")}
@@ -210,7 +214,7 @@ function Kop({
         </button>
       )}
       <div className="tc-dash-verversen">
-        <Verversen onImported={onStravaImported} onOpgehaald={onOpgehaald} />
+        <Verversen {...{ vandaag, nachtOntbreekt }} onImported={onStravaImported} onOpgehaald={onOpgehaald} />
       </div>
     </header>
   );
@@ -227,15 +231,23 @@ const klok = (ms) => new Date(ms).toLocaleTimeString("nl-NL", { hour: "2-digit",
 /**
  * Eén knop voor alles van buiten. Je trainingen komen via Strava en je nacht en
  * krachthartslag via Garmin; welke van de twee je nodig hebt hoef je niet te weten.
- * Garmin doet alleen mee als het script op de server langskomt.
+ * Garmin doet alleen mee als het script op de server langskomt. Ontbreekt je nacht
+ * nog, dan vraagt de app er bij het openen zelf om; de server bewaakt hoe vaak.
  */
-function Verversen({ onImported, onOpgehaald }) {
+function Verversen({ vandaag, nachtOntbreekt, onImported, onOpgehaald }) {
   const [gekoppeld, setGekoppeld] = useState(false);
   const [bezig, setBezig] = useState(false);
   const [strava, setStrava] = useState("");
   const [geklikt, setGeklikt] = useState(false);
   const { status, loopt, fout, haalOp } = useGarmin(onOpgehaald);
   useEffect(() => { api.getStravaStatus().then((s) => setGekoppeld(s.connected), () => {}); }, []);
+
+  const gevraagdOp = useRef(null);
+  useEffect(() => {
+    if (!nachtOntbreekt || !status?.actief || loopt || gevraagdOp.current === vandaag) return;
+    gevraagdOp.current = vandaag;
+    haalOp({ nacht: true });
+  }, [nachtOntbreekt, status, loopt, vandaag]);
 
   async function haalStrava() {
     setBezig(true);
@@ -253,9 +265,11 @@ function Verversen({ onImported, onOpgehaald }) {
 
   if (!gekoppeld && !status?.actief) return null;
   let garmin = fout && `Garmin verversen mislukt: ${fout}`;
-  if (!garmin && geklikt && status?.actief) {
+  if (!garmin && (geklikt || (gevraagdOp.current && (loopt || nachtOntbreekt))) && status?.actief) {
     if (loopt) garmin = status.bezig ? "Slaap en hartslag ophalen uit Garmin…" : "Garmin begint binnen een minuut.";
-    else garmin = status.gelukt ? `Garmin om ${klok(status.klaarAt)}: slaap en hartslag bijgewerkt.` : `Garmin verversen mislukt: ${status.melding}`;
+    else garmin = status.gelukt ? nachtOntbreekt
+      ? `Garmin om ${klok(status.klaarAt)}: vannacht staat er nog niet. Open Garmin Connect op je telefoon, dan synchroniseert je band.`
+      : `Garmin om ${klok(status.klaarAt)}: slaap en hartslag bijgewerkt.` : `Garmin verversen mislukt: ${status.melding}`;
   }
   // Garmin doet er een minuut over; ondertussen mag je Strava gewoon nog eens proberen.
   const dicht = bezig || (loopt && !gekoppeld);
@@ -275,9 +289,9 @@ function Verversen({ onImported, onOpgehaald }) {
 /* --------------------------------- tegels -------------------------------- */
 
 /** Waar de punten voor herstel vandaan komen: "Herstel: slaap 0, HRV −3". */
-function herstelTekst(herstel) {
+function herstelTekst(herstel, voorlopig) {
   if (!herstel) return "Er is geen recente nacht gemeten, dus herstel telt nu niet mee.";
-  return `Herstel: ${herstel.onderdelen.map((o) => `${o.naam} ${metTeken(o.punten)}`).join(", ")}.`;
+  return `${voorlopig ? "Vannacht is nog niet binnen. Herstel van gisteren" : "Herstel"}: ${herstel.onderdelen.map((o) => `${o.naam} ${metTeken(o.punten)}`).join(", ")}.`;
 }
 
 function rustTekst(rust) {
@@ -286,7 +300,7 @@ function rustTekst(rust) {
   return rust === 1 ? "Je laatste training was gisteren. " : `Je laatste training is ${rust} dagen geleden. `;
 }
 
-function Vorm({ vorm, rust, onClick }) {
+function Vorm({ vorm, vandaag, rust, onClick }) {
   if (!vorm) {
     return (
       <Tegel kleur="rood" titel="Vorm">
@@ -305,8 +319,9 @@ function Vorm({ vorm, rust, onClick }) {
   const boog = (van, tot) => `M${punt(van).join(" ")}A42 42 0 0 1 ${punt(tot).join(" ")}`;
   const [x, y] = punt(totaal);
   const vergelijking = weekVergelijking(vorm.reeks);
+  const voorlopig = zonderVannacht(herstel, vandaag);
   return (
-    <Tegel kleur="rood" titel="Vorm" rechts={vormNaam(totaal)} onClick={onClick}
+    <Tegel kleur="rood" titel="Vorm" rechts={voorlopig ? `voorlopig ${vormNaam(totaal)}` : vormNaam(totaal)} onClick={onClick}
       label={`Vorm ${Math.round(totaal)}, ${vormNaam(totaal)}: open de belasting`}>
       <span className="tc-vorm">
         <span>
@@ -328,7 +343,7 @@ function Vorm({ vorm, rust, onClick }) {
         <span><strong>−{vermoeid}</strong>vermoeid</span>
         <span><strong>{herstel ? metTeken(punten) : "–"}</strong>herstel</span>
       </span>
-      <span className="tc-tile-tekst">{herstelTekst(herstel)}</span>
+      <span className="tc-tile-tekst">{herstelTekst(herstel, voorlopig)}</span>
       <span className="tc-tile-tekst">{rustTekst(rust)}{vergelijking}</span>
     </Tegel>
   );

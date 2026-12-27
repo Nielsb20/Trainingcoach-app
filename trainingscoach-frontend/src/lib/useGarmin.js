@@ -29,10 +29,10 @@ export function useGarmin(onOpgehaald) {
     vorige.current = status;
   }, [status, onOpgehaald]);
 
-  async function haalOp() {
+  async function haalOp(opties) {
     setFout("");
     try {
-      setStatus(await api.haalGarminOp());
+      setStatus(await api.haalGarminOp(opties));
     } catch (err) {
       setFout(err.message);
     }

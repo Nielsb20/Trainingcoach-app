@@ -127,7 +127,7 @@ export const getSessionFeedback = (id, force = false) =>
   request(`/sessions/${id}/feedback`, { method: "POST", body: JSON.stringify({ force }) });
 
 export const getGarmin = () => request("/garmin");
-export const haalGarminOp = () => request("/garmin/ophalen", { method: "POST" });
+export const haalGarminOp = (opties = {}) => request("/garmin/ophalen", { method: "POST", body: JSON.stringify(opties) });
 
 export const getKrachtDetail = (id) => request(`/kracht-sessies/${id}`);
 export const getKrachtFeedback = (id, force = false) =>

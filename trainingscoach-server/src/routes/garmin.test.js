@@ -53,6 +53,20 @@ const klaar = (nu) => g.resultaat({ gelukt: true, melding: "ok" }, nu);
   assert.deepStrictEqual([g.status().gelukt, g.status().melding], [false, "429"]);
   console.log("  ok  de knop");
 
+  db.exec("DELETE FROM workout_logs; UPDATE garmin_ophalen SET gevraagd_at=NULL, gestart_at=NULL, klaar_at=NULL");
+  g.vraagNacht(t0);
+  assert.strictEqual(g.opdracht(t0), true, "de nacht ontbreekt: vanzelf ophalen");
+  klaar(t0 + MIN);
+  g.vraagNacht(t0 + 10 * MIN);
+  assert.strictEqual(g.opdracht(t0 + 10 * MIN), false, "niet bij elke keer openen opnieuw");
+  g.vraagNacht(t0 + 21 * MIN);
+  assert.strictEqual(g.opdracht(t0 + 21 * MIN), true);
+  klaar(t0 + 22 * MIN);
+  db.prepare("INSERT INTO wellness_logs (date, sleep_minutes) VALUES (?, 440)").run(calc.todayStr());
+  g.vraagNacht(t0 + 60 * MIN);
+  assert.strictEqual(g.opdracht(t0 + 60 * MIN), false, "de nacht is er al");
+  console.log("  ok  de nacht die nog ontbreekt");
+
   db.exec("DELETE FROM workout_logs; UPDATE garmin_ophalen SET gezien_at=NULL, gevraagd_at=NULL, gestart_at=NULL, klaar_at=NULL");
   require("../server");
   await new Promise((r) => setTimeout(r, 400));

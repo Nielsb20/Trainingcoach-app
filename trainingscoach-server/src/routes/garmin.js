@@ -9,9 +9,10 @@ const router = express.Router();
 // GET /api/garmin
 router.get("/", (req, res) => res.json(garmin.status()));
 
-// POST /api/garmin/ophalen, de knop
+// POST /api/garmin/ophalen, de knop. Met { nacht: true } vraagt de app het zelf, omdat vannacht ontbreekt.
 router.post("/ophalen", (req, res) => {
-  garmin.vraag();
+  if (req.body?.nacht) garmin.vraagNacht();
+  else garmin.vraag();
   res.status(202).json(garmin.status());
 });
 
