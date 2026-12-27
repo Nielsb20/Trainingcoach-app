@@ -1,30 +1,24 @@
-import { useState, useEffect, useMemo, useRef, Fragment } from "react";
+import { useState, useEffect, useRef } from "react";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
-import { TrendingUp, Search, Loader2 } from "lucide-react";
-import ConfirmDeleteButton from "./shared/ConfirmDeleteButton";
-import { formatDateNL, todayStr, computeAvgSpeedKmh, computeForm, getWeightAtDate, computeSessionRpe, subTypeLabel, surfaceLabel } from "../lib/calculations";
-import { dagKort, komma, timeOfDayLabel, zonderVannacht } from "../lib/uiHelpers";
+import { todayStr, computeSessionRpe } from "../lib/calculations";
+import { komma, zonderVannacht } from "../lib/uiHelpers";
 import BelastingWeken from "./BelastingWeken";
 import BelastingUitleg from "./shared/BelastingUitleg";
 import CijferTegels from "./shared/CijferTegels";
 import WorkoutLogEditor from "./WorkoutLogEditor";
+import CardioOverzicht from "./CardioOverzicht";
 import KrachtOverzicht from "./KrachtOverzicht";
 import AnalyseTab from "./AnalyseTab";
 import WeightTab from "./WeightTab";
 import WellnessTab from "./WellnessTab";
 import { minutenAlsDuur } from "../lib/recovery";
 import WeekTab from "./WeekTab";
-import WeekKop from "./shared/WeekKop";
-import * as api from "../api/client";
 import useVorm from "../lib/useVorm";
-import useWeken from "../lib/useWeken";
-import { sportenIn, sportVan } from "../lib/dashboard";
-import { AS, kleurVan, KLEUR, RASTER, TOOLTIP } from "../lib/kleuren";
-import Uitleg from "./shared/Uitleg";
+import { AS, KLEUR, RASTER, TOOLTIP } from "../lib/kleuren";
 
 const ONDERTITEL = {
   week: "je week op een rij",
-  kracht: "je week en je oefeningen", cardio: "al je sessies", belasting: "je vorm en belasting",
+  kracht: "je week en je oefeningen", cardio: "je week en je sporten", belasting: "je vorm en belasting",
   analyse: "wat je kunt", gewicht: "je lichaam", herstel: "slaap en hartslag",
 };
 
@@ -79,59 +73,7 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
   useEffect(() => {
     subRij.current?.querySelector('[class*="active-"]')?.scrollIntoView?.({ inline: "center", block: "nearest" });
   }, [sub]);
-  const [expandedProfileId, setExpandedProfileId] = useState(null);
-  const [isolatedSeries, setIsolatedSeries] = useState(null);
   const [editingLogId, setEditingLogId] = useState(null);
-  // Traces are fetched per session on expand rather than shipped with the list,
-  // and kept once fetched so collapsing and reopening doesn't re-request.
-  const [profiles, setProfiles] = useState({});
-  const [loadingProfileId, setLoadingProfileId] = useState(null);
-
-  async function toggleProfile(id) {
-    setIsolatedSeries(null);
-    if (expandedProfileId === id) {
-      setExpandedProfileId(null);
-      return;
-    }
-    setExpandedProfileId(id);
-    if (profiles[id]) return;
-    setLoadingProfileId(id);
-    try {
-      const { profile } = await api.getCardioProfile(id);
-      setProfiles((prev) => ({ ...prev, [id]: profile || [] }));
-    } catch {
-      setProfiles((prev) => ({ ...prev, [id]: [] })); // toont de lege staat, geen kapotte grafiek
-    } finally {
-      setLoadingProfileId(null);
-    }
-  }
-
-  function handleLegendClick(e) {
-    setIsolatedSeries((prev) => (prev === e.dataKey ? null : e.dataKey));
-  }
-
-  function seriesOpacity(dataKey) {
-    return isolatedSeries === null || isolatedSeries === dataKey ? 1 : 0;
-  }
-
-  // Een wandeling van 5 km na een rit van 60 km leek in één lijn op een inzinking.
-  // Elke sport heeft daarom zijn eigen lijn, en je kunt er één uitkiezen.
-  const sporten = useMemo(() => sportenIn(cardioLogs), [cardioLogs]);
-  const [gekozenSport, setGekozenSport] = useState(null);
-  const sport = sporten.includes(gekozenSport) ? gekozenSport : null;
-  const zichtbareLogs = sport ? cardioLogs.filter((c) => sportVan(c.type) === sport) : cardioLogs;
-  const [alleCardio, setAlleCardio] = useState(false);
-  const datums = cardioLogs.map((c) => c.date);
-  // Op maandagochtend is deze week leeg; begin bij de week van je laatste sessie.
-  const blad = useWeken({ datums, begin: datums.reduce((max, d) => (d > max ? d : max), ""), uit: alleCardio });
-  const tabelLogs = alleCardio ? zichtbareLogs : zichtbareLogs.filter((c) => blad.bevat(c.date));
-  // Zwemmen of een rit in ERG-modus heeft vaak geen afstand; dan zegt de duur meer.
-  const maat = zichtbareLogs.some((c) => c.distance_km) ? "distance_km" : "duration_min";
-  const cardioChartData = [...zichtbareLogs]
-    .filter((c) => c[maat])
-    .sort((a, b) => (a.date > b.date ? 1 : -1))
-    .map((c) => ({ label: formatDateNL(c.date), [sportVan(c.type)]: c[maat] }));
-  const lijnen = sporten.filter((s) => cardioChartData.some((d) => s in d));
 
   const vorm = useVorm({ cardioLogs, workoutLogs, profiel: schema.profile });
   const trainingLoadSeries = vorm?.reeks ?? null;
@@ -174,144 +116,7 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
           {cardioLogs.length === 0 ? (
             <div className="tc-empty"><p>Nog geen cardiodata gelogd.</p></div>
           ) : (
-            <>
-              {sporten.length > 1 && (
-                <select className="tc-input tc-select-inline" aria-label="Sport" value={sport || ""}
-                  onChange={(e) => setGekozenSport(e.target.value || null)}>
-                  <option value="">Alle sporten</option>
-                  {sporten.map((s) => <option key={s} value={s}>{s}</option>)}
-                </select>
-              )}
-              <div className="tc-chart-wrap">
-                <ResponsiveContainer width="100%" height={220}>
-                  <LineChart data={cardioChartData} margin={{ top: 5, right: 40, left: 0, bottom: 0 }}>
-                    <CartesianGrid stroke={RASTER} strokeDasharray="3 3" />
-                    <XAxis dataKey="label" stroke={AS} fontSize={12} minTickGap={28} interval="preserveStartEnd" />
-                    <YAxis stroke={AS} fontSize={12} width={64} unit={maat === "distance_km" ? " km" : " min"} />
-                    <Tooltip contentStyle={TOOLTIP} formatter={(waarde, naam) => [`${komma(waarde)} ${maat === "distance_km" ? "km" : "min"}`, naam]} />
-                    {lijnen.length > 1 && <Legend wrapperStyle={{ fontSize: 12 }} />}
-                    {lijnen.map((s) => (
-                      <Line key={s} type="monotone" dataKey={s} name={s} stroke={kleurVan(s)} strokeWidth={2}
-                        dot={{ fill: kleurVan(s), r: 3 }} connectNulls />
-                    ))}
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-              <div className="tc-veegbaar" {...blad.veeg}>
-              {!alleCardio && <WeekKop {...blad} />}
-              <div key={alleCardio ? "alles" : blad.van} className={"tc-tabel-tegel tc-table-scroll tc-week-blad" + blad.richting}>
-              {tabelLogs.length === 0 ? (
-                <p className="tc-import-help">Geen {sport ? `sessies ${sport.toLowerCase()}` : "cardio"} in deze week.</p>
-              ) : (
-              <table className="tc-table">
-                <thead><tr><th>Datum</th><th className="tc-breed">Moment</th><th>Type</th><th>Duur</th><th>Afstand</th><th className="tc-breed">Gem./Max HR</th><th className="tc-breed">Snelheid</th><th className="tc-breed">Vermogen</th><th className="tc-breed">Cadans</th><th className="tc-breed">Hoogte</th><th></th><th></th></tr></thead>
-                <tbody>
-                  {tabelLogs.map((c) => (
-                    <Fragment key={c.id}>
-                      <tr>
-                        <td>{alleCardio ? formatDateNL(c.date) : dagKort(c.date)}</td>
-                        <td className="tc-breed">{c.timeOfDay ? timeOfDayLabel(c.timeOfDay) : "–"}</td>
-                        {/* Met het fietstype erbij, want dit is de tabel waar je
-                            16,6 km/u naast 25,2 km/u ziet staan en je afvraagt
-                            wat er aan de hand is. */}
-                        <td>
-                          {c.type}
-                          {/* Onder elkaar, niet ernaast: naast de sport duwden
-                              deze labels de tabel breder dan het scherm en
-                              vielen de knoppen rechts eraf. */}
-                          {(c.subType || c.surface || c.rpe) && (
-                            <div className="tc-table-sublabel">
-                              {[subTypeLabel(c.subType), surfaceLabel(c.surface), c.rpe && `RPE ${komma(c.rpe)}`].filter(Boolean).join(" · ")}
-                            </div>
-                          )}
-                          {/* Op een telefoon vallen die kolommen weg, zodat de tabel past en je kunt vegen. */}
-                          <div className="tc-table-sublabel tc-smal">
-                            {[c.avg_hr && `${c.avg_hr} bpm`, computeAvgSpeedKmh(c.distance_km, c.duration_min) && `${komma(computeAvgSpeedKmh(c.distance_km, c.duration_min))} km/u`, c.avg_power && `${c.avg_power} W`].filter(Boolean).join(" · ")}
-                          </div>
-                        </td>
-                        <td className="tc-mono">
-                          {c.duration_min ? `${komma(c.duration_min)} min` : "–"}
-                          {c.total_duration_min && c.total_duration_min > c.duration_min ? ` (${komma(c.total_duration_min)})` : ""}
-                        </td>
-                        <td className="tc-mono">{c.distance_km ? `${komma(c.distance_km)} km` : "–"}</td>
-                        <td className="tc-mono tc-breed">{c.avg_hr ? `${c.avg_hr}` : "–"}{c.max_hr ? ` / ${c.max_hr} bpm` : (c.avg_hr ? " bpm" : "")}</td>
-                        <td className="tc-mono tc-breed">{computeAvgSpeedKmh(c.distance_km, c.duration_min) ? `${komma(computeAvgSpeedKmh(c.distance_km, c.duration_min))} km/u` : "–"}</td>
-                        <td className="tc-mono tc-breed">
-                          {c.avg_power ? `${c.avg_power}` : "–"}{c.max_power ? ` / ${c.max_power} W` : (c.avg_power ? " W" : "")}
-                          {c.weighted_avg_power ? ` (NP ${c.weighted_avg_power})` : ""}
-                          {c.avg_power && getWeightAtDate(weightLogs, c.date) ? ` · ${komma((c.avg_power / getWeightAtDate(weightLogs, c.date)).toFixed(1))} W/kg` : ""}
-                        </td>
-                        <td className="tc-mono tc-breed">{c.avg_cadence ? `${c.avg_cadence}` : "–"}{c.max_cadence ? ` / ${c.max_cadence}` : ""}</td>
-                        <td className="tc-mono tc-breed">{c.elevation_gain_m ? `↑${c.elevation_gain_m}m` : "–"}{c.elevation_loss_m ? ` ↓${c.elevation_loss_m}m` : ""}</td>
-                        <td>
-                          <button className="tc-icon-btn" title="Analyse en beoordeling"
-                            onClick={() => onOpenSession && onOpenSession(c.id)}>
-                            <Search size={14} />
-                          </button>
-                          {c.hasProfile && (
-                            <button className="tc-icon-btn" title="Toon verloop"
-                              onClick={() => toggleProfile(c.id)} disabled={loadingProfileId === c.id}>
-                              {loadingProfileId === c.id ? <Loader2 size={14} className="spin" /> : <TrendingUp size={14} />}
-                            </button>
-                          )}
-                        </td>
-                        <td><ConfirmDeleteButton onConfirm={() => deleteCardioLog(c.id)} title="Deze sessie verwijderen" /></td>
-                      </tr>
-                      {expandedProfileId === c.id && profiles[c.id] && profiles[c.id].length > 0 && (
-                        <tr>
-                          <td colSpan={12}>
-                            <div className="tc-chart-wrap" style={{ marginTop: 8, marginBottom: 8 }}>
-                              <ResponsiveContainer width="100%" height={200}>
-                                <LineChart data={profiles[c.id]}>
-                                  <CartesianGrid stroke={RASTER} strokeDasharray="3 3" />
-                                  <XAxis dataKey="tMin" stroke={AS} fontSize={12} unit="m" />
-                                  <YAxis yAxisId="hr" stroke={KLEUR.oranje} fontSize={12} domain={["auto", "auto"]} />
-                                  <YAxis yAxisId="speed" orientation="right" stroke={KLEUR.teal} fontSize={12} domain={["auto", "auto"]} />
-                                  {c.avg_power != null && (
-                                    <YAxis yAxisId="power" orientation="right" stroke={KLEUR.paars} fontSize={12} domain={["auto", "auto"]} />
-                                  )}
-                                  {c.avg_cadence != null && <YAxis yAxisId="cadence" hide domain={["auto", "auto"]} />}
-                                  {c.elevation_gain_m != null && <YAxis yAxisId="elevation" hide domain={["auto", "auto"]} />}
-                                  <Tooltip contentStyle={TOOLTIP} />
-                                  <Legend
-                                    wrapperStyle={{ fontSize: 12, cursor: "pointer" }}
-                                    onClick={handleLegendClick}
-                                    formatter={(value, entry) => (
-                                      <span style={{ opacity: seriesOpacity(entry.dataKey) === 0 ? 0.4 : 1 }}>{value}</span>
-                                    )}
-                                  />
-                                  <Line yAxisId="hr" type="monotone" dataKey="gemHartslag" stroke={KLEUR.oranje} strokeWidth={2} strokeOpacity={seriesOpacity("gemHartslag")} dot={false} name="Hartslag (bpm)" connectNulls />
-                                  <Line yAxisId="speed" type="monotone" dataKey="gemSnelheidKmu" stroke={KLEUR.teal} strokeWidth={2} strokeOpacity={seriesOpacity("gemSnelheidKmu")} dot={false} name="Snelheid (km/u)" connectNulls />
-                                  {c.avg_power != null && (
-                                    <Line yAxisId="power" type="monotone" dataKey="gemVermogen" stroke={KLEUR.paars} strokeWidth={2} strokeOpacity={seriesOpacity("gemVermogen")} dot={false} name="Vermogen (W)" connectNulls />
-                                  )}
-                                  {c.avg_cadence != null && (
-                                    <Line yAxisId="cadence" type="monotone" dataKey="gemCadans" stroke={KLEUR.blauw} strokeWidth={2} strokeOpacity={seriesOpacity("gemCadans")} dot={false} strokeDasharray="4 3" name="Cadans" connectNulls />
-                                  )}
-                                  {c.elevation_gain_m != null && (
-                                    <Line yAxisId="elevation" type="monotone" dataKey="hoogte" stroke={KLEUR.grijs} strokeWidth={2} strokeOpacity={seriesOpacity("hoogte")} dot={false} strokeDasharray="2 2" name="Hoogte (m)" connectNulls />
-                                  )}
-                                </LineChart>
-                              </ResponsiveContainer>
-                            </div>
-                            <p className="tc-import-help" style={{ marginTop: 0 }}>
-                              Klik op een naam in de legenda om alleen die lijn te tonen — nogmaals klikken toont ze weer allemaal.
-                            </p>
-                          </td>
-                        </tr>
-                      )}
-                    </Fragment>
-                  ))}
-                </tbody>
-              </table>
-              )}
-              </div>
-              </div>
-              {(alleCardio || zichtbareLogs.length > tabelLogs.length) && (
-                <button className="tc-link-btn" onClick={() => setAlleCardio(!alleCardio)}>{alleCardio ? "Toon per week" : `Toon alle ${zichtbareLogs.length} sessies`}</button>
-              )}
-              <Uitleg begrippen={["cadans", "np", "wattPerKg"]} />
-            </>
+            <CardioOverzicht cardioLogs={cardioLogs} profiel={schema.profile} onOpenSession={onOpenSession} onVerwijder={deleteCardioLog} />
           )}
         </div>
       )}

@@ -15,6 +15,12 @@ import { AS, KLEUR, RASTER, TOOLTIP } from "../lib/kleuren";
 import { formatDateNL, subTypesFor, surfacesFor } from "../lib/calculations";
 import Uitleg from "./shared/Uitleg";
 
+const TWEEDE_LIJN = [
+  { veld: "gemVermogen", naam: "Vermogen", eenheid: "W", kleur: KLEUR.paars },
+  { veld: "gemSnelheidKmu", naam: "Snelheid", eenheid: "km/u", kleur: KLEUR.teal },
+  { veld: "gemCadans", naam: "Cadans", eenheid: "", kleur: KLEUR.blauw },
+  { veld: "hoogte", naam: "Hoogte", eenheid: "m", kleur: KLEUR.grijs },
+];
 
 const formatDuration = (min) => {
   if (!min) return "–";
@@ -36,6 +42,7 @@ export default function SessionDetail({ sessionId, onClose, onRpe }) {
   const [error, setError] = useState("");
   const [fiets, setFiets] = useState("");
   const [ondergrond, setOndergrond] = useState("");
+  const [gekozenLijn, setGekozenLijn] = useState(null);
   const [labelBusy, setLabelBusy] = useState(false);
 
   async function load() {
@@ -85,7 +92,9 @@ export default function SessionDetail({ sessionId, onClose, onRpe }) {
   // Binnen gereden of met de hand gelogd: dan is er geen route.
   const route = Boolean(routePunten(data.route));
   const heeftVerloop = sessie.profile?.length > 0;
-  const metVermogen = heeftVerloop && sessie.profile.some((p) => p.gemVermogen != null);
+  // Naast je hartslag één tweede lijn; met alles tegelijk is de grafiek niet te lezen.
+  const lijnen = heeftVerloop ? TWEEDE_LIJN.filter((l) => sessie.profile.some((p) => p[l.veld] != null)) : [];
+  const lijn = lijnen.find((l) => l.veld === gekozenLijn) || lijnen[0];
 
   return (
     <div className="tc-detail-overlay" onClick={onClose}>
@@ -189,6 +198,7 @@ export default function SessionDetail({ sessionId, onClose, onRpe }) {
           <Stat label="Snelheid" value={berekend.gemSnelheidKmu ? `${komma(berekend.gemSnelheidKmu)} km/u` : "–"} />
           <Stat label="Hartslag" value={sessie.avg_hr ? `${sessie.avg_hr}/${sessie.max_hr || "–"}` : "–"} unit="bpm" />
           <Stat label="Vermogen" value={sessie.avg_power ? `${sessie.avg_power}` : "–"} unit={sessie.weighted_avg_power ? `W · NP ${sessie.weighted_avg_power}` : "W"} />
+          {sessie.avg_cadence && <Stat label="Cadans" value={sessie.avg_cadence} unit={sessie.max_cadence ? `max ${sessie.max_cadence}` : ""} />}
           <Stat label="W/kg" value={berekend.wattPerKg ?? "–"} unit={berekend.gewichtKg ? `bij ${komma(berekend.gewichtKg)} kg` : ""} />
           <Stat label="Belasting" value={berekend.tss ?? "–"} unit={berekend.intensiteitsfactor ? `punten · IF ${komma(berekend.intensiteitsfactor)}` : "punten"} />
           <Stat label="Hoogte" value={sessie.elevation_gain_m ? `↑${sessie.elevation_gain_m} m` : "–"} />
@@ -240,17 +250,25 @@ export default function SessionDetail({ sessionId, onClose, onRpe }) {
             {heeftVerloop && (
               <div className="tc-chart-wrap tc-chart-vul">
                 <h3>Verloop</h3>
+                {lijnen.length > 1 && (
+                  <div className="tc-subtabs tc-lijnkeuze" role="group" aria-label="Tweede lijn">
+                    {lijnen.map((l) => (
+                      <button key={l.veld} className={"tc-subtab" + (l === lijn ? " active-event" : "")} aria-pressed={l === lijn} onClick={() => setGekozenLijn(l.veld)}>{l.naam}</button>
+                    ))}
+                  </div>
+                )}
                 <div>
                   <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={sessie.profile} margin={{ top: 5, right: metVermogen ? 0 : 16, left: -12, bottom: 0 }}>
+                    <LineChart data={sessie.profile} margin={{ top: 5, right: lijn ? 0 : 16, left: -12, bottom: 0 }}>
                       <CartesianGrid stroke={RASTER} strokeDasharray="3 3" />
                       <XAxis dataKey="tMin" type="number" domain={[0, "dataMax"]} stroke={AS} fontSize={11} unit="m" tickFormatter={Math.round} minTickGap={10} />
                       <YAxis yAxisId="hr" stroke={KLEUR.oranje} fontSize={12} domain={["auto", "auto"]} />
-                      {metVermogen && <YAxis yAxisId="pw" orientation="right" stroke={KLEUR.paars} fontSize={12} domain={["auto", "auto"]} />}
-                      <Tooltip contentStyle={TOOLTIP} labelFormatter={(m) => `${komma(m)} min`} />
+                      {lijn && <YAxis yAxisId="pw" orientation="right" stroke={lijn.kleur} fontSize={12} domain={["auto", "auto"]} />}
+                      <Tooltip contentStyle={TOOLTIP} labelFormatter={(m) => `${komma(m)} min`}
+                        formatter={(v, naam) => [`${komma(Math.round(v * 10) / 10)} ${naam === "Hartslag" ? "bpm" : lijn?.eenheid ?? ""}`, naam]} />
                       <Legend wrapperStyle={{ fontSize: 12 }} />
                       <Line yAxisId="hr" type="monotone" dataKey="gemHartslag" stroke={KLEUR.oranje} strokeWidth={2} dot={false} isAnimationActive={false} name="Hartslag" connectNulls />
-                      {metVermogen && <Line yAxisId="pw" type="monotone" dataKey="gemVermogen" stroke={KLEUR.paars} strokeWidth={2} dot={false} isAnimationActive={false} name="Vermogen" connectNulls />}
+                      {lijn && <Line yAxisId="pw" type="monotone" dataKey={lijn.veld} stroke={lijn.kleur} strokeWidth={2} dot={false} isAnimationActive={false} name={lijn.naam} connectNulls />}
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
@@ -374,7 +392,7 @@ export default function SessionDetail({ sessionId, onClose, onRpe }) {
           </>
         )}
 
-        <Uitleg begrippen={["belasting", "intensiteit", "np", "wattPerKg", "hartslagzones", "besteVermogen", "klimmen", "rpe"]} />
+        <Uitleg begrippen={["belasting", "intensiteit", "np", "wattPerKg", "cadans", "hartslagzones", "besteVermogen", "klimmen", "rpe"]} />
 
         <CoachOordeel key={sessie.id} bewaard={data.feedback} vraag={(force) => api.getSessionFeedback(sessionId, force)}
           uitleg="Vraag de coach om deze sessie te beoordelen. Hij kijkt naar het verloop, de zones en je eerdere sessies van vergelijkbare afstand — met de hoogtemeters erbij, zodat een tragere tijd op een zwaarder parcours niet als vormverlies leest." />

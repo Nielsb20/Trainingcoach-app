@@ -617,30 +617,40 @@ describe("Laden en verversen", () => {
   });
 });
 
-describe("Cardio per sport", () => {
-  it("laat één sport zien als je die kiest", () => {
-    const rit = (id, type, distance_km) => ({ id, type, distance_km, duration_min: 60, date: "2026-12-0" + id });
-    render(<GeschiedenisTab schema={{ days: [], cardioDays: [], profile: {} }} workoutLogs={[]} weightLogs={[]}
-      cardioLogs={[rit("1", "Fietsen", 40), rit("2", "Wandelen", 5), rit("3", "Fietsen (Herstel)", 25)]} sub="cardio" />);
-    expect(screen.getByText("5 km")).toBeInTheDocument();
-    fireEvent.change(screen.getByRole("combobox", { name: "Sport" }), { target: { value: "Fietsen" } });
-    expect(screen.queryByText("5 km")).toBeNull();
-    expect(screen.getByText("40 km")).toBeInTheDocument();
-    expect(screen.getByText("25 km")).toBeInTheDocument();
-  });
+describe("Voortgang, Cardio", () => {
+  const dag = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString("sv-SE"); };
+  const rit = (id, date, distance_km, type = "Fietsen") => ({ id, type, distance_km, duration_min: 60, date });
+  const toon = (cardioLogs, open) => render(<GeschiedenisTab schema={{ days: [], cardioDays: [], profile: {} }} workoutLogs={[]} weightLogs={[]}
+    cardioLogs={cardioLogs} sub="cardio" onOpenSession={open} />);
 
-  it("begint bij de week van je laatste sessie en bladert terug", () => {
-    const rit = (id, date, distance_km) => ({ id, type: "Fietsen", distance_km, duration_min: 60, date });
-    render(<GeschiedenisTab schema={{ days: [], cardioDays: [], profile: {} }} workoutLogs={[]} weightLogs={[]}
-      cardioLogs={[rit("1", "2026-09-16", 41), rit("2", "2026-09-02", 33)]} sub="cardio" />);
-    expect(screen.getByText("41 km")).toBeInTheDocument();
-    expect(screen.queryByText("33 km")).toBeNull();
+  it("begint bij de week van je laatste training en bladert terug", () => {
+    toon([rit("1", "2026-09-16", 41), rit("2", "2026-09-02", 33)]);
+    const trainingen = () => screen.queryAllByTitle("Bekijk de analyse").map((k) => k.textContent);
+    expect(trainingen()).toEqual([expect.stringContaining("41,0 km")]);
+    expect(screen.getByText("Afstand").parentElement).toHaveTextContent("41,0km");
+    // Normaal is het gemiddelde van de weken ervoor, ook als er een lege tussen zit.
+    expect(screen.getByText("Tijd").parentElement).toHaveTextContent("1u00normaal 0u30 per week");
     fireEvent.click(screen.getByRole("button", { name: "Vorige week" }));
     expect(screen.getByText("Geen cardio in deze week.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Vorige week" }));
-    expect(screen.getByText("33 km")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Toon alle 2 sessies" }));
-    expect(screen.getByText("41 km")).toBeInTheDocument();
+    expect(trainingen()).toEqual([expect.stringContaining("33,0 km")]);
+    fireEvent.click(screen.getByRole("button", { name: "Toon alle 2 trainingen" }));
+    expect(trainingen()).toHaveLength(2);
+  });
+
+  it("zet per sport vier weken naast de vier ervoor, en opent het verloop", () => {
+    const open = vi.fn();
+    toon([rit("a", dag(1), 40), rit("b", dag(30), 25, "Fietsen (Herstel)"), rit("c", dag(2), 5, "Wandelen"), rit("d", dag(3), null, "Zwemmen")], open);
+    const sporten = screen.getByRole("region", { name: "Je sporten" });
+    expect(sporten).toHaveTextContent(/Fietsengisteren40,0 km1×\+15,0 km/);
+    // Zonder afstand telt de tijd, en zonder eerdere weken is er geen verschil.
+    expect(sporten).toHaveTextContent(/Zwemmen.*1u001×–/);
+    fireEvent.click(within(sporten).getByRole("button", { name: "Fietsen" }));
+    const verloop = screen.getByRole("dialog", { name: "Fietsen" });
+    expect(verloop).toHaveTextContent("Afstand per training");
+    expect(verloop).toHaveTextContent("65,0km");
+    fireEvent.click(within(verloop).getAllByTitle("Bekijk de analyse")[1]);
+    expect(open).toHaveBeenCalledWith("b");
   });
 });
 
