@@ -1,21 +1,20 @@
 import { useEffect, useState } from "react";
-import { Activity, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Dumbbell, Loader2, Palmtree, Plus, X } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Loader2, Palmtree } from "lucide-react";
 import * as api from "../api/client";
 import BelastingDetail from "./BelastingDetail";
 import BelastingUitleg from "./shared/BelastingUitleg";
 import CijferTegels from "./shared/CijferTegels";
 import CoachOordeel from "./shared/CoachOordeel";
+import SportDetail from "./SportDetail";
+import SportRing from "./shared/SportRing";
 import { pauzeTekst } from "./shared/PauzePaneel";
 import { komma, metTeken } from "../lib/uiHelpers";
-import { belastingPerWeek, duur, krachtNaam } from "../lib/dashboard";
+import { belastingPerWeek, duur, krachtNaam, perSport } from "../lib/dashboard";
 import { formatDateNL, toDateStr, todayStr } from "../lib/calculations";
 import Uitleg from "./shared/Uitleg";
 
-const STATUS = {
-  gedaan: ["gedaan", Check], overgeslagen: ["niet gedaan", X], gepland: ["staat nog open", Clock],
-  extra: ["extra", Plus], pauze: ["pauze", Palmtree],
-};
 const dagNaam = (d) => new Date(d + "T12:00:00").toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", month: "short" });
+const dagKort = (d) => new Date(d + "T12:00:00").toLocaleDateString("nl-NL", { weekday: "short" });
 const verschuif = (datum, n) => {
   const d = new Date(datum + "T12:00:00");
   d.setDate(d.getDate() + n);
@@ -31,6 +30,7 @@ export default function WeekTab({ cardioLogs = [], workoutLogs = [], profiel, on
   const [week, setWeek] = useState(null);
   const [fout, setFout] = useState("");
   const [toonBelasting, setToonBelasting] = useState(false);
+  const [sportPopup, setSportPopup] = useState(null);
 
   useEffect(() => {
     let weg = false;
@@ -44,7 +44,7 @@ export default function WeekTab({ cardioLogs = [], workoutLogs = [], profiel, on
 
   const { aantallen: n, punten, fitheid, slaap, minuten } = week;
   const uitPlan = n.gedaan + n.overgeslagen + n.open;
-  const dagen = [...new Set(week.sessies.map((s) => s.datum))];
+  const sporten = perSport(cardioLogs, workoutLogs, week.tot, 7);
   // Een week die nog loopt is nooit zo vol als een hele; dan geen verschil.
   const tegenNormaal = (nu, normaal, toon, verschil) =>
     normaal && (week.lopend ? `normaal ${toon(normaal)} per week` : `${verschil(nu - normaal)}, normaal ${toon(normaal)}`);
@@ -89,73 +89,43 @@ export default function WeekTab({ cardioLogs = [], workoutLogs = [], profiel, on
         </BelastingUitleg>
       )}
 
-      <div className="tc-duo">
-        <section>
-          <div className="tc-blokkop">
-            <h2>Wat je deed</h2>
+      <div className="tc-helften tc-helften-gelijk">
+        <section className="tc-tile tc-tile-navy" aria-label="Wat je deed">
+          <div className="tc-tile-head">
+            <h3 className="tc-tile-title">Wat je deed</h3>
             {week.lopend && onPlanning && (
               <button className="tc-btn tc-btn-ghost tc-btn-sm" onClick={onPlanning}><CalendarDays size={14} /> Naar je planning</button>
             )}
           </div>
-          {dagen.length === 0 && <p className="tc-import-help">Geen trainingen in deze week.</p>}
-          <div className="tc-week-dagen">
-            {dagen.map((d) => (
-              <div className={"tc-planner-day" + (d === todayStr() ? " tc-planner-today" : "")} key={d}>
-                <div className="tc-planner-daylabel">
-                  <span className="tc-planner-weekday">{new Date(d + "T12:00:00").toLocaleDateString("nl-NL", { weekday: "short" })}</span>
-                  <span className="tc-planner-date">{formatDateNL(d).replace(/ \d{4}$/, "")}</span>
-                </div>
-                <div className="tc-planner-sessions">
-                  {week.sessies.filter((s) => s.datum === d).map((s, i) => (
-                    <Sessie key={i} s={s} onOpen={s.discipline === "kracht" ? onOpenKracht : onOpenSession} />
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
+          <SportRing sporten={sporten} onOpen={(sport) => setSportPopup({ begin: sport })} />
+          {[["overgeslagen", "Niet gedaan"], ["gepland", "Staat nog open"]].map(([status, kop]) => {
+            const lijst = week.sessies.filter((s) => s.status === status);
+            return lijst.length > 0 && (
+              <p className="tc-tile-tekst" key={status}>{kop}: {lijst.map((s) => `${s.discipline === "kracht" ? krachtNaam(s.type) : s.type} (${dagKort(s.datum)})`).join(", ")}</p>
+            );
+          })}
         </section>
-
-        <div>
-          <div className="tc-blokkop"><h2>Wat het opleverde</h2></div>
-          <section className="tc-card">
-            {opbrengst.length > 0
-              ? <ul className="tc-weeklijst">{opbrengst.map((zin) => <li key={zin}>{zin}</li>)}</ul>
-              : <p className="tc-import-help">Nog te weinig gegevens om iets te vergelijken.</p>}
-          </section>
-          <Uitleg begrippen={["fitheid", "maximum", "normaal", "extra", "rpe"]} />
-          <CoachOordeel key={week.van} bewaard={week.oordeel} vraag={(force) => api.getWeekOordeel(week.van, force)}
-            uitleg={week.lopend
-              ? "De week loopt nog. De coach kijkt naar wat er al is, en zegt wat er volgende week anders moet."
-              : "De coach kijkt terug op deze week en zegt wat er in de week erna anders moet."} />
-        </div>
+        <section className="tc-card">
+          <h3 className="tc-tile-title">Wat het opleverde</h3>
+          {opbrengst.length > 0
+            ? <ul className="tc-weeklijst">{opbrengst.map((zin) => <li key={zin}>{zin}</li>)}</ul>
+            : <p className="tc-import-help">Nog te weinig gegevens om iets te vergelijken.</p>}
+        </section>
       </div>
+      <Uitleg begrippen={["fitheid", "maximum", "normaal", "extra", "rpe"]} />
+      <CoachOordeel key={week.van} bewaard={week.oordeel} vraag={(force) => api.getWeekOordeel(week.van, force)}
+        uitleg={week.lopend
+          ? "De week loopt nog. De coach kijkt naar wat er al is, en zegt wat er volgende week anders moet."
+          : "De coach kijkt terug op deze week en zegt wat er in de week erna anders moet."} />
+
+      {sportPopup && (
+        <SportDetail {...sportPopup} periode={week.lopend ? "Deze week" : `${formatDateNL(week.van)} tot en met ${formatDateNL(week.tot)}`}
+          {...{ sporten, cardioLogs, workoutLogs, onOpenSession, onOpenKracht }} vandaag={week.tot} dagen={7} onClose={() => setSportPopup(null)} />
+      )}
       {toonBelasting && (
         <BelastingDetail week={belastingPerWeek({ cardioLogs, workoutLogs, profiel, vandaag: week.van, aantal: 1 })[0]} lopend={week.lopend}
           onOpenSession={onOpenSession} onOpenKracht={onOpenKracht} onClose={() => setToonBelasting(false)} />
       )}
-    </div>
-  );
-}
-
-/** Dezelfde kaart als in de planning: één titel, één regel, klikken opent de analyse. */
-function Sessie({ s, onOpen }) {
-  const [naam, Icoon] = STATUS[s.status];
-  const kracht = s.discipline === "kracht";
-  const Sport = kracht ? Dumbbell : Activity;
-  const g = s.gedaan;
-  const cijfers = g && [g.duurMin && `${g.duurMin} min`, g.vermogen && `${g.vermogen} W`, g.hartslag && `${g.hartslag} bpm`, g.rpe && `RPE ${komma(g.rpe)}`].filter(Boolean).join(" · ");
-  return (
-    <div className={`tc-planner-session tc-disc-${kracht ? "kracht" : "cardio"} tc-status-${s.status}`}>
-      <Icoon size={16} aria-hidden="true" style={{ flexShrink: 0, color: g ? "var(--cardio)" : "var(--text-muted)" }} />
-      <div className="tc-gpxbatch-info">
-        <span className="tc-planner-type">
-          <Sport size={12} style={{ marginRight: 5, color: kracht ? "var(--strength)" : "var(--cardio)" }} />
-          {kracht ? krachtNaam(s.type) : s.type}
-          {s.status === "extra" && <span className="tc-planner-moment">extra</span>}
-        </span>
-        <span className="tc-event-notes">{cijfers || naam}</span>
-        {g && s.id && <button className="tc-btn tc-planner-analyse" onClick={() => onOpen?.(s.id)}>Bekijk analyse</button>}
-      </div>
     </div>
   );
 }

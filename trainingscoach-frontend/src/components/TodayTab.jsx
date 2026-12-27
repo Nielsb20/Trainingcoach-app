@@ -4,11 +4,12 @@ import * as api from "../api/client";
 import { useGarmin } from "../lib/useGarmin";
 import { herstelOverzicht, minutenAlsDuur, slaapOverzicht } from "../lib/recovery";
 import { krachtBezig } from "../lib/krachtsessie";
-import { KLEUR, kleurVan } from "../lib/kleuren";
+import { KLEUR } from "../lib/kleuren";
 import { todayStr, formatDateNL, daysUntil, computeForm, baseSportOf, formatPace } from "../lib/calculations";
 import { gewichtTekst, komma, metTeken, vormNaam } from "../lib/uiHelpers";
 import SportDetail from "./SportDetail";
 import RpeKeuze from "./shared/RpeKeuze";
+import SportRing from "./shared/SportRing";
 import { adviesPunten, eersteZinnen, weekVergelijking } from "../lib/adviesPunten";
 import {
   dagenRust, dagenTussen, duur, getal, getild, krachtNaam, krachtVergelijking, laatsteTraining, langsteSinds,
@@ -499,23 +500,11 @@ function bewaardePeriode() {
   } catch { return 28; }
 }
 
-/** Een stuk van de ring, van `a` tot `b` als deel van de hele cirkel, met de klok mee vanaf boven. */
-function ringBoog(a, b) {
-  const punt = (d) => `${50 + 40 * Math.sin(2 * Math.PI * d)} ${50 - 40 * Math.cos(2 * Math.PI * d)}`;
-  return `M${punt(a)}A40 40 0 ${b - a > 0.5 ? 1 : 0} 1 ${punt(b)}`;
-}
-
-/**
- * Elke sport in zijn eigen maat: kilometers, of bij kracht wat je in totaal tilde.
- * Een sport opent zijn trainingen in een pop-up, het midden van de ring alles.
- */
+/** De ring met je sporten over een periode die je zelf kiest. */
 function PerSport({ cardioLogs, workoutLogs, vandaag, onTitel, onOpen }) {
   const [dagen, setDagen] = useState(bewaardePeriode);
   const sporten = useMemo(() => perSport(cardioLogs, workoutLogs, vandaag, dagen), [cardioLogs, workoutLogs, vandaag, dagen]);
-  const totaal = sporten.reduce((s, x) => s + x.aantal, 0);
-  // Zonder sport opent hij alles.
-  const open = (sport = null) => onOpen({ begin: sport, sporten, dagen, periode: PERIODES.find(([d]) => d === dagen)[1].replace(/^l/, "L") });
-  let begin = 0;
+  const open = (sport) => onOpen({ begin: sport, sporten, dagen, periode: PERIODES.find(([d]) => d === dagen)[1].replace(/^l/, "L") });
   function kies(e) {
     const gekozen = Number(e.target.value);
     setDagen(gekozen);
@@ -528,41 +517,7 @@ function PerSport({ cardioLogs, workoutLogs, vandaag, onTitel, onOpen }) {
   );
   return (
     <Tegel kleur="navy" titel="Trainingen per sport" onTitel={onTitel} rechts={keuze} className="tc-tile-groei">
-      <div className="tc-sport">
-        <div className="tc-ring">
-          <svg viewBox="0 0 100 100" aria-hidden="true">
-            <circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,.1)" strokeWidth="11" />
-            {/* Met de muis; de lijst ernaast heeft dezelfde knoppen voor toetsenbord en schermlezer. */}
-            {sporten.map((s) => {
-              const deel = s.aantal / totaal;
-              const stijl = { className: "tc-ring-deel", fill: "none", stroke: kleurVan(s.sport), strokeWidth: 11, onClick: () => open(s.sport) };
-              // Een boog van een hele cirkel begint en eindigt op hetzelfde punt en tekent dus niets.
-              const stuk = sporten.length === 1
-                ? <circle key={s.sport} cx="50" cy="50" r="40" {...stijl} />
-                : <path key={s.sport} d={ringBoog(begin, begin + deel - 0.0064)} {...stijl} />;
-              begin += deel;
-              return stuk;
-            })}
-          </svg>
-          <button className="tc-ring-midden" title="Bekijk alle trainingen" disabled={!totaal} onClick={() => open()}>
-            <strong>{totaal}</strong>{totaal === 1 ? "training" : "trainingen"}
-          </button>
-        </div>
-        <ul className="tc-sportlijst">
-          {sporten.map((s) => (
-            <li key={s.sport}>
-              <button className="tc-sportknop" style={{ borderColor: kleurVan(s.sport) }} onClick={() => open(s.sport)}>
-                <span>{s.sport}</span><strong>{s.aantal}×</strong>
-                <small>
-                  {[s.minuten !== null && duur(s.minuten), s.km > 0 && `${getal(s.km, 1)} km`, s.kg > 0 && `${getal(s.kg)} kg getild`,
-                    s.zonderTijd > 0 && `${s.zonderTijd}× zonder tijd`].filter(Boolean).join(" · ")}
-                </small>
-              </button>
-            </li>
-          ))}
-          {totaal === 0 && <li>Nog geen trainingen in deze periode.</li>}
-        </ul>
-      </div>
+      <SportRing sporten={sporten} onOpen={open} />
     </Tegel>
   );
 }
