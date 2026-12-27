@@ -12,6 +12,7 @@ const cardioRegel = (c) => [
   c.distance_km && `${getal(c.distance_km, 1)} km`,
   c.avg_power && `${Math.round(c.avg_power)} W`,
   c.avg_hr && `${Math.round(c.avg_hr)} bpm`,
+  c.rpe && `RPE ${String(c.rpe).replace(".", ",")}`,
 ].filter(Boolean).join(" · ");
 
 /**
