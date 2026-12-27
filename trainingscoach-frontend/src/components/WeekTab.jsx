@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, Loader2, Palmtree } from "lucide-react";
+import { CalendarDays, Loader2, Palmtree } from "lucide-react";
 import * as api from "../api/client";
 import BelastingDetail from "./BelastingDetail";
 import BelastingUitleg from "./shared/BelastingUitleg";
@@ -8,6 +8,7 @@ import CoachOordeel from "./shared/CoachOordeel";
 import useVeeg from "../lib/useVeeg";
 import SportDetail from "./SportDetail";
 import SportRing from "./shared/SportRing";
+import WeekKop from "./shared/WeekKop";
 import { pauzeTekst } from "./shared/PauzePaneel";
 import { komma, metTeken } from "../lib/uiHelpers";
 import { belastingPerWeek, duur, krachtNaam, perSport } from "../lib/dashboard";
@@ -68,12 +69,7 @@ export default function WeekTab({ cardioLogs = [], workoutLogs = [], profiel, on
   return (
     <div className="tc-week" {...veeg}>
       <div key={week.van} className={"tc-week-blad" + richting}>
-      <div className="tc-planner-nav">
-        <button className="tc-btn tc-btn-ghost tc-btn-sm" aria-label="Vorige week" onClick={() => blader(-1)}><ChevronLeft size={14} /></button>
-        <span className="tc-planner-range">{week.lopend ? "Deze week, " : ""}{formatDateNL(week.van)} tot en met {formatDateNL(week.tot)}</span>
-        <button className="tc-btn tc-btn-ghost tc-btn-sm" aria-label="Volgende week" disabled={!magVerder}
-          onClick={() => blader(1)}><ChevronRight size={14} /></button>
-      </div>
+      <WeekKop van={week.van} tot={week.tot} lopend={week.lopend} magVerder={magVerder} blader={blader} />
 
       {week.pauzes.map((p) => <p className="tc-import-help" key={p.id}><Palmtree size={14} /> {pauzeTekst(p)}</p>)}
       {week.blok?.focus && <p className="tc-import-help"><strong>Bedoeling van de week:</strong> {week.blok.focus}</p>}

@@ -49,6 +49,8 @@ export function zonderVannacht(herstel, vandaag) {
 export const vormNaam = (tsb) => (tsb < -30 ? "zwaar belast" : tsb < -10 ? "licht belast" : tsb <= 5 ? "in balans" : "fris");
 
 /** 2026-12-26 -> "26 dec" */
+/** "za 26 dec", voor een lijst binnen één week. */
+export const dagKort = (d) => new Date(d + "T00:00:00").toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", month: "short" });
 export const datumKort = (d) => new Date(d + "T00:00:00").toLocaleDateString("nl-NL", { day: "numeric", month: "short" });
 
 export const setTekst = (s) => (s.weight ? `${komma(s.weight)} kg × ${s.reps}` : `${s.reps}×`);

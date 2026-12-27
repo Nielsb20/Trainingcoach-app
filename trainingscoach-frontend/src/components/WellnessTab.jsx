@@ -5,9 +5,11 @@ import CollapsibleCard from "./shared/CollapsibleCard";
 import HerstelTegels from "./shared/HerstelTegels";
 import * as api from "../api/client";
 import { todayStr, formatDateNL } from "../lib/calculations";
-import { komma } from "../lib/uiHelpers";
+import { dagKort, komma } from "../lib/uiHelpers";
 import { herstelOverzicht } from "../lib/recovery";
+import useWeken from "../lib/useWeken";
 import Uitleg from "./shared/Uitleg";
+import WeekKop from "./shared/WeekKop";
 
 /**
  * Daily recovery metrics. Manual entry is the primary path: the Garmin
@@ -29,7 +31,7 @@ export default function WellnessTab() {
   const [error, setError] = useState("");
   const [savedFlash, setSavedFlash] = useState(false);
   // De tegels erboven gaan over de trend; de tabel is om een losse dag na te
-  // kijken of weg te gooien. Een week is genoeg om mee te beginnen.
+  // kijken of weg te gooien, een week tegelijk.
   const [alleRijen, setAlleRijen] = useState(false);
 
   const [date, setDate] = useState(todayStr());
@@ -83,9 +85,13 @@ export default function WellnessTab() {
     }
   }
 
-  const RIJEN_INGEKLAPT = 7;
   const nieuwsteEerst = useMemo(() => [...logs].reverse(), [logs]);
-  const zichtbareLogs = alleRijen ? nieuwsteEerst : nieuwsteEerst.slice(0, RIJEN_INGEKLAPT);
+  const blad = useWeken({ datums: logs.map((l) => l.date), begin: nieuwsteEerst[0]?.date, uit: alleRijen });
+  const zichtbareLogs = alleRijen ? nieuwsteEerst : nieuwsteEerst.filter((l) => blad.bevat(l.date));
+  const gem = (veld) => {
+    const w = zichtbareLogs.map((l) => l[veld]).filter((v) => v !== null && v !== undefined);
+    return w.length ? Math.round(w.reduce((s, v) => s + v, 0) / w.length) : null;
+  };
 
   const hasNacht = logs.some((l) => l.sleepingHr !== null && l.sleepingHr !== undefined);
   // Een band die slaapfasen meet laat die kolommen zien; een ouder apparaat
@@ -125,36 +131,58 @@ export default function WellnessTab() {
           {overzicht && <HerstelTegels overzicht={overzicht} />}
           <Uitleg begrippen={["normaal", "meestal", hasNacht ? "nachthartslag" : null, "rusthartslag", "hrv", "slaapscore", hasFasen ? "slaapfasen" : null, "oranjeTegel"].filter(Boolean)} />
 
-          <div className="tc-tabel-tegel">
+          <div className="tc-veegbaar" {...blad.veeg}>
+          {!alleRijen && <WeekKop {...blad} />}
+          <div key={alleRijen ? "alles" : blad.van} className={"tc-tabel-tegel tc-week-blad" + blad.richting}>
+          {zichtbareLogs.length === 0 ? <p className="tc-import-help">Geen metingen in deze week.</p> : (
           <div className="tc-table-scroll">
           <table className="tc-table">
-            <thead><tr><th>Datum</th>{hasNacht && <th>Nacht-HR</th>}<th>Rust-HR</th><th>HRV</th>{hasAdem && <th>Adem</th>}<th>Slaap</th>{hasFasen && <th>Diep</th>}{hasFasen && <th>REM</th>}<th>Score</th><th>Bron</th><th></th></tr></thead>
+            <thead><tr><th>Datum</th>{hasNacht && <th>Nacht-HR</th>}<th className="tc-breed">Rust-HR</th><th>HRV</th>{hasAdem && <th className="tc-breed">Adem</th>}<th>Slaap</th>{hasFasen && <th className="tc-breed">Diep</th>}{hasFasen && <th className="tc-breed">REM</th>}<th>Score</th><th className="tc-breed">Bron</th><th></th></tr></thead>
             <tbody>
               {zichtbareLogs.map((l) => (
                 <tr key={l.date}>
-                  <td>{formatDateNL(l.date)}</td>
+                  <td>{alleRijen ? formatDateNL(l.date) : dagKort(l.date)}</td>
                   {hasNacht && <td className="tc-mono">{l.sleepingHr ?? "–"}</td>}
-                  <td className="tc-mono">{l.restingHr ?? "–"}</td>
+                  <td className="tc-mono tc-breed">{l.restingHr ?? "–"}</td>
                   <td className="tc-mono">{l.hrvMs ?? "–"}</td>
-                  {hasAdem && <td className="tc-mono">{eenDecimaal(l.respirationAvg)}</td>}
-                  <td className="tc-mono">{l.sleepMinutes ? `${Math.floor(l.sleepMinutes / 60)}u ${l.sleepMinutes % 60}m` : "–"}</td>
-                  {hasFasen && <td className="tc-mono">{duurKort(l.deepSleepMin)}</td>}
-                  {hasFasen && <td className="tc-mono">{duurKort(l.remSleepMin)}</td>}
+                  {hasAdem && <td className="tc-mono tc-breed">{eenDecimaal(l.respirationAvg)}</td>}
+                  <td className="tc-mono">{duurKort(l.sleepMinutes)}{hasFasen && l.deepSleepMin != null && <small className="tc-smal">{duurKort(l.deepSleepMin)} diep</small>}</td>
+                  {hasFasen && <td className="tc-mono tc-breed">{duurKort(l.deepSleepMin)}</td>}
+                  {hasFasen && <td className="tc-mono tc-breed">{duurKort(l.remSleepMin)}</td>}
                   <td className="tc-mono">{l.sleepScore ?? "–"}</td>
-                  <td>{BRONNEN[l.source] || l.source}</td>
+                  <td className="tc-breed">{BRONNEN[l.source] || l.source}</td>
                   <td><ConfirmDeleteButton onConfirm={() => handleDelete(l.date)} title="Deze dag verwijderen" /></td>
                 </tr>
               ))}
             </tbody>
+            {zichtbareLogs.length > 1 && (
+              <tfoot>
+                <tr>
+                  <td>Gemiddeld</td>
+                  {hasNacht && <td className="tc-mono">{gem("sleepingHr") ?? "–"}</td>}
+                  <td className="tc-mono tc-breed">{gem("restingHr") ?? "–"}</td>
+                  <td className="tc-mono">{gem("hrvMs") ?? "–"}</td>
+                  {hasAdem && <td className="tc-breed" />}
+                  <td className="tc-mono">{duurKort(gem("sleepMinutes"))}</td>
+                  {hasFasen && <td className="tc-mono tc-breed">{duurKort(gem("deepSleepMin"))}</td>}
+                  {hasFasen && <td className="tc-mono tc-breed">{duurKort(gem("remSleepMin"))}</td>}
+                  <td className="tc-mono">{gem("sleepScore") ?? "–"}</td>
+                  <td className="tc-breed" />
+                  <td />
+                </tr>
+              </tfoot>
+            )}
           </table>
           </div>
-          {nieuwsteEerst.length > RIJEN_INGEKLAPT && (
+          )}
+          {(alleRijen || nieuwsteEerst.length > zichtbareLogs.length) && (
             <button className="tc-btn tc-btn-ghost tc-btn-sm" onClick={() => setAlleRijen(!alleRijen)}>
               {alleRijen
-                ? `Toon alleen de laatste ${RIJEN_INGEKLAPT} dagen`
+                ? "Toon per week"
                 : `Toon alle ${nieuwsteEerst.length} dagen`}
             </button>
           )}
+          </div>
           </div>
         </>
       )}
