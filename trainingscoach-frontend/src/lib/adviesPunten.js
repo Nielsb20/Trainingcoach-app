@@ -26,7 +26,9 @@ export function adviesPunten({ vandaag, herstel, vorm, vooruit, pauze, plans = [
   } else if (vorm?.totaal < -30) {
     zet("vorm", `Je vorm is ${metTeken(vorm.totaal)}, dus je bent flink vermoeid. Kies vandaag rust of iets heel lichts.`, ["voortgang", "belasting"]);
   } else if (vers && !pauze) {
-    zet("herstel", "Je slaap en herstel zijn normaal. Je kunt je plan gewoon volgen.", ["voortgang", "herstel"]);
+    zet("herstel", herstel.datum < vandaag
+      ? "Je nacht van vannacht is nog niet binnen. Gisteren was je herstel normaal."
+      : "Je slaap en herstel zijn normaal. Je kunt je plan gewoon volgen.", ["voortgang", "herstel"]);
   }
   if (pauze) return punten;
 

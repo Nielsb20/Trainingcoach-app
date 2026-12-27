@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, act, within } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent, act, within } from "@testing-library/react";
 
 import TodayTab from "../components/TodayTab";
 import * as api from "../api/client";
@@ -195,6 +195,27 @@ describe("De startpagina", () => {
     expect(tegel).toHaveTextContent("50nachthartslag−4, normaal 54");
     fireEvent.click(tegel);
     expect(fn.onNavigate).toHaveBeenCalledWith("voortgang", "herstel");
+  });
+
+  it("noemt de vorm voorlopig zolang vannacht ontbreekt, en haalt die nacht zelf op", async () => {
+    const dag = (n) => new Date(Date.parse(NU) - n * 864e5).toISOString().slice(0, 10);
+    const nachten = Array.from({ length: 20 }, (_, i) => ({ date: dag(i), sleepMinutes: 440 + (i % 3) * 10 }));
+    const workoutLogs = [{ id: "w", date: dag(1), dayName: "Dag A", rpe: 7, durationMin: 60, exercises: [] }];
+    const status = { actief: true, bezig: false, wacht: false, klaarAt: 1, gelukt: true, melding: "" };
+    vi.spyOn(api, "getGarmin").mockResolvedValue(status);
+    const haal = vi.spyOn(api, "haalGarminOp").mockResolvedValue({ ...status, wacht: true });
+    haal.mockClear();
+    await toon({ nachten: nachten.slice(1), workoutLogs });
+    const tegel = screen.getByRole("button", { name: /^Vorm / });
+    expect(tegel).toHaveTextContent("voorlopig");
+    expect(tegel).toHaveTextContent("Vannacht is nog niet binnen. Herstel van gisteren: slaap");
+    expect(haal.mock.calls).toEqual([[{ nacht: true }]]);
+    expect(screen.getByText(/Garmin begint binnen een minuut/)).toBeInTheDocument();
+    cleanup();
+    haal.mockClear();
+    await toon({ nachten, workoutLogs });
+    expect(screen.getByRole("button", { name: /^Vorm / })).not.toHaveTextContent("voorlopig");
+    expect(haal).not.toHaveBeenCalled();
   });
 
   it("ververst Strava en Garmin met één knop", async () => {

@@ -17,6 +17,8 @@ const MINUUT = 60000;
 // blokkeert het adres.
 const NA_TRAINING = [15 * MINUUT, 45 * MINUUT];
 const MINIMAAL_ERTUSSEN = 3 * MINUUT;
+// Hoe lang na de vorige keer de app vanzelf weer om de nacht mag vragen.
+const NACHT_OPNIEUW = 20 * MINUUT;
 const TE_LANG_BEZIG = 10 * MINUUT;
 const TE_LAAT = 6 * 60 * MINUUT;
 
@@ -43,6 +45,18 @@ function naTraining(nu, gestart) {
 
 function vraag(nu = Date.now()) {
   db.prepare("UPDATE garmin_ophalen SET gevraagd_at = ? WHERE id = 1").run(nu);
+}
+
+/**
+ * Vandaag is geopend en de nacht staat er nog niet. Zonder die nacht rekent de
+ * vorm met het herstel van gisteren. Gebeurt vanzelf, dus veel terughoudender
+ * dan de knop: niet als hij er al is en niet vlak na de vorige poging.
+ */
+function vraagNacht(nu = Date.now()) {
+  const r = lees();
+  const binnen = db.prepare("SELECT 1 FROM wellness_logs WHERE date = ? AND sleep_minutes IS NOT NULL").get(calc.toDateStr(new Date(nu)));
+  if (binnen || isBezig(r, nu) || nu - Math.max(r.gestart_at || 0, r.gevraagd_at || 0) < NACHT_OPNIEUW) return;
+  vraag(nu);
 }
 
 /** Het script vraagt of het moet ophalen. Bij ja geldt het meteen als gestart. */
@@ -75,4 +89,4 @@ function status(nu = Date.now()) {
   };
 }
 
-module.exports = { opdracht, resultaat, status, vraag };
+module.exports = { opdracht, resultaat, status, vraag, vraagNacht };

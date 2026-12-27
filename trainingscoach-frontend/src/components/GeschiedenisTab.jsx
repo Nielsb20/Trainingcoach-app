@@ -3,7 +3,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { TrendingUp, Search, Loader2 } from "lucide-react";
 import ConfirmDeleteButton from "./shared/ConfirmDeleteButton";
 import { formatDateNL, todayStr, computeAvgSpeedKmh, computeForm, getWeightAtDate, computeSessionRpe, subTypeLabel, surfaceLabel } from "../lib/calculations";
-import { komma, timeOfDayLabel } from "../lib/uiHelpers";
+import { komma, timeOfDayLabel, zonderVannacht } from "../lib/uiHelpers";
 import BelastingWeken from "./BelastingWeken";
 import BelastingUitleg from "./shared/BelastingUitleg";
 import CijferTegels from "./shared/CijferTegels";
@@ -57,6 +57,7 @@ function HerstelOpbouw({ herstel, onHerstel }) {
         </tbody>
       </table>
       <p className="tc-import-help">
+        {zonderVannacht(herstel, todayStr()) && "Vannacht is nog niet binnen, dus dit is de nacht ervoor. Je vorm is tot die tijd voorlopig. "}
         {som !== herstel.punten && `Opgeteld is het ${metPlus(som)}, maar herstel geeft hooguit +5 en trekt hooguit 20 af. `}
         <button className="tc-link-btn" onClick={onHerstel}>Bekijk je nachten</button>
       </p>
@@ -309,7 +310,7 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
               <CijferTegels tegels={[
                 { kleur: "paars", titel: "Fitheid", waarde: komma(vorm.ctl), tekst: "gemiddelde van 42 dagen" },
                 { kleur: "teal", titel: "Vermoeidheid", waarde: `−${komma(vorm.atl)}`, tekst: "gemiddelde van 7 dagen" },
-                { kleur: "blauw", titel: "Herstel", waarde: vorm.herstel ? metPlus(vorm.herstel.punten) : "–", tekst: vorm.herstel ? "uit je nachten" : "telt nog niet mee" },
+                { kleur: "blauw", titel: "Herstel", waarde: vorm.herstel ? metPlus(vorm.herstel.punten) : "–", tekst: !vorm.herstel ? "telt nog niet mee" : zonderVannacht(vorm.herstel, todayStr()) ? "nog zonder vannacht" : "uit je nachten" },
                 { kleur: vorm.totaal < -10 ? "rood" : "oranje", titel: "Vorm", waarde: metPlus(vorm.totaal), tekst: "alles samen" },
               ]} />
               <div className="tc-helften tc-helften-gelijk">
