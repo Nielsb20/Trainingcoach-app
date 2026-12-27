@@ -92,6 +92,28 @@ describe("Week", () => {
     fireEvent.click(screen.getByRole("button", { name: "Vorige week" }));
     await waitFor(() => expect(haal).toHaveBeenLastCalledWith("2026-12-14"));
   });
+
+  it("bladert met een veeg, maar niet bij scrollen, vanaf de rand of voorbij deze week", async () => {
+    const haal = vi.spyOn(api, "getWeek").mockImplementation(async (d) => ({ ...week, van: d < "2026-12-21" ? "2026-12-14" : "2026-12-21", tot: d < "2026-12-21" ? "2026-12-20" : "2099-12-27" }));
+    const { container } = render(<WeekTab />);
+    await screen.findByText("Wat je deed");
+    haal.mockClear();
+    const veeg = (van, naar) => {
+      const el = container.querySelector(".tc-week");
+      fireEvent.touchStart(el, { touches: [{ clientX: van[0], clientY: van[1] }] });
+      fireEvent.touchEnd(el, { changedTouches: [{ clientX: naar[0], clientY: naar[1] }] });
+    };
+    veeg([200, 300], [120, 310]); // naar links: er is nog geen volgende week
+    veeg([200, 300], [280, 420]); // vooral omlaag
+    veeg([10, 300], [200, 300]); // vanaf de rand
+    veeg([200, 300], [230, 300]); // te kort
+    expect(haal).not.toHaveBeenCalled();
+    veeg([200, 300], [300, 310]);
+    await waitFor(() => expect(haal).toHaveBeenLastCalledWith("2026-12-14"));
+    await screen.findByText(/14 dec 2026 tot en met/);
+    veeg([300, 300], [180, 310]);
+    await waitFor(() => expect(haal).toHaveBeenLastCalledWith("2026-12-21"));
+  });
 });
 
 describe("FTP-test", () => {
