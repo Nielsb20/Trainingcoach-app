@@ -159,6 +159,7 @@ router.get("/:id", (req, res) => {
 
   res.json({
     sessie: session,
+    route: row.route_polyline,
     berekend: {
       gemSnelheidKmu: speed,
       tss: tss?.tss ?? null,

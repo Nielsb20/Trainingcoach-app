@@ -123,6 +123,7 @@ function stravaReturns(activity, streams) {
   assert.strictEqual((await (await post("/strava/sync")).json()).skipped, 1);
   restore();
   assert.strictEqual(await route(), "_p~iF~ps|U");
+  assert.strictEqual((await (await fetch(URL_ + "/sessions/strava-78")).json()).route, "_p~iF~ps|U", "ook in de analyse");
   console.log("  ok  komt mee bij de import, en wordt aangevuld bij oudere ritten");
 
   console.log("\nback-up en herstel");

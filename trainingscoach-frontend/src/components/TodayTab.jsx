@@ -9,6 +9,7 @@ import { todayStr, formatDateNL, daysUntil, computeForm, baseSportOf, formatPace
 import { gewichtTekst, komma, metTeken, vormNaam, zonderVannacht } from "../lib/uiHelpers";
 import SportDetail from "./SportDetail";
 import RpeKeuze from "./shared/RpeKeuze";
+import Route from "./shared/Route";
 import SportRing from "./shared/SportRing";
 import { adviesPunten, eersteZinnen, weekVergelijking } from "../lib/adviesPunten";
 import {
@@ -466,12 +467,7 @@ function LaatsteTraining({ training, cardioLogs, workoutLogs, onOpen, onTitel })
       </span>
       {!kracht && (
         <span className="tc-rit-beeld">
-          {route && (
-            <svg viewBox="0 0 100 100" aria-hidden="true">
-              <polyline points={route.map((p) => p.join(",")).join(" ")} fill="none" stroke="#c5f2ee" strokeWidth="2" strokeLinejoin="round" />
-              <circle cx={route[0][0]} cy={route[0][1]} r="3" fill="#ffb37a" />
-            </svg>
-          )}
+          {route && <Route polyline={detail.route} />}
           {verloop?.length > 2 && (
             <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
               <polyline points={verloop.map((v, i) => `${(i / (verloop.length - 1)) * 100},${95 - (v / Math.max(...verloop)) * 85}`).join(" ")}

@@ -931,6 +931,10 @@ button.tc-tile:hover { filter:brightness(1.08); }
 .tc-tegelkop { margin:6px 8px 8px; }
 .tc-blokkop .tc-import-help { margin:0; }
 .tc-vormkop { margin-bottom:10px; }
+.tc-route-duo { gap:0 16px; margin-top:16px; }
+.tc-route { display:flex; flex-direction:column; }
+.tc-route h3 { margin:0 0 10px 4px; font-size:15px; font-weight:600; }
+.tc-route svg { flex:1; width:100%; min-height:220px; max-height:320px; overflow:visible; }
 .tc-weektegel-kop { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:4px 8px 8px; }
 /* In de tegel staan de trainingen als regels onder elkaar, niet als losse kaarten. */
 .tc-weektegel .tc-trainingen { gap:0; margin-bottom:4px; }
