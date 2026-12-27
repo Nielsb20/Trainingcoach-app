@@ -7,7 +7,9 @@ import { X, Loader2, TrendingDown, Flag } from "lucide-react";
 import * as api from "../api/client";
 import CoachOordeel from "./shared/CoachOordeel";
 import RpeKeuze from "./shared/RpeKeuze";
+import Route from "./shared/Route";
 import Stat from "./shared/Stat";
+import { routePunten } from "../lib/dashboard";
 import { komma } from "../lib/uiHelpers";
 import { AS, KLEUR, RASTER, TOOLTIP } from "../lib/kleuren";
 import { formatDateNL, subTypesFor, surfacesFor } from "../lib/calculations";
@@ -79,6 +81,11 @@ export default function SessionDetail({ sessionId, onClose, onRpe }) {
     berekend.gemSnelheidKmu && vergelijking.gemSnelheidEerder
       ? Math.round((berekend.gemSnelheidKmu - vergelijking.gemSnelheidEerder) * 10) / 10
       : null;
+
+  // Binnen gereden of met de hand gelogd: dan is er geen route.
+  const route = Boolean(routePunten(data.route));
+  const heeftVerloop = sessie.profile?.length > 0;
+  const metVermogen = heeftVerloop && sessie.profile.some((p) => p.gemVermogen != null);
 
   return (
     <div className="tc-detail-overlay" onClick={onClose}>
@@ -177,12 +184,12 @@ export default function SessionDetail({ sessionId, onClose, onRpe }) {
 
         {/* ------------------------------ key figures ------------------------------ */}
         <div className="tc-detail-stats">
-          <Stat label="Afstand" value={sessie.distance_km ? `${sessie.distance_km} km` : "–"} />
+          <Stat label="Afstand" value={sessie.distance_km ? `${komma(sessie.distance_km)} km` : "–"} />
           <Stat label="Tijd" value={formatDuration(sessie.duration_min)} />
-          <Stat label="Snelheid" value={berekend.gemSnelheidKmu ? `${berekend.gemSnelheidKmu} km/u` : "–"} />
+          <Stat label="Snelheid" value={berekend.gemSnelheidKmu ? `${komma(berekend.gemSnelheidKmu)} km/u` : "–"} />
           <Stat label="Hartslag" value={sessie.avg_hr ? `${sessie.avg_hr}/${sessie.max_hr || "–"}` : "–"} unit="bpm" />
           <Stat label="Vermogen" value={sessie.avg_power ? `${sessie.avg_power}` : "–"} unit={sessie.weighted_avg_power ? `W · NP ${sessie.weighted_avg_power}` : "W"} />
-          <Stat label="W/kg" value={berekend.wattPerKg ?? "–"} unit={berekend.gewichtKg ? `bij ${berekend.gewichtKg} kg` : ""} />
+          <Stat label="W/kg" value={berekend.wattPerKg ?? "–"} unit={berekend.gewichtKg ? `bij ${komma(berekend.gewichtKg)} kg` : ""} />
           <Stat label="Belasting" value={berekend.tss ?? "–"} unit={berekend.intensiteitsfactor ? `punten · IF ${komma(berekend.intensiteitsfactor)}` : "punten"} />
           <Stat label="Hoogte" value={sessie.elevation_gain_m ? `↑${sessie.elevation_gain_m} m` : "–"} />
         </div>
@@ -222,24 +229,34 @@ export default function SessionDetail({ sessionId, onClose, onRpe }) {
         )}
 
         {/* -------------------------------- profile -------------------------------- */}
-        {sessie.profile && sessie.profile.length > 0 && (
-          <>
-            <h3 className="tc-section-title">Verloop</h3>
-            <div className="tc-chart-wrap">
-              <ResponsiveContainer width="100%" height={220}>
-                <LineChart data={sessie.profile}>
-                  <CartesianGrid stroke={RASTER} strokeDasharray="3 3" />
-                  <XAxis dataKey="tMin" stroke={AS} fontSize={11} unit="m" />
-                  <YAxis yAxisId="hr" stroke={KLEUR.oranje} fontSize={12} domain={["auto", "auto"]} />
-                  <YAxis yAxisId="pw" orientation="right" stroke={KLEUR.paars} fontSize={12} domain={["auto", "auto"]} />
-                  <Tooltip contentStyle={TOOLTIP} />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Line yAxisId="hr" type="monotone" dataKey="gemHartslag" stroke={KLEUR.oranje} strokeWidth={2} dot={false} name="Hartslag" connectNulls />
-                  <Line yAxisId="pw" type="monotone" dataKey="gemVermogen" stroke={KLEUR.paars} strokeWidth={2} dot={false} name="Vermogen" connectNulls />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          </>
+        {(route || heeftVerloop) && (
+          <div className={route && heeftVerloop ? "tc-helften tc-helften-gelijk tc-route-duo" : undefined}>
+            {route && (
+              <div className="tc-chart-wrap tc-route">
+                <h3>Route</h3>
+                <Route polyline={data.route} />
+              </div>
+            )}
+            {heeftVerloop && (
+              <div className="tc-chart-wrap tc-chart-vul">
+                <h3>Verloop</h3>
+                <div>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={sessie.profile} margin={{ top: 5, right: metVermogen ? 0 : 16, left: -12, bottom: 0 }}>
+                      <CartesianGrid stroke={RASTER} strokeDasharray="3 3" />
+                      <XAxis dataKey="tMin" type="number" domain={[0, "dataMax"]} stroke={AS} fontSize={11} unit="m" tickFormatter={Math.round} minTickGap={10} />
+                      <YAxis yAxisId="hr" stroke={KLEUR.oranje} fontSize={12} domain={["auto", "auto"]} />
+                      {metVermogen && <YAxis yAxisId="pw" orientation="right" stroke={KLEUR.paars} fontSize={12} domain={["auto", "auto"]} />}
+                      <Tooltip contentStyle={TOOLTIP} labelFormatter={(m) => `${komma(m)} min`} />
+                      <Legend wrapperStyle={{ fontSize: 12 }} />
+                      <Line yAxisId="hr" type="monotone" dataKey="gemHartslag" stroke={KLEUR.oranje} strokeWidth={2} dot={false} isAnimationActive={false} name="Hartslag" connectNulls />
+                      {metVermogen && <Line yAxisId="pw" type="monotone" dataKey="gemVermogen" stroke={KLEUR.paars} strokeWidth={2} dot={false} isAnimationActive={false} name="Vermogen" connectNulls />}
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            )}
+          </div>
         )}
 
         {/* --------------------------------- zones --------------------------------- */}
