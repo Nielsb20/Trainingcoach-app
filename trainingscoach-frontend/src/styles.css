@@ -1021,6 +1021,12 @@ button.tc-tile:hover { filter:brightness(1.08); }
 .tc-chart-wrap > .tc-lijnkeuze { margin:0 0 12px; }
 .tc-sportkeuze { margin-bottom:12px; }
 /* Los van de som erboven: dit telt nog niet mee. */
-.tc-actief-regel { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; margin-top:8px; padding:10px 8px; border:0; border-top:1px dashed var(--border); background:none; color: var(--text-muted); font:inherit; text-align:left; cursor:pointer; }
-.tc-actief-regel small { display:block; font-size:11.5px; }
-.tc-actief-rij { cursor:default; }
+/* Per dag één blok: hoe zwaar het was kies je er meteen in. */
+.tc-actief-dag { padding:12px 14px; margin-bottom:10px; background: var(--surface); border-radius:16px; }
+.tc-actief-kop { display:flex; align-items:baseline; gap:12px; }
+.tc-actief-kop span { flex:1; color: var(--text-muted); font-size:13px; }
+.tc-actief-dag .tc-lijnkeuze { display:flex; margin:10px 0; }
+.tc-actief-vraag { margin:8px 0 0; font-size:13px; color: var(--strength); }
+.tc-actief-dag summary { color: var(--text-muted); font-size:13px; cursor:pointer; }
+.tc-actief-rij { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 0; font-size:14px; }
+.tc-actief-rij small { display:block; color: var(--text-muted); font-size:12.5px; }

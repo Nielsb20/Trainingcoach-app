@@ -45,6 +45,10 @@ function vormVooruit(vandaag = calc.todayStr()) {
     .map((d) => ({ date: d.datum, discipline: d.discipline, type: d.titel, description: d.kort || "", schets: true }));
   const sessies = [...plannen, ...schetsen].map((s) => ({ ...s, punten: geplandePunten(s, gebruikelijk) }));
 
+  // Je bent ook volgende week weleens in de weer. De middelste dag, zodat één dag schilderen niet elke dag terugkomt.
+  const actief = vorm.reeks.slice(-28).map((d) => d.actief).sort((a, b) => a - b);
+  const gewoonActief = actief[Math.floor(actief.length / 2)];
+
   let { ctl, atl } = vorm;
   const dagen = [];
   for (let i = 0; i <= horizon; i += 1) {
@@ -61,8 +65,9 @@ function vormVooruit(vandaag = calc.todayStr()) {
       evenement: evenement?.name ?? null,
     });
     // Vandaag zit wat je al deed er al in; daar komt alleen bij wat nog open staat.
-    ctl += (punten - (i ? ctl : 0)) / 42;
-    atl += (punten - (i ? atl : 0)) / 7;
+    const erbij = punten + (i ? gewoonActief : 0);
+    ctl += (erbij - (i ? ctl : 0)) / 42;
+    atl += (erbij - (i ? atl : 0)) / 7;
   }
 
   const grens = weekGrens(vorm.reeks);

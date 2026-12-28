@@ -103,7 +103,7 @@ function weekterugblik(datum = calc.todayStr()) {
     aantallen: { gedaan: tel("gedaan"), overgeslagen: tel("overgeslagen"), open: tel("gepland"), extra: tel("extra"), pauze: tel("pauze") },
     sessies,
     minuten: { cardio: Math.round(som(cardio, "duration_min")), kracht: som(kracht, "duration_min"), normaal: perWeek(minutenIn("cardio_logs") + minutenIn("workout_logs")) },
-    punten: vorm ? { week: punten(van, tot), vorigeWeek: punten(plusDagen(van, -7), plusDagen(van, -1)), normaal: perWeek(punten(van4, tot4)) } : null,
+    punten: vorm ? { week: punten(van, tot), waarvanActiefOverdag: som(reeks.filter((d) => d.date >= van && d.date <= tot), "actief"), vorigeWeek: punten(plusDagen(van, -7), plusDagen(van, -1)), normaal: perWeek(punten(van4, tot4)) } : null,
     fitheid: vorm ? { begin: voor?.ctl ?? null, eind: vorm.ctl } : null,
     vorm: vorm ? { begin: voor?.tsb ?? null, eind: vorm.training } : null,
     slaap: { gemiddeld: gemiddeld(slaapVan(van, tot)), normaal: gemiddeld(slaapVan(plusDagen(van, -28), plusDagen(van, -1))) },

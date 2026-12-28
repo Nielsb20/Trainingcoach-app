@@ -15,7 +15,7 @@ const LANGSTE = { Fietsen: "langste rit", Hardlopen: "langste loop" };
 
 const dag = (d) => new Date(d + "T00:00:00").toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long" });
 
-export function adviesPunten({ vandaag, herstel, vorm, vooruit, pauze, plans = [], workoutLogs = [], cardioLogs = [], evenement, krachtInSchema }) {
+export function adviesPunten({ vandaag, herstel, vorm, vooruit, pauze, plans = [], workoutLogs = [], cardioLogs = [], evenement, krachtInSchema, dagActief = [] }) {
   const punten = [];
   const vers = herstel && herstel.datum >= plusDagen(vandaag, -1);
   const zet = (id, tekst, naar) => punten.push({ id, tekst, naar });
@@ -29,6 +29,11 @@ export function adviesPunten({ vandaag, herstel, vorm, vooruit, pauze, plans = [
     zet("herstel", herstel.datum < vandaag
       ? "Je nacht van vannacht is nog niet binnen. Gisteren was je herstel normaal."
       : "Je slaap en herstel zijn normaal. Je kunt je plan gewoon volgen.", ["voortgang", "herstel"]);
+  }
+  const vraag = dagActief.filter((d) => d.controleren && d.datum >= plusDagen(vandaag, -6)).at(-1);
+  if (vraag) {
+    zet("actief", `Je was ${vraag.datum === vandaag ? "vandaag" : dag(vraag.datum)} actief, maar je nachthartslag was al hoger dan normaal. Geef aan of het meetelt of dat je ziek was.`,
+      ["voortgang", vraag.datum >= maandagVan(vandaag) ? "week" : "belasting"]);
   }
   if (pauze) return punten;
 

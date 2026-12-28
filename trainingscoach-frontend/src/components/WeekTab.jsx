@@ -29,21 +29,21 @@ const verschuif = (datum, n) => {
  * Terugkijken op één week: wat je deed, hoe dat zich verhoudt tot een gewone
  * week en wat het opleverde. Wat er komt staat bij Planning, dus niet hier.
  */
-export default function WeekTab({ cardioLogs = [], workoutLogs = [], profiel, onOpenSession, onOpenKracht, onPlanning }) {
+export default function WeekTab({ cardioLogs = [], workoutLogs = [], profiel, onOpenSession, onOpenKracht, onPlanning, onWandeling }) {
   const [datum, setDatum] = useState(todayStr());
   const [week, setWeek] = useState(null);
   const [fout, setFout] = useState("");
   const [toonBelasting, setToonBelasting] = useState(false);
   const [sportPopup, setSportPopup] = useState(null);
   const [toonActief, setToonActief] = useState(false);
-  const actiefIn = useDagactiviteit();
+  const { dagen: dagActief, actiefIn, versie } = useDagactiviteit(cardioLogs, workoutLogs);
 
   useEffect(() => {
     let weg = false;
     setFout("");
     api.getWeek(datum).then((w) => { if (!weg) setWeek(w); }, (err) => { if (!weg) setFout(err.message); });
     return () => { weg = true; };
-  }, [datum]);
+  }, [datum, versie]);
 
   // Naar rechts vegen haalt de vorige week erbij, zoals je in een agenda bladert.
   const [richting, setRichting] = useState("");
@@ -88,17 +88,17 @@ export default function WeekTab({ cardioLogs = [], workoutLogs = [], profiel, on
           kleur: "oranje", titel: "Tijd", waarde: duur(minuten.cardio + minuten.kracht),
           tekst: tegenNormaal(minuten.cardio + minuten.kracht, minuten.normaal, duur, duurVerschil) || `cardio ${duur(minuten.cardio)}, kracht ${duur(minuten.kracht)}`,
         },
-        punten && { kleur: "paars", titel: "Belasting", waarde: punten.week, tekst: tegenNormaal(punten.week, punten.normaal, zelf, metTeken) || "punten, alle sporten samen", onClick: () => setToonBelasting(true) },
+        punten && { kleur: "paars", titel: "Belasting", waarde: punten.week, tekst: tegenNormaal(punten.week, punten.normaal, zelf, metTeken) || "punten, alles samen", onClick: () => setToonBelasting(true) },
         fitheid && {
           kleur: "rood", titel: "Fitheid", waarde: komma(fitheid.eind),
           tekst: fitheid.begin === null ? "eerste week" : `${verschilTekst(fitheid.eind - fitheid.begin)} deze week`,
         },
-        actief && { kleur: "navy", titel: "Actief overdag", waarde: duur(actief.minuten), tekst: `${actief.punten} punten, los van je belasting`, onClick: () => setToonActief(true) },
+        actief && { kleur: "navy", titel: "Actief overdag", waarde: duur(actief.minuten), tekst: actief.vraag ? "klopt dit? tik om te kiezen" : `${actief.punten} punten van je belasting`, onClick: () => setToonActief(true) },
         slaap.gemiddeld && { kleur: "blauw", titel: "Slaap per nacht", waarde: duur(slaap.gemiddeld), tekst: slaap.normaal ? `${duurVerschil(slaap.gemiddeld - slaap.normaal)}, normaal ${duur(slaap.normaal)}` : null },
       ]} />
       {punten && (
         <BelastingUitleg>
-          <p>Hier staan al je trainingen van de week samen. Normaal is je gemiddelde per week over de vier weken ervoor.</p>
+          <p>Hier staan al je trainingen van de week samen, met wat je verder overdag deed. Normaal is je gemiddelde per week over de vier weken ervoor.</p>
         </BelastingUitleg>
       )}
 
@@ -136,9 +136,10 @@ export default function WeekTab({ cardioLogs = [], workoutLogs = [], profiel, on
         <SportDetail {...sportPopup} periode={week.lopend ? "Deze week" : `${formatDateNL(week.van)} tot en met ${formatDateNL(week.tot)}`}
           {...{ sporten, cardioLogs, workoutLogs, onOpenSession, onOpenKracht }} vandaag={week.tot} dagen={7} onClose={() => setSportPopup(null)} />
       )}
-      {toonActief && actief && <ActiefDetail actief={actief} van={week.van} tot={week.tot} lopend={week.lopend} onClose={() => setToonActief(false)} />}
+      {toonActief && actief && <ActiefDetail actief={actief} van={week.van} tot={week.tot} lopend={week.lopend} onWandeling={onWandeling} onClose={() => setToonActief(false)} />}
       {toonBelasting && (
-        <BelastingDetail week={belastingPerWeek({ cardioLogs, workoutLogs, profiel, vandaag: week.van, aantal: 1 })[0]} lopend={week.lopend}
+        <BelastingDetail week={belastingPerWeek({ cardioLogs, workoutLogs, profiel, dagActief, vandaag: week.van, aantal: 1 })[0]} lopend={week.lopend}
+          actief={actief} onActief={() => { setToonBelasting(false); setToonActief(true); }}
           onOpenSession={onOpenSession} onOpenKracht={onOpenKracht} onClose={() => setToonBelasting(false)} />
       )}
     </div>

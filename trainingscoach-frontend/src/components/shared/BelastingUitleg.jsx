@@ -7,7 +7,7 @@ export default function BelastingUitleg({ children }) {
     <details className="tc-import-help tc-uitleg">
       <summary>Wat is belasting, en hoe wordt het berekend?</summary>
       <p>
-        Belasting zegt hoeveel een training van je vraagt, in één getal: hoe lang én hoe zwaar. Een uur zo hard als je
+        Belasting zegt hoeveel een training of een drukke dag van je vraagt, in één getal: hoe lang én hoe zwaar. Een uur zo hard als je
         een uur kunt volhouden is 100 punten. Zo kun je fietsen, wandelen en kracht bij elkaar optellen.
       </p>
       <table className="tc-table tc-table-smal">
@@ -17,6 +17,7 @@ export default function BelastingUitleg({ children }) {
           <tr><td>Cardio met vermogen</td><td>uren × (vermogen ÷ FTP)² × 100</td><td>1 uur op 70% van je FTP is 49</td></tr>
           <tr><td>Cardio met hartslag</td><td>hetzelfde, met je hartslag boven rust tegenover die bij je drempel</td><td>1 uur op de helft daarvan is 25</td></tr>
           <tr><td>Cardio zonder meting</td><td>uren × RPE × 10</td><td>1 uur op RPE 3 is 30</td></tr>
+          <tr><td>Actief overdag</td><td>zoals cardio met hartslag, en daarvan de helft; per dag kun je een kwart, driekwart of niets kiezen</td><td>1 uur is meestal 10 tot 15</td></tr>
         </tbody>
       </table>
       <p>

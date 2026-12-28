@@ -6,10 +6,11 @@
  */
 const { db } = require("../db/db");
 const calc = require("./calculations");
+const { actiefVoorVorm } = require("./dagactiviteit");
 
 /**
  * Je vorm op `vandaag`. Met `voorTraining` tellen de trainingen van die dag zelf
- * niet mee: dan is het de vorm waarmee je eraan begon.
+ * niet mee, en wat je er verder deed ook niet: dan is het de vorm waarmee je eraan begon.
  */
 function vormOp(vandaag = calc.todayStr(), { voorTraining = false } = {}) {
   const profiel = db.prepare("SELECT * FROM profile WHERE id = 1").get() || {};
@@ -22,6 +23,7 @@ function vormOp(vandaag = calc.todayStr(), { voorTraining = false } = {}) {
       ftp: profiel.ftp, maxHr: profiel.max_hr, restingHr: profiel.resting_hr,
       thresholdPaceSecPerKm: profiel.threshold_pace_sec_per_km,
     },
+    dagActief: actiefVoorVorm().filter((d) => (voorTraining ? d.datum < vandaag : d.datum <= vandaag)),
     vandaag,
   });
 }

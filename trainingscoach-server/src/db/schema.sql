@@ -612,3 +612,10 @@ CREATE TABLE IF NOT EXISTS dag_hartslag (
   aantal INTEGER NOT NULL,        -- alle metingen, ook de lage die niet bewaard zijn
   metingen_json TEXT NOT NULL     -- [[minuten na begin_at, bpm]]
 );
+
+-- Hoe zwaar een dag buiten je trainingen om was, als je dat zelf hebt gekozen;
+-- zonder rij telt de dag als gewoon. Zie lib/dagactiviteit.js.
+CREATE TABLE IF NOT EXISTS dag_actief_keuze (
+  date TEXT PRIMARY KEY,
+  keuze TEXT NOT NULL             -- niet | licht | gewoon | zwaar
+);

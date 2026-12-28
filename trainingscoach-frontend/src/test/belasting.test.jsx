@@ -1,10 +1,11 @@
 import { describe, it, expect, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import BelastingWeken from "../components/BelastingWeken";
 import GeschiedenisTab from "../components/GeschiedenisTab";
 import WeekTab from "../components/WeekTab";
 import * as api from "../api/client";
 import { computeForm, todayStr } from "../lib/calculations";
+import { adviesPunten } from "../lib/adviesPunten";
 import { belastingBron, belastingPerWeek, maandagVan, plusDagen } from "../lib/dashboard";
 
 const ma = maandagVan(todayStr());
@@ -60,18 +61,49 @@ describe("Waar je belasting uit bestaat", () => {
     expect(vorm.compareDocumentPosition(screen.getByText("Belasting per week")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("zet actief overdag apart, met de tijden erachter", async () => {
-    const begin = new Date(`${ma}T13:00:00`).getTime();
-    vi.spyOn(api, "getDagactiviteit").mockResolvedValue({ grens: 93, dagen: [
-      { datum: ma, minuten: 120, punten: 50, periodes: [{ begin, eind: begin + 120 * 60000, minuten: 120, hartslag: 104, punten: 50 }] },
-    ] });
+  const begin = new Date(`${ma}T13:00:00`).getTime();
+  const actieveDag = (extra) => ({ grens: 93, dagen: [
+    { datum: ma, minuten: 120, volledig: 50, punten: 25, keuze: null, controleren: false,
+      periodes: [{ begin, eind: begin + 120 * 60000, minuten: 120, hartslag: 104, punten: 50 }], ...extra },
+  ] });
+
+  it("telt actief overdag mee, en laat je kiezen hoe zwaar", async () => {
+    const haal = vi.spyOn(api, "getDagactiviteit").mockResolvedValue(actieveDag());
+    const kies = vi.spyOn(api, "kiesDagactiviteit").mockResolvedValue({});
     render(<BelastingWeken cardioLogs={cardioLogs} workoutLogs={workoutLogs} profiel={profiel} />);
-    fireEvent.click(await screen.findByRole("button", { name: /Actief overdag, 2u00/ }));
-    // De som van de week blijft wat er in je vorm zit.
-    expect(screen.getByText("91 punten")).toBeInTheDocument();
-    expect(screen.getByRole("dialog", { name: "Actief overdag" })).toHaveTextContent("13:00 tot 15:00120 min, gemiddeld 104 bpm50");
+    fireEvent.click(await screen.findByRole("button", { name: /Actief overdag.*2u00/ }));
+    const som = (dagActief) => computeForm({ cardioLogs, workoutLogs, wellnessLogs: [], dagActief, profiel }).reeks.filter((d) => d.date >= ma).reduce((s, d) => s + d.tss, 0);
+    expect(som(actieveDag().dagen)).toBe(116);
+    expect(screen.getByText("116 punten")).toBeInTheDocument();
+    const popup = within(screen.getByRole("dialog", { name: "Actief overdag" }));
+    expect(popup.getByRole("button", { name: "Gewoon" })).toHaveAttribute("aria-pressed", "true");
+    haal.mockResolvedValue(actieveDag({ punten: 38, keuze: "zwaar" }));
+    fireEvent.click(popup.getByRole("button", { name: "Zwaar" }));
+    expect(kies).toHaveBeenCalledWith(ma, "zwaar");
+    expect(await screen.findByText("129 punten")).toBeInTheDocument();
+    expect(popup.getByRole("button", { name: "Zwaar" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByTitle("Sluiten"));
     fireEvent.click(screen.getByRole("button", { name: "Vorige week" }));
     expect(screen.queryByRole("button", { name: /Actief overdag/ })).not.toBeInTheDocument();
+  });
+
+  it("maakt er een wandeling van en haalt je trainingen opnieuw op", async () => {
+    vi.spyOn(api, "getDagactiviteit").mockResolvedValue(actieveDag({ punten: 0, controleren: true }));
+    const maak = vi.spyOn(api, "maakWandeling").mockResolvedValue({ id: "w" });
+    const ververs = vi.fn();
+    render(<BelastingWeken cardioLogs={cardioLogs} workoutLogs={workoutLogs} profiel={profiel} onWandeling={ververs} />);
+    fireEvent.click(await screen.findByRole("button", { name: /wachten op je antwoord/ }));
+    const popup = within(screen.getByRole("dialog", { name: "Actief overdag" }));
+    expect(popup.getByText(/Was je ziek, kies dan Niet/)).toBeInTheDocument();
+    expect(popup.getByRole("button", { name: "Gewoon" })).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(popup.getByRole("button", { name: /Was wandelen/ }));
+    await waitFor(() => expect(ververs).toHaveBeenCalled());
+    expect(maak).toHaveBeenCalledWith(ma, begin, begin + 120 * 60000);
+  });
+
+  it("vraagt op Vandaag of een dag na een onrustige nacht meetelt", () => {
+    const punten = adviesPunten({ vandaag: todayStr(), dagActief: [{ datum: todayStr(), controleren: true }] });
+    expect(punten[0].tekst).toMatch(/of dat je ziek was/);
+    expect(punten[0].naar).toEqual(["voortgang", "week"]);
   });
 });

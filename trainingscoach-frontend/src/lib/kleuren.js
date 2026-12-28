@@ -22,6 +22,8 @@ export const ZONE_COLORS = [KLEUR.blauw, KLEUR.teal, KLEUR.oranje, KLEUR.rood, K
 /** De kleur hoort bij de sport en is op elk scherm dezelfde. */
 const SPORTKLEUR = {
   Fietsen: KLEUR.teal, Kracht: KLEUR.oranje, Wandelen: KLEUR.paars, Hardlopen: KLEUR.rood, Zwemmen: KLEUR.roze,
+  // Geen sport: grijs, zodat je trainingen eruit springen.
+  "Actief overdag": KLEUR.grijs,
 };
 export const kleurVan = (sport) => SPORTKLEUR[sport] || KLEUR.grijs;
 
