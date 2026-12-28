@@ -1,11 +1,13 @@
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import ActiefDetail from "./ActiefDetail";
 import BelastingLijst from "./shared/BelastingLijst";
 import { todayStr } from "../lib/calculations";
-import { belastingPerWeek } from "../lib/dashboard";
+import { belastingPerWeek, duur } from "../lib/dashboard";
 import { AS, kleurVan, RASTER, TOOLTIP } from "../lib/kleuren";
 import { datumKort } from "../lib/uiHelpers";
+import useDagactiviteit from "../lib/useDagactiviteit";
 import useVeeg from "../lib/useVeeg";
 
 /** Belasting per week, met ernaast de trainingen van de week die je aanklikt. */
@@ -14,6 +16,8 @@ export default function BelastingWeken({ cardioLogs, workoutLogs, profiel, onOpe
   const weken = useMemo(() => belastingPerWeek({ cardioLogs, workoutLogs, profiel, vandaag }), [cardioLogs, workoutLogs, profiel, vandaag]);
   const [gekozen, setGekozen] = useState(weken.length - 1);
   const week = weken[gekozen];
+  const actief = useDagactiviteit()(week.van, week.tot);
+  const [toonActief, setToonActief] = useState(false);
   const sporten = [...new Set(weken.flatMap((w) => Object.keys(w.perSport)))];
   const data = weken.map((w) => ({ ...w.perSport, kort: datumKort(w.van) }));
   const [richting, setRichting] = useState("");
@@ -67,9 +71,16 @@ export default function BelastingWeken({ cardioLogs, workoutLogs, profiel, onOpe
           </div>
           <div key={week.van} className={"tc-week-blad" + richting}>
             <BelastingLijst week={week} onOpenSession={onOpenSession} onOpenKracht={onOpenKracht} />
+            {actief && (
+              <button className="tc-actief-regel" onClick={() => setToonActief(true)}>
+                <span>Actief overdag, {duur(actief.minuten)}<small>telt nog niet mee in je belasting en vorm</small></span>
+                <b>{actief.punten}</b>
+              </button>
+            )}
           </div>
         </section>
       </div>
+      {toonActief && actief && <ActiefDetail actief={actief} van={week.van} tot={week.tot} lopend={week.lopend} onClose={() => setToonActief(false)} />}
     </section>
   );
 }

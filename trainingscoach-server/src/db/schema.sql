@@ -601,3 +601,14 @@ CREATE TABLE IF NOT EXISTS pauzes (
   tot TEXT NOT NULL,              -- YYYY-MM-DD, laatste dag
   reden TEXT NOT NULL             -- zie REDENEN in lib/pauze.js
 );
+
+-- Wanneer een cardiotraining begon (ms). Nodig om hem uit de hartslag van de
+-- hele dag te halen. Leeg bij wat je met de hand logde.
+ALTER TABLE cardio_logs ADD COLUMN started_at INTEGER;
+-- De hartslag van de hele dag, een meting per twee minuten; zie lib/dagactiviteit.js.
+CREATE TABLE IF NOT EXISTS dag_hartslag (
+  date TEXT PRIMARY KEY,
+  begin_at INTEGER NOT NULL,      -- middernacht in ms
+  aantal INTEGER NOT NULL,        -- alle metingen, ook de lage die niet bewaard zijn
+  metingen_json TEXT NOT NULL     -- [[minuten na begin_at, bpm]]
+);

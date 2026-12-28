@@ -24,12 +24,13 @@ export default function KrachtOverzicht({ workoutLogs, onOpenKracht, onBewerk, o
   const [oefening, setOefening] = useState(null);
   const [alles, setAlles] = useState(false);
   const vandaag = todayStr();
-  const blad = useWeken({ datums: workoutLogs.map((l) => l.date), uit: alles });
+  const trainingen = [...workoutLogs].sort((a, b) => (a.date > b.date ? -1 : 1));
+  const laatste = trainingen[0];
+  // Op maandagochtend is deze week leeg; begin bij de week van je laatste training.
+  const blad = useWeken({ datums: workoutLogs.map((l) => l.date), begin: laatste.date, uit: alles });
   const week = workoutLogs.filter((l) => blad.bevat(l.date) && l.date <= vandaag);
   const minuten = week.reduce((s, l) => s + (l.durationMin || 0), 0);
   const kilos = week.reduce((s, l) => s + getild(l), 0);
-  const trainingen = [...workoutLogs].sort((a, b) => (a.date > b.date ? -1 : 1));
-  const laatste = trainingen[0];
   // In dezelfde punten als Week en Belasting; zie computeWeeklyStrengthLoad voor weken zonder RPE.
   const alleWeken = (computeWeeklyStrengthLoad(workoutLogs, Infinity) || []).map((w) => ({ ...w, punten: srpePunten(w.sRpe), kort: datumKort(w.weekStart) }));
   const nr = alleWeken.findIndex((w) => w.weekStart === blad.van);

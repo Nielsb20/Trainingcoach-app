@@ -59,4 +59,19 @@ describe("Waar je belasting uit bestaat", () => {
     const vorm = await screen.findByText("Je vorm");
     expect(vorm.compareDocumentPosition(screen.getByText("Belasting per week")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
+
+  it("zet actief overdag apart, met de tijden erachter", async () => {
+    const begin = new Date(`${ma}T13:00:00`).getTime();
+    vi.spyOn(api, "getDagactiviteit").mockResolvedValue({ grens: 93, dagen: [
+      { datum: ma, minuten: 120, punten: 50, periodes: [{ begin, eind: begin + 120 * 60000, minuten: 120, hartslag: 104, punten: 50 }] },
+    ] });
+    render(<BelastingWeken cardioLogs={cardioLogs} workoutLogs={workoutLogs} profiel={profiel} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Actief overdag, 2u00/ }));
+    // De som van de week blijft wat er in je vorm zit.
+    expect(screen.getByText("91 punten")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Actief overdag" })).toHaveTextContent("13:00 tot 15:00120 min, gemiddeld 104 bpm50");
+    fireEvent.click(screen.getByTitle("Sluiten"));
+    fireEvent.click(screen.getByRole("button", { name: "Vorige week" }));
+    expect(screen.queryByRole("button", { name: /Actief overdag/ })).not.toBeInTheDocument();
+  });
 });
