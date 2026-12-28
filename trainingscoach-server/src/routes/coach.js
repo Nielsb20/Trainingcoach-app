@@ -331,7 +331,7 @@ function buildCoachPayload({ question = null } = {}) {
         datum: c.date, moment: c.timeOfDay ? timeOfDayLabel(c.timeOfDay) : null, type: c.type,
         fiets: calc.subTypeLabel(c.subType), ondergrond: calc.surfaceLabel(c.surface), duur_min: c.duration_min, afstand_km: c.distance_km,
         gem_hartslag: c.avg_hr, max_hartslag: c.max_hr, hartslagzone: calc.zoneForHr(c.avg_hr, hrZones), gem_snelheid_kmu: calc.computeAvgSpeedKmh(c.distance_km, c.duration_min),
-        gem_vermogen_watt: c.avg_power, max_vermogen_watt: c.max_power, gewogen_gem_vermogen_watt: c.weighted_avg_power,
+        gem_vermogen_watt: c.avg_power, ...(c.power_estimated ? { vermogenGeschatDoorStrava: true } : {}), max_vermogen_watt: c.max_power, gewogen_gem_vermogen_watt: c.weighted_avg_power,
         watt_per_kg: calc.computeWattsPerKg(c.avg_power, calc.getWeightAtDate(weightLogs, c.date)),
         tss: tssResult ? tssResult.tss : null, intensiteitsfactor: tssResult ? tssResult.intensityFactor : null, tssMethode: tssResult ? tssResult.method : null,
         gem_cadans: c.avg_cadence, max_cadans: c.max_cadence, hoogtemeters_omhoog: c.elevation_gain_m, hoogtemeters_omlaag: c.elevation_loss_m, tempo: c.pace, notities: c.notes,

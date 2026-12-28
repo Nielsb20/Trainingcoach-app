@@ -619,3 +619,9 @@ CREATE TABLE IF NOT EXISTS dag_actief_keuze (
   date TEXT PRIMARY KEY,
   keuze TEXT NOT NULL             -- niet | licht | gewoon | zwaar
 );
+
+-- Of het vermogen door Strava is geschat (1) of door een vermogensmeter gemeten
+-- (0). Leeg = onbekend, en dan telt het zoals altijd.
+ALTER TABLE cardio_logs ADD COLUMN power_estimated INTEGER;
+-- Wanneer dat voor al je bestaande ritten bij Strava is nagevraagd.
+ALTER TABLE strava_tokens ADD COLUMN vermogen_bron_at TEXT;

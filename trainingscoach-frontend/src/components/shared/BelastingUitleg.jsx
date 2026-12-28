@@ -22,7 +22,8 @@ export default function BelastingUitleg({ children }) {
       </table>
       <p>
         Bij hardlopen telt je tempo, als je een drempeltempo hebt ingevuld. Vermogen is het nauwkeurigst; hartslag en
-        RPE zijn schattingen. Vergelijk het getal daarom vooral met je eigen normaal.
+        RPE zijn schattingen. Heb je geen vermogensmeter, dan schat Strava je vermogen; dan telt je hartslag, als die
+        er is. Vergelijk het getal daarom vooral met je eigen normaal.
       </p>
       {children}
     </details>

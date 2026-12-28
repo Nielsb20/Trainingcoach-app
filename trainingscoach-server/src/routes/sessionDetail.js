@@ -310,6 +310,7 @@ router.post("/:id/feedback", async (req, res) => {
       gem_hartslag: session.avg_hr,
       max_hartslag: session.max_hr,
       gem_vermogen_watt: session.avg_power,
+      ...(session.power_estimated ? { vermogenGeschatDoorStrava: true } : {}),
       gewogen_gem_vermogen_watt: session.weighted_avg_power,
       watt_per_kg: calc.computeWattsPerKg(session.avg_power, weightKg),
       gem_cadans: session.avg_cadence,

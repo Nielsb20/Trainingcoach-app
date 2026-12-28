@@ -64,7 +64,8 @@ router.get("/zones", (req, res) => {
   cutoff.setDate(cutoff.getDate() - ((cutoff.getDay() + 6) % 7) - (weeks - 1) * 7);
   const cutoffStr = calc.toDateStr(cutoff);
 
-  const column = metric === "power" ? "power_histogram_json" : "hr_histogram_json";
+  // Door Strava geschat vermogen zegt niets over je zones.
+  const column = metric === "power" ? "CASE WHEN power_estimated IS NOT 1 THEN power_histogram_json END" : "hr_histogram_json";
   const rows = db
     .prepare(`SELECT date, ${column} AS hist FROM cardio_logs WHERE date >= ? ORDER BY date`)
     .all(cutoffStr);
@@ -126,7 +127,7 @@ router.get("/power-curve", (req, res) => {
   cutoff.setDate(cutoff.getDate() - days);
   const cutoffStr = calc.toDateStr(cutoff);
 
-  const all = db.prepare("SELECT date, power_curve_json FROM cardio_logs WHERE power_curve_json IS NOT NULL").all();
+  const all = db.prepare("SELECT date, power_curve_json FROM cardio_logs WHERE power_curve_json IS NOT NULL AND power_estimated IS NOT 1").all();
   if (all.length === 0) {
     return res.json({
       available: false,

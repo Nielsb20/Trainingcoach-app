@@ -208,6 +208,7 @@ export function belastingBron({ methode, intensiteit, duur: minuten, rpe, gescha
   const pct = intensiteit != null && `${Math.round(intensiteit * 100)}%`;
   if (!methode) return kracht ? "telt niet mee: duur of RPE ontbreekt" : "telt niet mee: geen duur, vermogen, hartslag of RPE";
   if (methode === "vermogen") return `${min} op ${pct} van je FTP`;
+  if (methode.startsWith("vermogen")) return `${min} op ${pct} van je FTP, vermogen geschat door Strava`;
   if (methode === "tempo") return `${min} op ${pct} van je drempeltempo`;
   if (methode.startsWith("hartslag")) return `${min}, hartslag boven rust op ${pct} van je drempel`;
   return `${min} op RPE ${String(rpe).replace(".", ",")}${geschat ? ", deels je gewone waarde" : ""}`;

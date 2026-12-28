@@ -197,7 +197,7 @@ export default function SessionDetail({ sessionId, onClose, onRpe }) {
           <Stat label="Tijd" value={formatDuration(sessie.duration_min)} />
           <Stat label="Snelheid" value={berekend.gemSnelheidKmu ? `${komma(berekend.gemSnelheidKmu)} km/u` : "–"} />
           <Stat label="Hartslag" value={sessie.avg_hr ? `${sessie.avg_hr}/${sessie.max_hr || "–"}` : "–"} unit="bpm" />
-          <Stat label="Vermogen" value={sessie.avg_power ? `${sessie.avg_power}` : "–"} unit={sessie.weighted_avg_power ? `W · NP ${sessie.weighted_avg_power}` : "W"} />
+          <Stat label={sessie.power_estimated ? "Vermogen (geschat)" : "Vermogen"} value={sessie.avg_power ? `${sessie.avg_power}` : "–"} unit={sessie.weighted_avg_power ? `W · NP ${sessie.weighted_avg_power}` : "W"} />
           {sessie.avg_cadence && <Stat label="Cadans" value={sessie.avg_cadence} unit={sessie.max_cadence ? `max ${sessie.max_cadence}` : ""} />}
           <Stat label="W/kg" value={berekend.wattPerKg ?? "–"} unit={berekend.gewichtKg ? `bij ${komma(berekend.gewichtKg)} kg` : ""} />
           <Stat label="Belasting" value={berekend.tss ?? "–"} unit={berekend.intensiteitsfactor ? `punten · IF ${komma(berekend.intensiteitsfactor)}` : "punten"} />

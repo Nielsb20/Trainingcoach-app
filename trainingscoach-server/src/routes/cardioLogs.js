@@ -55,6 +55,7 @@ function serialize(row) {
     avg_hr: row.avg_hr,
     max_hr: row.max_hr,
     avg_power: row.avg_power,
+    power_estimated: row.power_estimated,
     max_power: row.max_power,
     weighted_avg_power: row.weighted_avg_power,
     avg_cadence: row.avg_cadence,
