@@ -34,7 +34,7 @@ function ftpSchatting(dagen = 90) {
     ? (profiel.resting_hr ? profiel.resting_hr + 0.85 * (profiel.max_hr - profiel.resting_hr) : 0.88 * profiel.max_hr)
     : Infinity;
   const ritten = db
-    .prepare("SELECT date, type, sub_type, power_curve_json, hr_histogram_json FROM cardio_logs WHERE power_curve_json IS NOT NULL AND date >= ?")
+    .prepare("SELECT date, type, sub_type, power_curve_json, hr_histogram_json FROM cardio_logs WHERE power_curve_json IS NOT NULL AND power_estimated IS NOT 1 AND date >= ?")
     .all(terug(dagen))
     .filter((r) => r.sub_type !== "ebike" && calc.baseSportOf(r.type) === "Fietsen");
   let beste = null;
@@ -53,7 +53,7 @@ function ftpSchatting(dagen = 90) {
 /** Vermogen per hartslag boven rust: hetzelfde vermogen met een lagere hartslag is een hogere waarde. */
 function efficientie(van, tot, rust) {
   const w = db
-    .prepare("SELECT type, sub_type, duration_min, avg_hr, avg_power, weighted_avg_power FROM cardio_logs WHERE date > ? AND date <= ? AND avg_hr > 0 AND avg_power > 0 AND duration_min >= 30")
+    .prepare("SELECT type, sub_type, duration_min, avg_hr, avg_power, weighted_avg_power FROM cardio_logs WHERE date > ? AND date <= ? AND avg_hr > 0 AND avg_power > 0 AND power_estimated IS NOT 1 AND duration_min >= 30")
     .all(van, tot)
     .filter((r) => r.sub_type !== "ebike" && calc.baseSportOf(r.type) === "Fietsen" && r.avg_hr - rust > 20)
     .map((r) => (r.weighted_avg_power || r.avg_power) / (r.avg_hr - rust));
@@ -63,7 +63,7 @@ function efficientie(van, tot, rust) {
 /** Alles over vermogen wat de coach nodig heeft om watts te kunnen noemen. */
 function vermogenVoorCoach() {
   const profiel = profielVan();
-  const rijen = db.prepare("SELECT date, power_curve_json FROM cardio_logs WHERE power_curve_json IS NOT NULL").all();
+  const rijen = db.prepare("SELECT date, power_curve_json FROM cardio_logs WHERE power_curve_json IS NOT NULL AND power_estimated IS NOT 1").all();
   if (!profiel.ftp && !rijen.length) return null;
   const curve = (r) => calc.mergePowerCurves(r.map((x) => lees(x.power_curve_json))) || {};
   const ooit = curve(rijen);

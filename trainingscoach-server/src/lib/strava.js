@@ -299,6 +299,54 @@ async function backfillGear({ maxPaginas = 3, perPagina = 200, haalActiviteiten 
   return { bekeken, gekoppeld, zonderMatch, paginas };
 }
 
+/** 1 als Strava het vermogen schatte, 0 als een vermogensmeter het mat, null als het onbekend is. */
+function vermogenGeschat(activity) {
+  if (!activity.average_watts || typeof activity.device_watts !== "boolean") return null;
+  return activity.device_watts ? 0 : 1;
+}
+
+/**
+ * Vraagt één keer voor alle bestaande ritten na of hun vermogen geschat is.
+ *
+ * De activiteitenlijst zegt het al, 200 per aanroep. Een rit uit een archief
+ * wordt gezocht op dag, sport, afstand en duur; past er niet precies één, dan
+ * blijft hij onbekend. Lukt een aanroep niet, dan gaat een volgende keer verder.
+ *
+ * @returns {number} hoeveel ritten zijn aangevuld
+ */
+async function vulVermogenBron({ maxPaginas = 10, perPagina = 200, haalActiviteiten = fetchRecentActivities } = {}) {
+  if (getStoredTokens()?.vermogen_bron_at) return 0;
+  const zet = db.prepare("UPDATE cardio_logs SET power_estimated = ? WHERE id = ?");
+  const opId = db.prepare("SELECT id, power_estimated FROM cardio_logs WHERE id = ?");
+  const opDag = db.prepare(
+    `SELECT * FROM cardio_logs WHERE date = ? AND type = ? AND avg_power IS NOT NULL
+       AND power_estimated IS NULL AND source != ? AND id NOT LIKE 'strava-%'`
+  );
+  let aangevuld = 0;
+  for (let pagina = 1; pagina <= maxPaginas; pagina += 1) {
+    const activiteiten = await haalActiviteiten(perPagina, pagina);
+    for (const a of activiteiten) {
+      const geschat = vermogenGeschat(a);
+      if (geschat === null) continue;
+      let rij = opId.get(`strava-${a.id}`);
+      if (!rij) {
+        const passend = opDag
+          .all((a.start_date_local || a.start_date || "").slice(0, 10), mapSportType(a.sport_type || a.type), TRAINER_SOURCE)
+          .filter((r) => r.distance_km && r.duration_min &&
+            withinTolerance(r.distance_km, (a.distance || 0) / 1000, 0.05) &&
+            withinTolerance(r.duration_min, (a.moving_time || 0) / 60, 0.05));
+        rij = passend.length === 1 ? passend[0] : null;
+      }
+      if (!rij || rij.power_estimated !== null) continue;
+      zet.run(geschat, rij.id);
+      aangevuld += 1;
+    }
+    if (activiteiten.length < perPagina) break;
+  }
+  db.prepare("UPDATE strava_tokens SET vermogen_bron_at = datetime('now') WHERE id = 1").run();
+  return aangevuld;
+}
+
 /** Alle bekende fietsen en schoenen van de atleet, rechtstreeks van Strava. */
 const fetchAthleteGear = async () => {
   const me = await stravaGet("/athlete");
@@ -525,6 +573,7 @@ function stravaToSession(activity, streams) {
     avg_hr: activity.average_heartrate ? Math.round(activity.average_heartrate) : null,
     max_hr: activity.max_heartrate ? Math.round(activity.max_heartrate) : null,
     avg_power: activity.average_watts ? Math.round(activity.average_watts) : null,
+    power_estimated: vermogenGeschat(activity),
     max_power: activity.max_watts ? Math.round(activity.max_watts) : null,
     weighted_avg_power: normalizedPower !== null ? Math.round(normalizedPower) : null,
     avg_cadence: activity.average_cadence ? Math.round(activity.average_cadence) : null,
@@ -684,6 +733,7 @@ module.exports = {
   subTypeForGear,
   fetchAthleteGear,
   backfillGear,
+  vulVermogenBron,
   isStrengthActivity,
   buildProfile,
   bucketCountFor,

@@ -536,20 +536,27 @@ export function computeNormalizedPower(points) {
  *
  * `thresholdPaceSecPerKm` is optioneel; zonder drempeltempo verandert er niets
  * aan het oude gedrag.
+ *
+ * Heeft Strava het vermogen geschat (`power_estimated`), dan gaan tempo en
+ * hartslag voor: die zijn wel gemeten. Zijn die er niet, dan blijft de schatting
+ * staan, anders telt zo'n rit ineens niet meer mee.
  */
 export function computeSessionTSS(session, ftp, hrZones, thresholdPaceSecPerKm = null) {
   const durationHours = (session.duration_min || 0) / 60;
   if (durationHours <= 0) return null;
 
   const powerForTss = session.weighted_avg_power || session.avg_power;
-  if (ftp && powerForTss) {
+  const uitVermogen = (method) => {
+    if (!ftp || !powerForTss) return null;
     const intensityFactor = powerForTss / ftp;
     return {
       tss: Math.round(durationHours * intensityFactor * intensityFactor * 100),
       intensityFactor: Math.round(intensityFactor * 100) / 100,
-      method: "vermogen",
+      method,
     };
-  }
+  };
+  const gemeten = session.power_estimated ? null : uitVermogen("vermogen");
+  if (gemeten) return gemeten;
 
   // rTSS: bij tempo is de verhouding omgekeerd — sneller lopen is minder
   // seconden per kilometer, dus de intensiteit is drempeltempo gedeeld door
@@ -578,6 +585,9 @@ export function computeSessionTSS(session, ftp, hrZones, thresholdPaceSecPerKm =
       method: "hartslag (schatting)",
     };
   }
+
+  const geschat = session.power_estimated ? uitVermogen("vermogen (schatting)") : null;
+  if (geschat) return geschat;
 
   // Niets gemeten, wel een gevoel: dan zoals bij kracht, uren x RPE x 10.
   if (session.rpe) {

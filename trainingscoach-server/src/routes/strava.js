@@ -80,6 +80,7 @@ const CARDIO_COLUMNS = [
   "avg_hr", "max_hr", "avg_power", "max_power", "weighted_avg_power", "avg_cadence", "max_cadence",
   "elevation_gain_m", "elevation_loss_m", "pace", "calories", "notes", "profile_json", "source",
   "hr_histogram_json", "power_histogram_json", "power_curve_json", "gear_id", "gear_name", "route_polyline", "rpe", "started_at",
+  "power_estimated",
 ];
 
 function insertSession(session, source) {
@@ -100,6 +101,7 @@ function insertSession(session, source) {
     avg_hr: session.avg_hr ?? null,
     max_hr: session.max_hr ?? null,
     avg_power: session.avg_power ?? null,
+    power_estimated: session.power_estimated ?? null,
     max_power: session.max_power ?? null,
     weighted_avg_power: session.weighted_avg_power ?? null,
     avg_cadence: session.avg_cadence ?? null,
@@ -274,6 +276,9 @@ router.post("/sync", async (req, res) => {
         results.details.push({ id: summary.id, name: summary.name, status: `mislukt: ${err.message}` });
       }
     }
+    // De ritten hierboven zijn al binnen; hierop mag het verversen niet stranden.
+    await strava.vulVermogenBron()
+      .catch((err) => console.warn(`[strava] herkomst van het vermogen niet nagevraagd: ${err.message}`));
     res.json(results);
   } catch (err) {
     res.status(502).json({ error: err.message });
