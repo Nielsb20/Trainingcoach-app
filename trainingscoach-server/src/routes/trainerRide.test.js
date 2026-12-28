@@ -119,10 +119,12 @@ function stravaReturns(activity, streams) {
   assert.strictEqual(await route(), "_p~iF~ps|U");
   // Een rit van vóór deze kolom krijgt hem bij de volgende synchronisatie.
   db.prepare("UPDATE cardio_logs SET route_polyline = NULL WHERE id = 'strava-78'").run();
-  restore = stravaReturns([{ id: 78, map: { summary_polyline: "_p~iF~ps|U" } }]);
+  restore = stravaReturns([{ id: 78, start_date: "2026-08-01T07:30:00Z", map: { summary_polyline: "_p~iF~ps|U" } }]);
+  db.prepare("UPDATE cardio_logs SET started_at = NULL WHERE id = 'strava-78'").run();
   assert.strictEqual((await (await post("/strava/sync")).json()).skipped, 1);
   restore();
   assert.strictEqual(await route(), "_p~iF~ps|U");
+  assert.strictEqual(db.prepare("SELECT started_at FROM cardio_logs WHERE id = 'strava-78'").get().started_at, Date.UTC(2026, 7, 1, 7, 30));
   assert.strictEqual((await (await fetch(URL_ + "/sessions/strava-78")).json()).route, "_p~iF~ps|U", "ook in de analyse");
   console.log("  ok  komt mee bij de import, en wordt aangevuld bij oudere ritten");
 

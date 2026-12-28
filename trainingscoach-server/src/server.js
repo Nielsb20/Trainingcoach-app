@@ -77,6 +77,7 @@ app.use("/api/analysis", analysisRoutes);
 app.use("/api/planned", plannedRoutes);
 app.use("/api/pauzes", require("./routes/pauzes"));
 app.use("/api/week", require("./routes/week"));
+app.use("/api/dagactiviteit", require("./routes/dagactiviteit"));
 app.use("/api/wellness", wellnessRoutes);
 app.use("/api/automation", automationRoutes);
 app.use("/api/garmin", require("./routes/garmin"));

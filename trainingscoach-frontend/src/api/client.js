@@ -87,6 +87,7 @@ export const savePauze = (id, pauze) => request(`/pauzes/${id}`, { method: "PUT"
 export const deletePauze = (id) => request(`/pauzes/${id}`, { method: "DELETE" });
 /** Je vorm op de dagen die komen, uit je planning; null zonder trainingen. */
 export const getVormVooruit = () => request("/planned/vooruit");
+export const getDagactiviteit = (dagen = 400) => request(`/dagactiviteit?dagen=${dagen}`);
 export const getWeek = (datum) => request(`/week?datum=${datum}`);
 export const getWeekOordeel = (datum, force) =>
   request(`/week/${datum}/oordeel`, { method: "POST", body: JSON.stringify({ force }) });

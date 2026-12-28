@@ -41,7 +41,7 @@ const VOOR_HERSTEL_PREFIX = "trainingscoach-voor-herstel-";
 const RUWE_TABELLEN = [
   "planned_sessions", "wellness_logs", "coach_automation", "session_feedback",
   "strava_gear", "strava_imported_activities", "strava_uploads",
-  "kracht_opnames", "pauzes",
+  "kracht_opnames", "pauzes", "dag_hartslag",
 ];
 
 /** Het bestand voor Strava is binair; in JSON gaat het als base64. */
@@ -103,6 +103,7 @@ function buildBackup() {
       gear_id: row.gear_id,
       gear_name: row.gear_name,
       route_polyline: row.route_polyline,
+      started_at: row.started_at,
     })),
     events: db.prepare("SELECT * FROM events ORDER BY date ASC").all().map(serializeEvent),
     weightLogs: db.prepare("SELECT * FROM weight_logs ORDER BY date ASC").all().map(serializeWeightLog),

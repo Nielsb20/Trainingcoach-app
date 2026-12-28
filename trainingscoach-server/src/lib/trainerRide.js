@@ -28,7 +28,7 @@ function reading(value, max) {
  *        [second, watts, rpm, bpm], one per second of riding; pauses are not in it
  * @param {number} [input.totalSeconds] wall-clock duration including pauses
  */
-function buildTrainerRide({ id, date, timeOfDay, name, samples, totalSeconds } = {}) {
+function buildTrainerRide({ id, date, timeOfDay, name, samples, totalSeconds, startedAt } = {}) {
   if (!Array.isArray(samples)) throw new ValidationError("De rit bevat geen metingen.");
   if (samples.length > MAX_SECONDS) throw new ValidationError("Deze rit is langer dan tien uur; dat klopt niet.");
 
@@ -59,6 +59,7 @@ function buildTrainerRide({ id, date, timeOfDay, name, samples, totalSeconds } =
     id,
     date,
     timeOfDay: timeOfDay || null,
+    started_at: Number.isFinite(startedAt) ? startedAt : null,
     type: "Fietsen",
     sub_type: "indoor",
     surface: "binnen",

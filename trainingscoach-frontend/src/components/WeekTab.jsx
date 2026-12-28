@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { CalendarDays, Loader2, Palmtree } from "lucide-react";
 import * as api from "../api/client";
 import BelastingDetail from "./BelastingDetail";
+import ActiefDetail from "./ActiefDetail";
+import useDagactiviteit from "../lib/useDagactiviteit";
 import BelastingUitleg from "./shared/BelastingUitleg";
 import CijferTegels from "./shared/CijferTegels";
 import CoachOordeel from "./shared/CoachOordeel";
@@ -33,6 +35,8 @@ export default function WeekTab({ cardioLogs = [], workoutLogs = [], profiel, on
   const [fout, setFout] = useState("");
   const [toonBelasting, setToonBelasting] = useState(false);
   const [sportPopup, setSportPopup] = useState(null);
+  const [toonActief, setToonActief] = useState(false);
+  const actiefIn = useDagactiviteit();
 
   useEffect(() => {
     let weg = false;
@@ -54,6 +58,7 @@ export default function WeekTab({ cardioLogs = [], workoutLogs = [], profiel, on
   if (!week) return <p className="tc-import-help"><Loader2 size={14} className="spin" /> Laden…</p>;
 
   const { aantallen: n, punten, fitheid, slaap, minuten } = week;
+  const actief = actiefIn(week.van, week.tot);
   const uitPlan = n.gedaan + n.overgeslagen + n.open;
   const sporten = perSport(cardioLogs, workoutLogs, week.tot, 7);
   // Een week die nog loopt is nooit zo vol als een hele; dan geen verschil.
@@ -88,6 +93,7 @@ export default function WeekTab({ cardioLogs = [], workoutLogs = [], profiel, on
           kleur: "rood", titel: "Fitheid", waarde: komma(fitheid.eind),
           tekst: fitheid.begin === null ? "eerste week" : `${verschilTekst(fitheid.eind - fitheid.begin)} deze week`,
         },
+        actief && { kleur: "navy", titel: "Actief overdag", waarde: duur(actief.minuten), tekst: `${actief.punten} punten, los van je belasting`, onClick: () => setToonActief(true) },
         slaap.gemiddeld && { kleur: "blauw", titel: "Slaap per nacht", waarde: duur(slaap.gemiddeld), tekst: slaap.normaal ? `${duurVerschil(slaap.gemiddeld - slaap.normaal)}, normaal ${duur(slaap.normaal)}` : null },
       ]} />
       {punten && (
@@ -119,7 +125,7 @@ export default function WeekTab({ cardioLogs = [], workoutLogs = [], profiel, on
             : <p className="tc-import-help">Nog te weinig gegevens om iets te vergelijken.</p>}
         </section>
       </div>
-      <Uitleg begrippen={["fitheid", "maximum", "normaal", "extra", "rpe"]} />
+      <Uitleg begrippen={["fitheid", actief && "actiefOverdag", "maximum", "normaal", "extra", "rpe"].filter(Boolean)} />
       <CoachOordeel key={week.van} bewaard={week.oordeel} vraag={(force) => api.getWeekOordeel(week.van, force)}
         uitleg={week.lopend
           ? "De week loopt nog. De coach kijkt naar wat er al is, en zegt wat er volgende week anders moet."
@@ -130,6 +136,7 @@ export default function WeekTab({ cardioLogs = [], workoutLogs = [], profiel, on
         <SportDetail {...sportPopup} periode={week.lopend ? "Deze week" : `${formatDateNL(week.van)} tot en met ${formatDateNL(week.tot)}`}
           {...{ sporten, cardioLogs, workoutLogs, onOpenSession, onOpenKracht }} vandaag={week.tot} dagen={7} onClose={() => setSportPopup(null)} />
       )}
+      {toonActief && actief && <ActiefDetail actief={actief} van={week.van} tot={week.tot} lopend={week.lopend} onClose={() => setToonActief(false)} />}
       {toonBelasting && (
         <BelastingDetail week={belastingPerWeek({ cardioLogs, workoutLogs, profiel, vandaag: week.van, aantal: 1 })[0]} lopend={week.lopend}
           onOpenSession={onOpenSession} onOpenKracht={onOpenKracht} onClose={() => setToonBelasting(false)} />

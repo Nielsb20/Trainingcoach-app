@@ -10,6 +10,8 @@ export const BEGRIPPEN = {
   vermoeidheid: ["Vermoeidheid", "Hetzelfde, maar dan over ongeveer een week. Schiet omhoog na een zware training en zakt na een paar dagen rust."],
   herstelpunten: ["Herstel", "Wat je slaap, nachthartslag en HRV aan je vorm veranderen, van −20 tot +5. Slechte nachten tellen zwaarder dan goede."],
   belasting: ["Belasting", "Hoeveel een training van je vraagt, in punten: hoe lang en hoe zwaar. Een uur zo hard als je een uur kunt volhouden is 100."],
+  // dagactiviteit.js op de server
+  actiefOverdag: ["Actief overdag", "Periodes van minstens tien minuten waarin je hartslag duidelijk boven rust lag, buiten je trainingen om. De punten zijn berekend zoals bij een wandeling. Ze tellen nog niet mee in je belasting en je vorm."],
   normaal: ["Normaal", "Je eigen gemiddelde van de vier weken ervoor, niet dat van een ander."],
   meestal: ["Meestal A tot B", "Waar de meeste van je nachten in vallen. Dat is ook de grijze band in het grafiekje."],
   rpe: ["RPE", "Hoe zwaar de hele training voelde, van 1 tot 10. Bij 3 kun je makkelijk praten, 5 is stevig, 7 is zwaar, en bij 10 kon je echt niet meer."],

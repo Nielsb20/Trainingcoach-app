@@ -4,6 +4,7 @@ const express = require("express");
 const { db } = require("../db/db");
 const { validateWorkoutEntry } = require("../lib/validate");
 const { bewaarOpname, hartslagPerTraining, verwerkDagreeks } = require("../lib/krachtHartslag");
+const { bewaarDaghartslag } = require("../lib/dagactiviteit");
 
 const router = express.Router();
 
@@ -103,6 +104,7 @@ router.post("/hartslag", (req, res) => {
 // POST /api/workout-logs/hartslag-dag  { metingen: [[ms, bpm]] }, van scripts/garmin-fetch.py
 router.post("/hartslag-dag", (req, res) => {
   try {
+    bewaarDaghartslag(req.body?.metingen);
     res.json({ trainingen: verwerkDagreeks(req.body?.metingen) });
   } catch (err) {
     res.status(500).json({ error: `Kon de hartslag niet verwerken: ${err.message}` });

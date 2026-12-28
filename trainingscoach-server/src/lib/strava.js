@@ -495,6 +495,8 @@ function stravaToSession(activity, streams) {
     id: `strava-${activity.id}`,
     date: (activity.start_date_local || activity.start_date || "").slice(0, 10),
     timeOfDay: timeOfDayFromIso(activity.start_date_local || activity.start_date),
+    // start_date is UTC; start_date_local doet alsof en zou uren verschuiven.
+    started_at: Date.parse(activity.start_date) || null,
     type: mapSportType(activity.sport_type || activity.type),
     // Sporttype eerst, fiets als vangnet — en dat is bewust andersom dan het
     // op het eerste gezicht lijkt.
