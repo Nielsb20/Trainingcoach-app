@@ -5,7 +5,7 @@ import BelastingUitleg from "./shared/BelastingUitleg";
 import { formatDateNL } from "../lib/calculations";
 
 /** Waar de belasting van een week uit bestaat, in een pop-up. */
-export default function BelastingDetail({ week, lopend, onOpenSession, onOpenKracht, onClose }) {
+export default function BelastingDetail({ week, actief, onActief, lopend, onOpenSession, onOpenKracht, onClose }) {
   const sluit = useRef(null);
   useEffect(() => { sluit.current?.focus(); }, []);
   return (
@@ -22,7 +22,7 @@ export default function BelastingDetail({ week, lopend, onOpenSession, onOpenKra
           </div>
           <button ref={sluit} className="tc-icon-btn" title="Sluiten" onClick={onClose}><X size={18} /></button>
         </div>
-        <BelastingLijst week={week} onOpenSession={onOpenSession} onOpenKracht={onOpenKracht} />
+        <BelastingLijst week={week} actief={actief} onActief={onActief} onOpenSession={onOpenSession} onOpenKracht={onOpenKracht} />
         <BelastingUitleg />
       </div>
     </div>

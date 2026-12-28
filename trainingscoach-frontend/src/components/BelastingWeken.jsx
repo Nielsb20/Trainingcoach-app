@@ -4,21 +4,23 @@ import { Bar, BarChart, CartesianGrid, Cell, Legend, ResponsiveContainer, Toolti
 import ActiefDetail from "./ActiefDetail";
 import BelastingLijst from "./shared/BelastingLijst";
 import { todayStr } from "../lib/calculations";
-import { belastingPerWeek, duur } from "../lib/dashboard";
+import { ACTIEF, belastingPerWeek } from "../lib/dashboard";
 import { AS, kleurVan, RASTER, TOOLTIP } from "../lib/kleuren";
 import { datumKort } from "../lib/uiHelpers";
 import useDagactiviteit from "../lib/useDagactiviteit";
 import useVeeg from "../lib/useVeeg";
 
 /** Belasting per week, met ernaast de trainingen van de week die je aanklikt. */
-export default function BelastingWeken({ cardioLogs, workoutLogs, profiel, onOpenSession, onOpenKracht }) {
+export default function BelastingWeken({ cardioLogs, workoutLogs, profiel, onOpenSession, onOpenKracht, onWandeling }) {
   const vandaag = todayStr();
-  const weken = useMemo(() => belastingPerWeek({ cardioLogs, workoutLogs, profiel, vandaag }), [cardioLogs, workoutLogs, profiel, vandaag]);
+  const { dagen: dagActief, actiefIn } = useDagactiviteit(cardioLogs, workoutLogs);
+  const weken = useMemo(() => belastingPerWeek({ cardioLogs, workoutLogs, profiel, dagActief, vandaag }), [cardioLogs, workoutLogs, profiel, dagActief, vandaag]);
   const [gekozen, setGekozen] = useState(weken.length - 1);
   const week = weken[gekozen];
-  const actief = useDagactiviteit()(week.van, week.tot);
+  const actief = actiefIn(week.van, week.tot);
   const [toonActief, setToonActief] = useState(false);
-  const sporten = [...new Set(weken.flatMap((w) => Object.keys(w.perSport)))];
+  // Actief overdag bovenop: de balk eronder is wat je trainde.
+  const sporten = [...new Set(weken.flatMap((w) => Object.keys(w.perSport)))].sort((a, b) => (a === ACTIEF) - (b === ACTIEF));
   const data = weken.map((w) => ({ ...w.perSport, kort: datumKort(w.van) }));
   const [richting, setRichting] = useState("");
   const blader = (n) => {
@@ -70,17 +72,11 @@ export default function BelastingWeken({ cardioLogs, workoutLogs, profiel, onOpe
             </span>
           </div>
           <div key={week.van} className={"tc-week-blad" + richting}>
-            <BelastingLijst week={week} onOpenSession={onOpenSession} onOpenKracht={onOpenKracht} />
-            {actief && (
-              <button className="tc-actief-regel" onClick={() => setToonActief(true)}>
-                <span>Actief overdag, {duur(actief.minuten)}<small>telt nog niet mee in je belasting en vorm</small></span>
-                <b>{actief.punten}</b>
-              </button>
-            )}
+            <BelastingLijst week={week} actief={actief} onActief={() => setToonActief(true)} onOpenSession={onOpenSession} onOpenKracht={onOpenKracht} />
           </div>
         </section>
       </div>
-      {toonActief && actief && <ActiefDetail actief={actief} van={week.van} tot={week.tot} lopend={week.lopend} onClose={() => setToonActief(false)} />}
+      {toonActief && actief && <ActiefDetail actief={actief} van={week.van} tot={week.tot} lopend={week.lopend} onWandeling={onWandeling} onClose={() => setToonActief(false)} />}
     </section>
   );
 }

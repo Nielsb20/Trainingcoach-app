@@ -640,17 +640,25 @@ function computeSessionLoads({ cardioLogs, workoutLogs, profiel }) {
  * @param {number|null} ftp
  * @param {Array|null} hrZones
  * @param {number|null} thresholdPaceSecPerKm
- * @param {{workoutLogs?: Array, vandaag?: string}} [opties]
- * @returns {Array<{date, ctl, atl, tsb, tss, kracht}>|null} tss is het totaal, kracht het deel daarvan
+ * `dagActief` is wat je buiten je trainingen om deed, als [{datum, punten}].
+ *
+ * @param {{workoutLogs?: Array, dagActief?: Array, vandaag?: string}} [opties]
+ * @returns {Array<{date, ctl, atl, tsb, tss, kracht, actief}>|null} tss is het totaal, kracht en actief delen daarvan
  */
 function computeTrainingLoadSeries(cardioLogs, ftp, hrZones, thresholdPaceSecPerKm = null, opties = {}) {
-  const { workoutLogs = [], vandaag = todayStr() } = opties;
+  const { workoutLogs = [], dagActief = [], vandaag = todayStr() } = opties;
   const tssByDate = {};
   const krachtByDate = {};
   sessionLoads(cardioLogs, workoutLogs, ftp, hrZones, thresholdPaceSecPerKm).forEach(({ log, kracht, punten }) => {
     if (punten === null) return;
     tssByDate[log.date] = (tssByDate[log.date] || 0) + punten;
     if (kracht) krachtByDate[log.date] = (krachtByDate[log.date] || 0) + punten;
+  });
+  const actiefByDate = {};
+  dagActief.forEach(({ datum, punten }) => {
+    if (!punten) return;
+    tssByDate[datum] = (tssByDate[datum] || 0) + punten;
+    actiefByDate[datum] = punten;
   });
   const dates = Object.keys(tssByDate).sort();
   if (dates.length === 0) return null;
@@ -672,6 +680,7 @@ function computeTrainingLoadSeries(cardioLogs, ftp, hrZones, thresholdPaceSecPer
       tsb: Math.round((ctl - atl) * 10) / 10,
       tss,
       kracht: krachtByDate[dateStr] || 0,
+      actief: actiefByDate[dateStr] || 0,
     });
   }
   return series.length ? series : null;
@@ -786,19 +795,19 @@ function computeRecoveryEffect(wellnessLogs, vandaag = todayStr()) {
 }
 
 /**
- * Hoe je er vandaag voor staat, uit alles samen: fietsen, kracht, slaap,
- * hartslag en HRV. Dit is het ene getal dat de startpagina, de coach en de
+ * Hoe je er vandaag voor staat, uit alles samen: fietsen, kracht, wat je verder
+ * op een dag deed, slaap, hartslag en HRV. Dit is het ene getal dat de startpagina, de coach en de
  * signalen allemaal gebruiken.
  *
  * `profiel` heeft ftp, maxHr, restingHr en thresholdPaceSecPerKm.
  *
  * @returns {{reeks: Array, ctl, atl, training, herstel: object|null, totaal}|null}
  */
-function computeForm({ cardioLogs, workoutLogs, wellnessLogs, profiel, vandaag = todayStr() }) {
+function computeForm({ cardioLogs, workoutLogs, wellnessLogs, dagActief, profiel, vandaag = todayStr() }) {
   const p = profiel || {};
   const zones = p.maxHr ? computeHrZones(p.maxHr, p.restingHr) : null;
   const reeks = computeTrainingLoadSeries(cardioLogs, p.ftp, zones, p.thresholdPaceSecPerKm ?? null, {
-    workoutLogs: workoutLogs || [], vandaag,
+    workoutLogs: workoutLogs || [], dagActief: dagActief || [], vandaag,
   });
   if (!reeks) return null;
   const nu = reeks[reeks.length - 1];

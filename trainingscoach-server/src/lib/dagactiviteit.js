@@ -8,8 +8,9 @@
  * de periodes worden bij het lezen berekend. Een rit die pas later binnenkomt
  * valt er dan alsnog uit, en een andere rusthartslag werkt door in alle dagen.
  *
- * Dit telt nog niet mee in je vorm. Er is geen geschiedenis van, en dan zou je
- * vermoeidheid (7 dagen) wekenlang harder stijgen dan je fitheid (42 dagen).
+ * Het telt mee in je belasting en vorm, standaard voor de helft: je hartslag
+ * stijgt ook door warmte, stress en tillen, en je wordt er minder fitter van dan
+ * van een training. Per dag kun je zelf licht, gewoon of zwaar kiezen.
  */
 const { db } = require("../db/db");
 const calc = require("./calculations");
@@ -27,6 +28,15 @@ const MEETAFSTAND_MIN = 2;
 // Je hartslag loopt al op voor je start klikt, en zakt pas na afloop.
 const VOORAF_MIN = 5;
 const NALOOP_MIN = 10;
+
+/** Welk deel van de punten meetelt. De gewichten zijn een keuze, geen gemeten wet. */
+const DEEL = { niet: 0, licht: 0.25, gewoon: 0.5, zwaar: 0.75 };
+// Zoveel slagen boven je normaal in de nacht ervoor kan ziekte zijn; dan is een
+// hoge hartslag overdag geen inspanning en vragen we het eerst.
+const NACHT_VERHOOGD_BPM = 5;
+const NACHT_MIN = 7;
+// Onder dit aantal punten maakt het voor je vorm niets uit en is vragen alleen lastig.
+const VRAAG_VANAF = 10;
 
 /** @param metingen [[tijdstip in ms, bpm], ...]; nog eens sturen vult aan */
 function bewaarDaghartslag(metingen) {
@@ -113,9 +123,25 @@ function periodes(reeks, { rust, drempel, grens, vensters }) {
 }
 
 /**
+ * Was je hartslag in de nacht vóór deze dag al duidelijk hoger dan normaal? De
+ * nacht erna zegt niets: die is na zwaar werk ook hoger.
+ */
+function nachtVerhoogd(datum) {
+  const nu = db.prepare("SELECT sleeping_hr AS hr FROM wellness_logs WHERE date = ?").get(datum)?.hr;
+  if (!nu) return false;
+  const eerder = db.prepare("SELECT sleeping_hr AS hr FROM wellness_logs WHERE date < ? AND sleeping_hr IS NOT NULL ORDER BY date DESC LIMIT 28").all(datum);
+  return eerder.length >= NACHT_MIN && nu - eerder.reduce((s, r) => s + r.hr, 0) / eerder.length >= NACHT_VERHOOGD_BPM;
+}
+
+/**
  * Per gemeten dag de periodes waarin je buiten je trainingen om actief was.
- * @returns {{grens: number|null, dagen: Array<{datum, minuten, punten, periodes}>}} grens is null als je
- *   maximale of rusthartslag ontbreekt
+ *
+ * `volledig` zijn de punten als het een wandeling was geweest, `punten` wat
+ * ervan meetelt. `controleren` is waar als er eerst een vraag openstaat; tot je
+ * kiest telt die dag niet mee.
+ *
+ * @returns {{grens: number|null, dagen: Array<{datum, minuten, volledig, punten, keuze, controleren, periodes}>}}
+ *   grens is null als je maximale of rusthartslag ontbreekt
  */
 function dagactiviteit(van, tot) {
   const p = db.prepare("SELECT max_hr, resting_hr FROM profile WHERE id = 1").get();
@@ -126,6 +152,7 @@ function dagactiviteit(van, tot) {
   const grens = rust + GRENS * (drempel - rust);
 
   const hartslag = hartslagPerTraining();
+  const keuzes = new Map(db.prepare("SELECT date, keuze FROM dag_actief_keuze").all().map((k) => [k.date, k.keuze]));
   const dagen = db.prepare("SELECT * FROM dag_hartslag WHERE date BETWEEN ? AND ? ORDER BY date").all(van, tot).map((d) => {
     const { vensters, los } = trainingenOp(d.date, hartslag);
     let reeks = JSON.parse(d.metingen_json).map(([min, bpm]) => [d.begin_at + min * MINUUT, bpm])
@@ -133,9 +160,57 @@ function dagactiviteit(van, tot) {
     los.forEach((minuten) => { reeks = zonderZwaarste(reeks, minuten + NALOOP_MIN, grens); });
     const lijst = periodes(reeks, { rust, drempel, grens, vensters });
     const som = (veld) => lijst.reduce((s, x) => s + x[veld], 0);
-    return { datum: d.date, minuten: som("minuten"), punten: som("punten"), periodes: lijst };
+    const volledig = som("punten");
+    const keuze = keuzes.get(d.date) ?? null;
+    const controleren = !keuze && volledig * DEEL.gewoon >= VRAAG_VANAF
+      && !vensters.length && !los.length && nachtVerhoogd(d.date);
+    return {
+      datum: d.date, minuten: som("minuten"), volledig,
+      punten: controleren ? 0 : Math.round(volledig * DEEL[keuze ?? "gewoon"]),
+      keuze, controleren, periodes: lijst,
+    };
   });
   return { grens: Math.round(grens), dagen };
 }
 
-module.exports = { bewaarDaghartslag, dagactiviteit };
+/**
+ * Alle dagen die meetellen, voor computeForm. Je vorm wordt vaak opgevraagd en
+ * dit leest elke dag opnieuw uit, dus het blijft staan tot er iets in de database
+ * verandert.
+ */
+let bewaard = { stand: null, dagen: [] };
+function actiefVoorVorm() {
+  const stand = db.prepare("SELECT total_changes() AS n").get().n;
+  if (bewaard.stand !== stand) {
+    bewaard = { stand, dagen: dagactiviteit("0000-00-00", "9999-99-99").dagen.filter((d) => d.punten > 0) };
+  }
+  return bewaard.dagen;
+}
+
+/** Legt vast hoe zwaar een dag was; null zet hem terug op de standaard. */
+function kiesActief(datum, keuze) {
+  if (keuze === null) db.prepare("DELETE FROM dag_actief_keuze WHERE date = ?").run(datum);
+  else db.prepare("INSERT OR REPLACE INTO dag_actief_keuze (date, keuze) VALUES (?, ?)").run(datum, keuze);
+}
+
+/**
+ * Maakt van de periodes tussen `begin` en `eind` alsnog één wandeling, die net
+ * als elke training volledig meetelt. Uit "actief overdag" verdwijnen ze vanzelf,
+ * en komen terug als je de wandeling verwijdert.
+ * @returns {string|null} id van de wandeling, null als er in die tijd niets staat
+ */
+function maakWandeling(datum, begin, eind) {
+  const dag = dagactiviteit(datum, datum).dagen[0];
+  const deel = (dag?.periodes || []).filter((p) => p.begin >= begin && p.eind <= eind);
+  if (!deel.length) return null;
+  const minuten = deel.reduce((s, p) => s + p.minuten, 0);
+  const id = `wandeling-${deel[0].begin}`;
+  db.prepare(
+    `INSERT INTO cardio_logs (id, date, type, duration_min, total_duration_min, avg_hr, started_at, source, notes)
+     VALUES (?, ?, 'Wandelen', ?, ?, ?, ?, 'garmin', 'Gemaakt van actief overdag')`
+  ).run(id, datum, minuten, Math.round((deel.at(-1).eind - deel[0].begin) / MINUUT),
+    Math.round(deel.reduce((s, p) => s + p.hartslag * p.minuten, 0) / minuten), deel[0].begin);
+  return id;
+}
+
+module.exports = { DEEL, actiefVoorVorm, bewaarDaghartslag, dagactiviteit, kiesActief, maakWandeling };

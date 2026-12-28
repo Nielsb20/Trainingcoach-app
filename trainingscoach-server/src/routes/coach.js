@@ -8,11 +8,12 @@ const { serialize: serializeCardioLog } = require("./cardioLogs");
 const { getUpcomingPlan, getRecentDeclines, getRecentMoves, getPlanVersusGedaan, resolveDate } = require("./planned");
 const { getGoals } = require("./schemaProposal");
 const { vormOp } = require("../lib/vorm");
+const { dagactiviteit } = require("../lib/dagactiviteit");
 const { vermogenVoorCoach } = require("../lib/vermogen");
 const { weekGrens } = require("../lib/planBelasting");
 const { pauzesVoorCoach } = require("../lib/pauze");
 const { gevoelPerRit } = require("../lib/gevoel");
-const { vormVooruit } = require("../lib/vormVooruit");
+const { plusDagen, vormVooruit } = require("../lib/vormVooruit");
 const { recenteOordelen } = require("../lib/sessieOordeel");
 const calc = require("../lib/calculations");
 const { buildCoachSystemPrompt } = require("../lib/coachPrompt");
@@ -293,6 +294,8 @@ function buildCoachPayload({ question = null } = {}) {
           vormVandaag: calc.describeForm(vorm),
           puntenPerWeek: weekGrens(trainingLoadSeries),
           tsbEenWeekGeleden: loadWeekAgo ? loadWeekAgo.tsb : null,
+          actiefOverdag: dagactiviteit(plusDagen(calc.todayStr(), -6), calc.todayStr()).dagen.filter((d) => d.minuten)
+            .map((d) => ({ datum: d.datum, minuten: d.minuten, punten: d.punten, zwaarte: d.keuze ?? (d.controleren ? "nog te bevestigen" : "gewoon") })),
           methode: schema.profile.ftp ? "vermogen (FTP-gebaseerd, nauwkeurig)" : "hartslag (schatting)",
         }
       : null,

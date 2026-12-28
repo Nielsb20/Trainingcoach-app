@@ -8,6 +8,7 @@ const { db, initSchema } = require("../db/db");
 initSchema();
 const calc = require("../lib/calculations");
 const { buildBackup } = require("../lib/backup");
+const { plusDagen } = require("../lib/vormVooruit");
 
 const vandaag = calc.todayStr();
 const middernacht = new Date(`${vandaag}T00:00:00`).getTime();
@@ -35,7 +36,8 @@ const nu = async () => (await api("/dagactiviteit?dagen=1")).dagen[0];
   let d = await nu();
   assert.deepStrictEqual([d.minuten, d.periodes.length, d.periodes[0].begin, d.periodes[0].hartslag], [120, 1, om(13), 104]);
   const alsWandeling = calc.computeSessionTSS({ duration_min: 120, avg_hr: 104 }, null, calc.computeHrZones(185, 50)).tss;
-  assert.strictEqual(d.punten, alsWandeling, "dezelfde punten als een wandeling met die hartslag");
+  const alsUur = calc.computeSessionTSS({ duration_min: 60, avg_hr: 104 }, null, calc.computeHrZones(185, 50)).tss;
+  assert.strictEqual(d.volledig, alsWandeling, "dezelfde punten als een wandeling met die hartslag");
   console.log("  ok  twee uur klussen telt als twee uur wandelen op die hartslag");
 
   await stuur(dag([klussen, [om(9), om(9, 6), 120], [om(10), om(11), 85], [om(13, 30), om(13, 34), 70]]));
@@ -58,6 +60,54 @@ const nu = async () => (await api("/dagactiviteit?dagen=1")).dagen[0];
   d = await nu();
   assert.ok(d.periodes[0].begin > om(14) && d.minuten < 60, "kracht met de klok aan telt ook niet dubbel");
   console.log("  ok  trainingen vallen eruit, met en zonder tijdstip");
+
+  // Meetellen in je vorm.
+  const { vormOp } = require("../lib/vorm");
+  const actiefNu = () => vormOp().reeks.at(-1).actief;
+  db.prepare("DELETE FROM cardio_logs").run();
+  db.prepare("DELETE FROM workout_logs").run();
+  db.prepare("DELETE FROM dag_hartslag").run();
+  await stuur(dag([klussen, [om(17), om(18), 104]]));
+  d = await nu();
+  assert.deepStrictEqual([d.keuze, d.volledig, d.punten, d.controleren], [null, alsWandeling + alsUur, Math.round((alsWandeling + alsUur) / 2), false]);
+  assert.strictEqual(actiefNu(), d.punten, "standaard telt de helft");
+  assert.ok(vormOp().training < 0 && vormOp(vandaag, { voorTraining: true }) === null, "maar niet in de vorm waarmee je aan een training van die dag begon");
+  assert.strictEqual((await api(`/dagactiviteit/${vandaag}`, "PUT", { keuze: "zwaar" })).punten, Math.round(d.volledig * 0.75));
+  assert.strictEqual(actiefNu(), Math.round(d.volledig * 0.75), "je keuze werkt meteen door");
+  assert.ok((await api(`/dagactiviteit/${vandaag}`, "PUT", { keuze: "loodzwaar" })).error);
+  await api(`/dagactiviteit/${vandaag}`, "PUT", { keuze: null });
+  console.log("  ok  telt half mee in je vorm, of wat je zelf kiest");
+
+  const nacht = (n, hr) => db.prepare("INSERT OR REPLACE INTO wellness_logs (date, sleeping_hr) VALUES (?, ?)").run(plusDagen(vandaag, -n), hr);
+  for (let n = 1; n <= 10; n += 1) nacht(n, 50);
+  nacht(0, 54);
+  assert.strictEqual((await nu()).controleren, false, "een beetje hoger is gewoon");
+  nacht(0, 57);
+  d = await nu();
+  assert.deepStrictEqual([d.controleren, d.punten], [true, 0], "na een onrustige nacht eerst vragen");
+  assert.strictEqual((await api(`/dagactiviteit/${vandaag}`, "PUT", { keuze: "gewoon" })).controleren, false);
+  assert.ok(actiefNu() > 0);
+  await api(`/dagactiviteit/${vandaag}`, "PUT", { keuze: null });
+  console.log("  ok  bij een verhoogde nachthartslag telt het pas na je antwoord");
+
+  const { id } = await api(`/dagactiviteit/${vandaag}/wandeling`, "POST", { begin: om(13), eind: om(18) });
+  const wandeling = db.prepare("SELECT * FROM cardio_logs WHERE id = ?").get(id);
+  assert.deepStrictEqual([wandeling.type, wandeling.duration_min, wandeling.total_duration_min, wandeling.avg_hr], ["Wandelen", 180, 300, 104]);
+  assert.strictEqual((await nu()).minuten, 0, "en staat niet ook nog bij actief overdag");
+  assert.strictEqual(vormOp().reeks.at(-1).tss, calc.computeSessionTSS({ duration_min: 180, avg_hr: 104 }, null, calc.computeHrZones(185, 50)).tss, "een wandeling telt volledig");
+  assert.ok((await api(`/dagactiviteit/${vandaag}/wandeling`, "POST", { begin: om(13), eind: om(18) })).error, "niet twee keer");
+  await fetch(`http://127.0.0.1:3994/api/cardio-logs/${id}`, { method: "DELETE" });
+  assert.strictEqual((await nu()).minuten, 180, "verwijderen draait het terug");
+  await api(`/dagactiviteit/${vandaag}`, "PUT", { keuze: "licht" });
+  d = await nu();
+  console.log("  ok  er een wandeling van maken, en terug");
+
+  const { weekGrens } = require("../lib/planBelasting");
+  const ritten = Array.from({ length: 60 }, (_, i) => ({ date: plusDagen(vandaag, -i), duration_min: 30, avg_power: 100 }));
+  const reeks = calc.computeTrainingLoadSeries(ritten, 200, null);
+  const metActief = calc.computeTrainingLoadSeries(ritten, 200, null, null, { dagActief: [{ datum: plusDagen(vandaag, -3), punten: 245 }] });
+  assert.deepStrictEqual(weekGrens(metActief), weekGrens(reeks), "een dag schilderen geeft geen ruimte voor meer training");
+  console.log("  ok  je trainingsruimte blijft gelijk");
 
   const kopie = buildBackup();
   await api("/import", "POST", kopie);

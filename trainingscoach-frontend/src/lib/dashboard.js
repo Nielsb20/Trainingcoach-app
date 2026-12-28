@@ -173,22 +173,28 @@ export const getild = (log) =>
  */
 export const srpePunten = (sRpe) => (sRpe == null ? null : Math.round(sRpe / 6));
 
+/** Zo heet bewegen buiten je trainingen om, naast de sporten. */
+export const ACTIEF = "Actief overdag";
+
 /**
  * De belasting per week (maandag tot en met zondag), met de trainingen erachter.
  * `aantal` weken tot en met de week van `vandaag`, oudste eerst; de zwaarste
  * training van een week staat voorop. Normaal is als overal het gemiddelde van
- * de vier weken ervoor, ook als daar een lege week tussen zit.
+ * de vier weken ervoor, ook als daar een lege week tussen zit. Met `dagActief`
+ * (uit useDagactiviteit) telt mee wat je buiten je trainingen om deed.
  */
-export function belastingPerWeek({ cardioLogs, workoutLogs, profiel, vandaag, aantal = 12 }) {
+export function belastingPerWeek({ cardioLogs, workoutLogs, profiel, dagActief = [], vandaag, aantal = 12 }) {
+  const actief = (maandag) => som(dagActief.filter((d) => maandagVan(d.datum) === maandag), "punten");
   const alle = computeSessionLoads({ cardioLogs, workoutLogs, profiel })
     .map((t) => ({ ...t, sport: t.kracht ? "Kracht" : sportVan(t.log.type), week: maandagVan(t.log.date) }));
-  const totaal = (maandag) => som(alle.filter((t) => t.week === maandag), "punten");
+  const totaal = (maandag) => som(alle.filter((t) => t.week === maandag), "punten") + actief(maandag);
   const ma = maandagVan(vandaag);
   return Array.from({ length: aantal }, (_, i) => {
     const van = plusDagen(ma, 7 * (i - aantal + 1));
     const sessies = alle.filter((t) => t.week === van).sort((a, b) => (b.punten ?? -1) - (a.punten ?? -1) || (a.log.date < b.log.date ? -1 : 1));
     const perSport = {};
     sessies.forEach((t) => { if (t.punten) perSport[t.sport] = (perSport[t.sport] || 0) + t.punten; });
+    if (actief(van)) perSport[ACTIEF] = actief(van);
     return {
       van, tot: plusDagen(van, 6), lopend: van === ma, sessies, perSport, punten: totaal(van),
       normaal: Math.round([7, 14, 21, 28].reduce((s, n) => s + totaal(plusDagen(van, -n)), 0) / 4) || null,

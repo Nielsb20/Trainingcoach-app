@@ -62,11 +62,15 @@ function geplandePunten(plan, gebruikelijk = {}) {
  * Uitgegaan wordt van je fitheid (gemiddelde per dag over zes weken) en van je
  * laatste vier weken, wat het hoogst is. Daar mag 30% bij, en minstens 100
  * punten: anders zou je na een rustige periode nooit meer op gang komen.
+ *
+ * Alleen je trainingen: een dag schilderen geeft geen ruimte voor meer training.
  */
 function weekGrens(reeks) {
   if (!reeks?.length) return null;
-  const laatste28 = reeks.slice(-28).reduce((s, d) => s + d.tss, 0) / 4;
-  const gewend = Math.round(Math.max(laatste28, reeks.at(-1).ctl * 7));
+  const actief = (d) => d.actief || 0;
+  const laatste28 = reeks.slice(-28).reduce((s, d) => s + d.tss - actief(d), 0) / 4;
+  const ctlActief = reeks.reduce((ctl, d) => ctl + (actief(d) - ctl) / 42, 0);
+  const gewend = Math.round(Math.max(laatste28, (reeks.at(-1).ctl - ctlActief) * 7));
   return { gewend, maximaal: Math.round(gewend + Math.max(100, gewend * 0.3)) };
 }
 

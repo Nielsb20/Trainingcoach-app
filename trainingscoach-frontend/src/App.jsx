@@ -462,6 +462,7 @@ export default function App() {
         )}
         {tab === "voortgang" && (
           <GeschiedenisTab
+            onWandeling={refreshCardioLogs}
             schema={schema}
             setSchema={setSchema}
             schemaBewaard={schemaBewaard}

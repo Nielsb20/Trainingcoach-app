@@ -11,6 +11,7 @@ import SportDetail from "./SportDetail";
 import RpeKeuze from "./shared/RpeKeuze";
 import Route from "./shared/Route";
 import SportRing from "./shared/SportRing";
+import useDagactiviteit from "../lib/useDagactiviteit";
 import { adviesPunten, eersteZinnen, weekVergelijking } from "../lib/adviesPunten";
 import {
   dagenRust, dagenTussen, duur, getal, getild, krachtNaam, krachtVergelijking, laatsteTraining, langsteSinds,
@@ -60,10 +61,11 @@ export default function TodayTab({
     // Ook als er een training bij komt: die kan een sessie hebben afgevinkt.
   }, [vandaag, cardioLogs, workoutLogs]);
 
+  const { dagen: dagActief } = useDagactiviteit(cardioLogs, workoutLogs);
   const herstel = useMemo(() => herstelOverzicht(nachten), [nachten]);
   const vorm = useMemo(
-    () => computeForm({ cardioLogs, workoutLogs, wellnessLogs: nachten, profiel: schema.profile, vandaag }),
-    [cardioLogs, workoutLogs, nachten, schema.profile, vandaag]
+    () => computeForm({ cardioLogs, workoutLogs, wellnessLogs: nachten, dagActief, profiel: schema.profile, vandaag }),
+    [cardioLogs, workoutLogs, nachten, dagActief, schema.profile, vandaag]
   );
 
   // Voor vijf uur slaap je nog; na twee uur 's middags droeg je hem blijkbaar niet.
@@ -95,7 +97,7 @@ export default function TodayTab({
       <div className="tc-dash-col">
         {!laden && (
           <Advies coach={coachHistory?.[0]} onNavigate={onNavigate} punten={adviesPunten({
-            vandaag, herstel, vorm, vooruit, pauze, plans, workoutLogs, cardioLogs, evenement, krachtInSchema: schema.days?.length > 0,
+            vandaag, herstel, vorm, vooruit, pauze, plans, workoutLogs, cardioLogs, evenement, krachtInSchema: schema.days?.length > 0, dagActief,
           })} />
         )}
         <Weekritme {...{ plans, cardioLogs, workoutLogs, vandaag, onOpenSession, onOpenKracht }} onPlanning={() => onNavigate("planning")} />

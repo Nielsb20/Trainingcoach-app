@@ -61,7 +61,7 @@ function HerstelOpbouw({ herstel, onHerstel }) {
   );
 }
 
-export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weightLogs, updateWorkoutLog, deleteWorkoutLog, deleteCardioLog, onOpenSession, onOpenKracht, addWeightLog, deleteWeightLog, sub: subVanBuiten, onSubChange, setSchema, schemaBewaard, onPlanning }) {
+export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weightLogs, updateWorkoutLog, deleteWorkoutLog, deleteCardioLog, onOpenSession, onOpenKracht, addWeightLog, deleteWeightLog, sub: subVanBuiten, onSubChange, setSchema, schemaBewaard, onPlanning, onWandeling }) {
   // App mag het onderdeel bepalen (Vandaag springt zo naar Herstel of
   // Belasting); zonder die props houdt het tabblad het zelf bij.
   const [eigenSub, setEigenSub] = useState("kracht");
@@ -99,7 +99,7 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
         <button className={"tc-subtab" + (sub === "herstel" ? " active-cardio" : "")} onClick={() => setSub("herstel")}>Herstel</button>
       </div>
 
-      {sub === "week" && <WeekTab cardioLogs={cardioLogs} workoutLogs={workoutLogs} profiel={schema.profile} onOpenSession={onOpenSession} onOpenKracht={onOpenKracht} onPlanning={onPlanning} />}
+      {sub === "week" && <WeekTab cardioLogs={cardioLogs} workoutLogs={workoutLogs} profiel={schema.profile} onOpenSession={onOpenSession} onOpenKracht={onOpenKracht} onPlanning={onPlanning} onWandeling={onWandeling} />}
 
       {sub === "kracht" && (
         <div>
@@ -163,6 +163,7 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
                 <summary>Hoe worden fitheid, vermoeidheid, herstel en vorm berekend?</summary>
                 <p>
                   Fitheid is je gemiddelde belasting per dag over ongeveer zes weken, vermoeidheid over ongeveer een week. Recente dagen tellen zwaarder.
+                  Klussen en andere drukke dagen tellen ook mee, standaard voor de helft.
                   {zonderRpe > 0 && ` ${zonderRpe} krachttraining${zonderRpe === 1 ? "" : "en"} zonder duur of RPE ${zonderRpe === 1 ? "telt" : "tellen"} mee met wat voor jou gewoon is, zodra je er drie volledig hebt ingevuld.`}
                   {!schema.profile?.ftp && schema.profile?.maxHr && " Zonder FTP is dit een schatting op basis van hartslag, minder nauwkeurig dan met vermogensdata."}
                 </p>
@@ -175,7 +176,7 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
                   De lijn voor vorm toont alleen het trainingsdeel, zonder herstel.
                 </p>
               </details>
-              <BelastingWeken cardioLogs={cardioLogs} workoutLogs={workoutLogs} profiel={schema.profile} onOpenSession={onOpenSession} onOpenKracht={onOpenKracht} />
+              <BelastingWeken cardioLogs={cardioLogs} workoutLogs={workoutLogs} profiel={schema.profile} onWandeling={onWandeling} onOpenSession={onOpenSession} onOpenKracht={onOpenKracht} />
               <BelastingUitleg />
             </>
           )}
