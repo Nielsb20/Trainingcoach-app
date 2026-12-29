@@ -130,7 +130,7 @@ function nachtVerhoogd(datum) {
   const nu = db.prepare("SELECT sleeping_hr AS hr FROM wellness_logs WHERE date = ?").get(datum)?.hr;
   if (!nu) return false;
   const eerder = db.prepare("SELECT sleeping_hr AS hr FROM wellness_logs WHERE date < ? AND sleeping_hr IS NOT NULL ORDER BY date DESC LIMIT 28").all(datum);
-  return eerder.length >= NACHT_MIN && nu - eerder.reduce((s, r) => s + r.hr, 0) / eerder.length >= NACHT_VERHOOGD_BPM;
+  return eerder.length >= NACHT_MIN && nu - calc.eigenNormaal(eerder.map((r) => r.hr)).normaal >= NACHT_VERHOOGD_BPM;
 }
 
 /**

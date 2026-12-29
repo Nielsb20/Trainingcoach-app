@@ -733,9 +733,32 @@ function usualStrengthSession(workoutLogs) {
 /* ---------------------------------------------------------------------- */
 
 /**
+ * Je eigen normaal voor een reeks nachten: de mediaan, en hoe ver een nacht daar
+ * meestal vanaf ligt.
+ *
+ * Eén extreme nacht trok een gemiddelde scheef en maakte de standaardafwijking
+ * ruim, vier weken lang. Een volgende slechte nacht viel daardoor minder op. De
+ * mediaan en de mediane afwijking merken één uitschieter nauwelijks. 1,4826
+ * maakt die afwijking vergelijkbaar met een standaardafwijking.
+ *
+ * @param {number[]} reeks
+ * @returns {{normaal: number, spreiding: number}|null}
+ */
+function eigenNormaal(reeks) {
+  if (!reeks || !reeks.length) return null;
+  const midden = (v) => {
+    const s = [...v].sort((a, b) => a - b);
+    const m = s.length >> 1;
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  };
+  const normaal = midden(reeks);
+  return { normaal, spreiding: 1.4826 * midden(reeks.map((v) => Math.abs(v - normaal))) };
+}
+
+/**
  * Wat je slaap, nachthartslag en HRV aan je vorm veranderen, in punten.
  *
- * Elke waarde wordt vergeleken met je eigen normaal: het gemiddelde van de 28
+ * Elke waarde wordt vergeleken met je eigen normaal: de mediaan van de 28
  * metingen voor de laatste, precies zoals het scherm Herstel het toont. Het is
  * uitgedrukt in hoe sterk hij normaal schommelt. De laatste nacht telt voor de
  * helft en het gemiddelde van de laatste drie nachten ook: zo weegt een reeks
@@ -777,10 +800,9 @@ function computeRecoveryEffect(wellnessLogs, vandaag = todayStr()) {
     const recent = metingen.filter((x) => x.date >= dagTerug(3)).slice(0, 3).map((x) => x.v);
     const basisReeks = metingen.slice(1, 29).map((x) => x.v);
     if (basisReeks.length < HERSTEL_MIN_NACHTEN) return null;
-    const normaal = gemiddelde(basisReeks);
-    const sd = Math.sqrt(basisReeks.reduce((a, b) => a + (b - normaal) ** 2, 0) / (basisReeks.length - 1));
+    const { normaal, spreiding } = eigenNormaal(basisReeks);
     const nu = (recent[0] + gemiddelde(recent)) / 2;
-    const z = ((nu - normaal) / Math.max(sd, minSpreiding(normaal))) * (hogerIsBeter ? 1 : -1);
+    const z = ((nu - normaal) / Math.max(spreiding, minSpreiding(normaal))) * (hogerIsBeter ? 1 : -1);
     const buitenRuis = Math.sign(z) * Math.max(0, Math.abs(z) - 0.5);
     const punten = Math.round(Math.max(-2.5, Math.min(1, buitenRuis)) * gewicht);
     return { id, naam, eenheid, datum: metingen[0].date, laatste: recent[0], drie: Math.round(gemiddelde(recent)), normaal: Math.round(normaal), punten: punten || 0 };
@@ -789,14 +811,16 @@ function computeRecoveryEffect(wellnessLogs, vandaag = todayStr()) {
   // Nachthartslag en dagwaarde nooit mengen; zie computeRestingHrBaseline.
   const nacht = reeks("sleepingHr", "sleeping_hr");
   const metNacht = nacht.length > HERSTEL_MIN_NACHTEN;
+  // De ondergrenzen liggen ruim, omdat een mediane afwijking kleiner uitvalt dan
+  // een standaardafwijking. Krapper telt een gewone mindere nacht al als slecht.
   const onderdelen = [
     beoordeel({ id: "slaap", naam: "slaap", eenheid: "min", metingen: reeks("sleepMinutes", "sleep_minutes"),
-      hogerIsBeter: true, gewicht: 4, minSpreiding: () => 40 }),
+      hogerIsBeter: true, gewicht: 4, minSpreiding: () => 55 }),
     beoordeel({ id: "hartslag", naam: metNacht ? "nachthartslag" : "rusthartslag", eenheid: "bpm",
       metingen: metNacht ? nacht : reeks("restingHr", "resting_hr"),
-      hogerIsBeter: false, gewicht: 4, minSpreiding: () => 2.5 }),
+      hogerIsBeter: false, gewicht: 4, minSpreiding: () => 3.5 }),
     beoordeel({ id: "hrv", naam: "HRV", eenheid: "ms", metingen: reeks("hrvMs", "hrv_ms"),
-      hogerIsBeter: true, gewicht: 4, minSpreiding: (n) => n * 0.08 }),
+      hogerIsBeter: true, gewicht: 4, minSpreiding: (n) => n * 0.12 }),
   ].filter(Boolean);
   if (!onderdelen.length) return null;
 
@@ -1233,6 +1257,7 @@ module.exports = {
   computeHrZones,
   zoneForHr,
   computeRestingHrBaseline,
+  eigenNormaal,
   RESTING_HR_WINDOW_DAYS,
   RESTING_HR_MIN_NIGHTS,
   computePowerZones,

@@ -26,7 +26,7 @@ export default function HerstelTegels({ overzicht, compact = false }) {
           </div>
         ))}
       </div>
-      {!compact && <p className="tc-recovery-legend"><span className="tc-recovery-swatch" /> normaal = je gemiddelde van de vier weken ervoor; de grijze band is waar je meestal zit</p>}
+      {!compact && <p className="tc-recovery-legend"><span className="tc-recovery-swatch" /> normaal = je middelste nacht van de vier weken ervoor; de grijze band is waar je meestal zit</p>}
     </div>
   );
 }
