@@ -811,14 +811,16 @@ function computeRecoveryEffect(wellnessLogs, vandaag = todayStr()) {
   // Nachthartslag en dagwaarde nooit mengen; zie computeRestingHrBaseline.
   const nacht = reeks("sleepingHr", "sleeping_hr");
   const metNacht = nacht.length > HERSTEL_MIN_NACHTEN;
+  // De ondergrenzen liggen ruim, omdat een mediane afwijking kleiner uitvalt dan
+  // een standaardafwijking. Krapper telt een gewone mindere nacht al als slecht.
   const onderdelen = [
     beoordeel({ id: "slaap", naam: "slaap", eenheid: "min", metingen: reeks("sleepMinutes", "sleep_minutes"),
-      hogerIsBeter: true, gewicht: 4, minSpreiding: () => 40 }),
+      hogerIsBeter: true, gewicht: 4, minSpreiding: () => 55 }),
     beoordeel({ id: "hartslag", naam: metNacht ? "nachthartslag" : "rusthartslag", eenheid: "bpm",
       metingen: metNacht ? nacht : reeks("restingHr", "resting_hr"),
-      hogerIsBeter: false, gewicht: 4, minSpreiding: () => 2.5 }),
+      hogerIsBeter: false, gewicht: 4, minSpreiding: () => 3.5 }),
     beoordeel({ id: "hrv", naam: "HRV", eenheid: "ms", metingen: reeks("hrvMs", "hrv_ms"),
-      hogerIsBeter: true, gewicht: 4, minSpreiding: (n) => n * 0.08 }),
+      hogerIsBeter: true, gewicht: 4, minSpreiding: (n) => n * 0.12 }),
   ].filter(Boolean);
   if (!onderdelen.length) return null;
 

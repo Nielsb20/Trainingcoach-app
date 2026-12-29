@@ -61,7 +61,7 @@ const METRIEKEN = [
     formatteer: minutenAlsDuur,
     // Slaap je heel regelmatig, dan is een kwartier korter nog geen signaal.
     // Dezelfde ondergrens als in je vorm (computeRecoveryEffect).
-    signaal: ({ laatste, basis, sd }) => laatste < basis - 1.5 * Math.max(sd, 40),
+    signaal: ({ laatste, basis, sd }) => laatste < basis - 1.5 * Math.max(sd, 55),
     verschil: ({ laatste, basis }) => {
       const d = Math.round(laatste - basis);
       if (Math.abs(d) < 10) return "normaal";
