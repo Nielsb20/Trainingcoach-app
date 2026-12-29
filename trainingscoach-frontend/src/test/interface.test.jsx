@@ -964,6 +964,23 @@ describe("Herstelsignaal", () => {
 });
 
 describe("Afvinken in de planner", () => {
+  it("laat je een gemiste training naar een andere dag verplaatsen", async () => {
+    const vandaag = new Date().toLocaleDateString("sv-SE");
+    vi.spyOn(api, "getPlannedRange").mockResolvedValue({
+      plans: [{ id: "p1", date: vandaag, type: "Fietsen", description: "duurrit", status: "overgeslagen", discipline: "cardio", locked: false }],
+      krachttrainingen: [], evenementen: [], volgendEvenement: null,
+      samenvatting: { opvolgingPercentage: null },
+    });
+    const verplaats = vi.spyOn(api, "movePlannedSession").mockResolvedValue({ ok: true });
+    render(<PlannerTab onOpenSession={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Meer acties voor Fietsen" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Verplaatsen/ }));
+    const veld = screen.getByLabelText("Nieuwe dag voor Fietsen");
+    expect(veld).toHaveValue("");
+    fireEvent.change(veld, { target: { value: "2099-01-02" } });
+    await waitFor(() => expect(verplaats).toHaveBeenCalledWith("p1", "2099-01-02"));
+  });
+
   it("vinkt af met één knop en zet de rest achter het menu", async () => {
     const vandaag = new Date().toISOString().slice(0, 10);
     vi.spyOn(api, "getPlannedRange").mockResolvedValue({
