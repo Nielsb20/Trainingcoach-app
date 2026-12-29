@@ -846,7 +846,7 @@ describe("Opbouw van het herstel in je vorm", () => {
       workoutLogs={[{ id: "w1", date: dag(1), durationMin: 60, rpe: 6, exercises: [] }]} sub="belasting" onSubChange={() => {}} />);
     const opbouw = await screen.findByRole("region", { name: "Opbouw van je herstel" });
     expect(opbouw).toHaveTextContent("Slaap7u207u207u200");
-    expect(opbouw).toHaveTextContent(/Vannacht3 nachten.*Nachthartslag47 bpm49 bpm54 bpm\+\d/);
+    expect(opbouw).toHaveTextContent(/Vannacht3 nachten.*Nachthartslag47 bpm49 bpm55 bpm\+\d/);
   });
 });
 
@@ -956,6 +956,13 @@ describe("Herstelsignaal", () => {
     const t = o.tegels.find((x) => x.id === "hartslag");
     expect(t.verschil).toBe(`+${60 - Number(t.normaal)} t.o.v. normaal`);
     expect(t.bereik).toMatch(/^\d+ tot \d+$/);
+  });
+
+  it("laat één extreme nacht je normaal niet verschuiven", () => {
+    const o = herstelOverzicht(reeks(25, (i) => (i === 10 ? { sleepingHr: 95, hrvMs: 10, sleepMinutes: 90 } : {})));
+    const gewoon = herstelOverzicht(reeks(25));
+    expect(o.tegels).toHaveLength(3);
+    o.tegels.forEach((t, i) => t.band.forEach((v, j) => expect(Math.abs(v - gewoon.tegels[i].band[j])).toBeLessThan(2)));
   });
 
   it("blijft rustig bij een normale nacht", () => {

@@ -14,15 +14,12 @@
  * als het advies.
  */
 
+import { eigenNormaal } from "./calculations";
+
 const BASIS_DAGEN = 28;
 const MIN_BASIS = 5;
 
 const gemiddelde = (v) => v.reduce((a, b) => a + b, 0) / v.length;
-function spreiding(v) {
-  if (v.length < 2) return 0;
-  const m = gemiddelde(v);
-  return Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / (v.length - 1));
-}
 
 /** 437 -> "7u17" */
 export const minutenAlsDuur = (min) =>
@@ -62,7 +59,9 @@ const METRIEKEN = [
     eenheid: "",
     richting: "lager",
     formatteer: minutenAlsDuur,
-    signaal: ({ laatste, basis, sd }) => sd > 0 && laatste < basis - 1.5 * sd,
+    // Slaap je heel regelmatig, dan is een kwartier korter nog geen signaal.
+    // Dezelfde ondergrens als in je vorm (computeRecoveryEffect).
+    signaal: ({ laatste, basis, sd }) => laatste < basis - 1.5 * Math.max(sd, 40),
     verschil: ({ laatste, basis }) => {
       const d = Math.round(laatste - basis);
       if (Math.abs(d) < 10) return "normaal";
@@ -100,13 +99,12 @@ export function herstelOverzicht(logs) {
     const basisReeks = metWaarde.slice(-(BASIS_DAGEN + 1), -1).map((l) => l[veld]);
     if (basisReeks.length < MIN_BASIS) continue;
     const laatste = laatsteLog[veld];
-    const basis = gemiddelde(basisReeks);
-    const sd = spreiding(basisReeks);
+    const { normaal: basis, spreiding: sd } = eigenNormaal(basisReeks);
     const weekReeks = metWaarde.slice(-7).map((l) => l[veld]);
     const week = weekReeks.length >= 3 ? gemiddelde(weekReeks) : null;
     const ctx = { laatste, basis, sd, week };
 
-    // De band rond je normaal: ± één standaardafwijking, en minstens een
+    // De band rond je normaal: ± hoe ver je er meestal vanaf zit, en minstens een
     // beetje breed zodat een heel stabiele reeks geen streep wordt.
     const marge = Math.max(sd, basis * 0.02);
     const toon = (v) => (m.formatteer ? m.formatteer(v) : String(Math.round(v)));
@@ -138,7 +136,7 @@ const FASEN = [["deepSleepMin", "diep"], ["lightSleepMin", "licht"], ["remSleepM
 
 /**
  * De laatste nacht naast je gewone nacht.
- * `normaal` is je gemiddelde over de vier weken ervoor, of null bij te weinig nachten.
+ * `normaal` is je middelste nacht van de vier weken ervoor, of null bij te weinig nachten.
  * @returns {{datum, minuten, normaal, fasen: Array}|null}
  */
 export function slaapOverzicht(logs) {
@@ -149,7 +147,7 @@ export function slaapOverzicht(logs) {
   return {
     datum: laatste.date,
     minuten: laatste.sleepMinutes,
-    normaal: basis.length >= MIN_BASIS ? Math.round(gemiddelde(basis)) : null,
+    normaal: basis.length >= MIN_BASIS ? Math.round(eigenNormaal(basis).normaal) : null,
     fasen: laatste.deepSleepMin != null || laatste.remSleepMin != null
       ? FASEN.map(([veld, naam]) => ({ naam, minuten: laatste[veld] || 0 })).filter((f) => f.minuten) : [],
   };

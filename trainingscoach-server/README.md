@@ -566,7 +566,10 @@ bewaart het. Dat telt mee in je daglimiet.
 
 **Vorm is training plus herstel.** Bij fitheid min vermoeidheid (TSB) komt wat je
 slaap, nachthartslag en HRV eraan veranderen ten opzichte van je eigen normaal
-van vier weken: van -20 tot +5 punten. Startpagina, coach, signalen en het
+van vier weken: van -20 tot +5 punten. Dat normaal is de mediaan, met de mediane
+afwijking als maat voor wat gewoon schommelt (`eigenNormaal`). Zo verschuift één
+extreme nacht je normaal niet vier weken lang. Scherm Herstel en de signalen
+gebruiken dezelfde maat. Startpagina, coach, signalen en het
 oordeel per training gebruiken hetzelfde getal (`computeForm` in
 `calculations.js`). De gewichten staan in `computeRecoveryEffect` en zijn een
 keuze, geen gemeten wet.

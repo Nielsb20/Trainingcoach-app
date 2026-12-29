@@ -12,7 +12,7 @@ export const BEGRIPPEN = {
   belasting: ["Belasting", "Hoeveel een training van je vraagt, in punten: hoe lang en hoe zwaar. Een uur zo hard als je een uur kunt volhouden is 100."],
   // dagactiviteit.js op de server
   actiefOverdag: ["Actief overdag", "Periodes van minstens tien minuten waarin je hartslag duidelijk boven rust lag, buiten je trainingen om. De punten zijn berekend zoals bij een wandeling, en tellen standaard voor de helft mee in je belasting en je vorm. Per dag kun je Niet, Licht, Gewoon of Zwaar kiezen."],
-  normaal: ["Normaal", "Je eigen gemiddelde van de vier weken ervoor, niet dat van een ander."],
+  normaal: ["Normaal", "Wat voor jou gewoon is, gerekend over de vier weken ervoor. Bij slaap, hartslag en HRV is dat je middelste nacht, zodat één heel slechte nacht het niet verschuift. Bij je trainingen is het je gemiddelde."],
   meestal: ["Meestal A tot B", "Waar de meeste van je nachten in vallen. Dat is ook de grijze band in het grafiekje."],
   rpe: ["RPE", "Hoe zwaar de hele training voelde, van 1 tot 10. Bij 3 kun je makkelijk praten, 5 is stevig, 7 is zwaar, en bij 10 kon je echt niet meer."],
   srpe: ["sRPE", "Minuten × RPE, de maat die de coach voor kracht te lezen krijgt. Deel door 6 en je hebt de punten die elders in de app staan."],

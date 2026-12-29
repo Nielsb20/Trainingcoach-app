@@ -68,6 +68,11 @@ function averageOf(rows, key) {
   return values.reduce((a, b) => a + b, 0) / values.length;
 }
 
+/** Je eigen normaal over deze nachten; dezelfde maat als het scherm Herstel. */
+function normaalVan(rows, key) {
+  return calc.eigenNormaal(rows.map((r) => r[key]).filter((v) => v !== null && v !== undefined && !isNaN(v)))?.normaal ?? null;
+}
+
 /**
  * Evaluates every trigger and returns the ones that fired.
  *
@@ -135,8 +140,8 @@ function detectSignals({ loadSeries, vorm = null, wellness = [], plans = [], eve
       const hrVeld = nachtOveral(recent) && nachtOveral(baseline) ? "sleeping_hr" : "resting_hr";
       const hrNaam = hrVeld === "sleeping_hr" ? "Nachthartslag" : "Rusthartslag";
 
-      const baseRestingHr = averageOf(baseline, hrVeld);
-      const baseHrv = averageOf(baseline, "hrv_ms");
+      const baseRestingHr = normaalVan(baseline, hrVeld);
+      const baseHrv = normaalVan(baseline, "hrv_ms");
 
       // De uitschietercontrole gaat uitdrukkelijk over de laatste nacht, dus
       // die wordt los gepakt: in de gefilterde lijst hierboven zou een nacht
@@ -203,7 +208,7 @@ function detectSignals({ loadSeries, vorm = null, wellness = [], plans = [], eve
   const laatsteNachten = nachten.slice(0, t.shortNightsInARow);
   const eerdereNachten = nachten.slice(t.shortNightsInARow, 28);
   if (laatsteNachten.length === t.shortNightsInARow && eerdereNachten.length >= 5) {
-    const normaal = averageOf(eerdereNachten, "sleep_minutes");
+    const normaal = normaalVan(eerdereNachten, "sleep_minutes");
     if (laatsteNachten.every((w) => w.sleep_minutes <= normaal - t.shortNightMinutesBelow)) {
       const uren = (min) => `${Math.floor(min / 60)}u${String(Math.round(min % 60)).padStart(2, "0")}`;
       signals.push({
