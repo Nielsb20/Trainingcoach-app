@@ -240,7 +240,10 @@ function findCompletion(plan, claimed = new Set()) {
 
   // Nothing of the planned sport, but something else was logged and no other
   // plan has claimed it: treat that as a swapped session rather than a miss.
-  return sameDay[0].id;
+  // Een wandeling telt pas als vervanging als de dag voorbij is. Anders vinkte
+  // een ommetje 's ochtends de rit van 's avonds af, met startknop en al.
+  const vervanging = sameDay.filter((log) => plan.date < calc.todayStr() || baseSport(log.type) !== "wandelen");
+  return (vervanging.find((log) => baseSport(log.type) !== "wandelen") || vervanging[0])?.id ?? null;
 }
 
 /**
@@ -972,6 +975,18 @@ router.patch("/:id/move", (req, res) => {
   const plan = db.prepare("SELECT * FROM planned_sessions WHERE id = ?").get(req.params.id);
   if (!plan) return res.status(404).json({ error: "Training niet gevonden." });
 
+  // Terug in de tijd kan alleen naar een dag waarop je echt trainde. Anders zet
+  // de automaat hem meteen op overgeslagen en lijkt de knop niets te doen.
+  if (date < calc.todayStr()) {
+    const bezet = new Set(
+      db.prepare("SELECT completed_cardio_log_id AS id FROM planned_sessions WHERE completed_cardio_log_id IS NOT NULL AND id != ?")
+        .all(plan.id).map((r) => r.id)
+    );
+    if (!findCompletion({ ...plan, date }, bezet)) {
+      return res.status(400).json({ error: "Op die dag staat geen training die hierbij past. Kies vandaag of een latere dag." });
+    }
+  }
+
   const clash = db
     .prepare(
       "SELECT * FROM planned_sessions WHERE date = ? AND discipline = ? AND status = 'gepland' AND id != ?"
@@ -985,7 +1000,7 @@ router.patch("/:id/move", (req, res) => {
   db.prepare(
     `UPDATE planned_sessions
      SET date = ?, weekday = ?, status = 'gepland',
-         completed_cardio_log_id = NULL, superseded_by = NULL,
+         completed_cardio_log_id = NULL, superseded_by = NULL, auto_skipped = 0,
          moved_from = COALESCE(moved_from, ?), moved_at = ?
      WHERE id = ?`
   ).run(date, calc.weekdayNameForDate(date), plan.date, new Date().toISOString(), plan.id);

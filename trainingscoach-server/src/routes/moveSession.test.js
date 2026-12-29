@@ -85,4 +85,63 @@ assert.deepStrictEqual(statuses, ["gedaan", "overgeslagen"],
 assert.strictEqual(statusOf("p7"), "gedaan", "de gefietste sessie hoort de fietsrit te krijgen");
 console.log("  ok  fietsen + hardlopen gepland, alleen gefietst -> 1 gedaan, 1 overgeslagen");
 
+console.log("\neen wandeling vervangt een rit pas als de dag voorbij is");
+db.prepare("DELETE FROM planned_sessions").run();
+db.prepare("DELETE FROM cardio_logs").run();
+const addRit = (id, date, type) =>
+  db.prepare("INSERT INTO cardio_logs (id,date,type,duration_min) VALUES (?,?,?,40)").run(id, date, type);
+addPlan("w1", today, "Fietsen");
+addPlan("w2", daysAgo(1), "Fietsen");
+addPlan("w3", daysAgo(2), "Wandelen");
+addRit("wandel-nu", today, "Wandelen");
+addRit("wandel-gisteren", daysAgo(1), "Wandelen");
+refreshCompletions();
+assert.strictEqual(statusOf("w1"), "gepland", "vandaag blijft de rit staan");
+assert.strictEqual(statusOf("w2"), "gedaan", "gisteren telt als gewisseld");
+addPlan("w4", today, "Wandelen");
+refreshCompletions();
+assert.strictEqual(statusOf("w4"), "gedaan", "een geplande wandeling wordt wel meteen afgevinkt");
+addRit("rit-nu", today, "Fietsen");
+refreshCompletions();
+assert.strictEqual(db.prepare("SELECT completed_cardio_log_id AS id FROM planned_sessions WHERE id='w1'").get().id, "rit-nu");
+addPlan("w5", daysAgo(5), "Fietsen");
+addRit("a-wandel", daysAgo(5), "Wandelen");
+addRit("b-loop", daysAgo(5), "Hardlopen");
+refreshCompletions();
+assert.strictEqual(db.prepare("SELECT completed_cardio_log_id AS id FROM planned_sessions WHERE id='w5'").get().id, "b-loop", "een echte training gaat voor een wandeling");
+console.log("  ok  vandaag blijft de rit staan, gisteren telt de wandeling");
+
+(async () => {
+console.log("\neen gemiste training inhalen via de knop");
+const app = require("express")();
+app.use(require("express").json());
+app.use("/api/planned", require("./planned").router);
+const server = app.listen(0);
+try {
+  const verplaats = async (id, date) => {
+    const r = await fetch(`http://127.0.0.1:${server.address().port}/api/planned/${id}/move`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ date }),
+    });
+    return { status: r.status, body: await r.json() };
+  };
+  addPlan("m1", daysAgo(3), "Fietsen (Tempo)");
+  db.prepare("UPDATE planned_sessions SET structure_json='[]', strength_targets_json='{}' WHERE id='m1'").run();
+  refreshCompletions();
+  assert.strictEqual(statusOf("m1"), "overgeslagen");
+  const terug = await verplaats("m1", daysAgo(4));
+  assert.strictEqual(terug.status, 400);
+  assert.match(terug.body.error, /vandaag of een latere dag/);
+  assert.strictEqual(statusOf("m1"), "overgeslagen", "een geweigerde verplaatsing verandert niets");
+  assert.strictEqual((await verplaats("m1", daysAgo(-2))).status, 200);
+  const na = db.prepare("SELECT * FROM planned_sessions WHERE id='m1'").get();
+  assert.deepStrictEqual([na.status, na.date, na.moved_from, na.auto_skipped, na.description, na.structure_json, na.strength_targets_json],
+    ["gepland", daysAgo(-2), daysAgo(3), 0, "test", "[]", "{}"]);
+  addRit("rit-9", daysAgo(9), "Fietsen");
+  assert.strictEqual((await verplaats("m1", daysAgo(9))).status, 200, "naar een dag waarop je trainde mag wel");
+  assert.strictEqual(statusOf("m1"), "gedaan");
+  console.log("  ok  inhalen kan, naar een lege dag in het verleden niet");
+} finally {
+  server.close();
+}
 console.log("\nAlle tests voor verplaatsen en afvinken geslaagd.");
+})().catch((e) => { console.error(e); process.exit(1); });

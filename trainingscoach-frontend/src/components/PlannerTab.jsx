@@ -149,6 +149,13 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
     }
   }
 
+  // Ook bij een gemiste training: inhalen op een andere dag, met alles wat erin stond.
+  const verplaatsKnop = (p) => (
+    <button role="menuitem" onClick={() => { setMenuId(null); setMovingId(p.id); }}>
+      <CalendarClock size={15} /> Verplaatsen
+    </button>
+  );
+
   const plans = data?.plans || [];
   const strengthSessions = data?.krachttrainingen || [];
   const extraCardio = data?.extraCardio || [];
@@ -596,7 +603,8 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
 
                       {movingId === p.id && (
                         <div className="tc-move-row">
-                          <input className="tc-input tc-move-input" type="date" defaultValue={p.date}
+                          <input className="tc-input tc-move-input" type="date" aria-label={`Nieuwe dag voor ${naamVan(p)}`}
+                            defaultValue={p.status === "overgeslagen" ? "" : p.date}
                             onChange={(e) => {
                               const newDate = e.target.value;
                               if (!newDate || newDate === p.date) return;
@@ -639,9 +647,7 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
                                 <button role="menuitem" onClick={() => { setMenuId(null); act(() => api.updatePlannedSession(p.id, "overgeslagen")); }}>
                                   <SkipForward size={15} /> Overslaan
                                 </button>
-                                <button role="menuitem" onClick={() => { setMenuId(null); setMovingId(p.id); }}>
-                                  <CalendarClock size={15} /> Verplaatsen
-                                </button>
+                                {verplaatsKnop(p)}
                                 <button role="menuitem" onClick={() => { setMenuId(null); act(() => api.lockPlannedSession(p.id, !p.locked)); }}>
                                   {p.locked ? <Unlock size={15} /> : <Lock size={15} />}
                                   {p.locked ? " Losmaken (coach mag wijzigen)" : " Vastzetten (coach laat staan)"}
@@ -659,9 +665,12 @@ export default function PlannerTab({ onOpenSession, onOpenKracht, onStartTrainer
                                 niets gelogd is — zonder deze knop kom je daar dus
                                 niet uit. */}
                             {p.status === "overgeslagen" && (
-                              <button role="menuitem" onClick={() => { setMenuId(null); act(() => api.updatePlannedSession(p.id, "gedaan")); }}>
-                                <Check size={15} /> Toch gedaan
-                              </button>
+                              <>
+                                {verplaatsKnop(p)}
+                                <button role="menuitem" onClick={() => { setMenuId(null); act(() => api.updatePlannedSession(p.id, "gedaan")); }}>
+                                  <Check size={15} /> Toch gedaan
+                                </button>
+                              </>
                             )}
                             {/* A wrong call should be correctable — an accidental "overslaan"
                                 otherwise sticks around in your adherence figures. */}

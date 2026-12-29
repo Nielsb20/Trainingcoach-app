@@ -501,12 +501,16 @@ maken. Wil hij er toch iets voorstellen, dan moet hij de reden erbij zeggen.
 **Verplaatsen** kan met het kalender-icoon: kies een andere dag en de sessie
 verhuist mee, inclusief omschrijving en de koppeling met het coachantwoord
 waaruit hij komt. Verplaats je naar een dag waarop je al getraind hebt, dan
-wordt hij meteen afgevinkt.
+wordt hij meteen afgevinkt. Het kan ook met een overgeslagen training, om hem in
+te halen; hij staat dan weer op gepland en telt niet meer als gemist. Een dag die
+voorbij is en waarop je niet trainde, kun je niet kiezen.
 
 **Automatisch afvinken is soepel in het matchen.** De coach schrijft
 "Fietsen (Herstel)" terwijl Strava een kale "Fietsen" logt — dat telt gewoon als
 dezelfde sessie. En heb je gefietst terwijl er hardlopen gepland stond, dan is
-dat een gewisselde training, geen gemiste: het telt als gedaan.
+dat een gewisselde training, geen gemiste: het telt als gedaan. Een wandeling
+vervangt een andere training pas als de dag voorbij is. Tot die tijd blijft de
+training staan, zodat je na een ommetje nog gewoon kunt starten.
 
 Een handmatige keuze wint altijd van de automaat. Train je toch nog nadat je iets
 op overgeslagen hebt gezet, dan blijft je keuze staan — met **Ongedaan maken**
