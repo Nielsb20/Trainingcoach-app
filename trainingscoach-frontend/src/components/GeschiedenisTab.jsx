@@ -139,6 +139,9 @@ export default function GeschiedenisTab({ schema, workoutLogs, cardioLogs, weigh
                 { kleur: "blauw", titel: "Herstel", waarde: vorm.herstel ? metPlus(vorm.herstel.punten) : "–", tekst: !vorm.herstel ? "telt nog niet mee" : zonderVannacht(vorm.herstel, todayStr()) ? "nog zonder vannacht" : "uit je nachten" },
                 { kleur: vorm.totaal < -10 ? "rood" : "oranje", titel: "Vorm", waarde: metPlus(vorm.totaal), tekst: "alles samen" },
               ]} />
+              <p className="tc-import-help">
+                {`Je fitheid van ${komma(vorm.ctl)} bestaat uit cardio ${komma(vorm.fitheidUit.cardio)}, kracht ${komma(vorm.fitheidUit.kracht)} en actief overdag ${komma(vorm.fitheidUit.actiefOverdag)}. Een gelogde wandeling hoort bij cardio.`}
+              </p>
               <div className="tc-helften tc-helften-gelijk">
                 <div className="tc-chart-wrap tc-chart-vul">
                   <h3>Verloop</h3>

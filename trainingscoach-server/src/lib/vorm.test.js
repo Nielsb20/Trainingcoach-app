@@ -86,4 +86,22 @@ assert.strictEqual(calc.computeForm({ ...invoer, wellnessLogs: [] }).totaal, vor
 assert.strictEqual(calc.computeForm({ ...invoer, cardioLogs: [], workoutLogs: [] }), null);
 assert.strictEqual(calc.describeForm(vorm).uitHerstel, een);
 assert.strictEqual(calc.describeForm(null), null);
+
+// Waar je fitheid uit komt: de delen zijn samen precies het totaal
+{
+  const eenDag = calc.computeForm({
+    cardioLogs: [{ date: VANDAAG, type: "Fietsen", duration_min: 126, avg_power: 200 }],
+    workoutLogs: [{ date: VANDAAG, rpe: 6, durationMin: 84 }],
+    dagActief: [{ datum: VANDAAG, punten: 42 }],
+    wellnessLogs: [], profiel: { ftp: 200 }, vandaag: VANDAAG,
+  });
+  assert.strictEqual(eenDag.ctl, 8);
+  assert.deepStrictEqual(eenDag.fitheidUit, { cardio: 5, kracht: 2, actiefOverdag: 1 });
+  assert.deepStrictEqual(calc.describeForm(eenDag).fitheidUit, eenDag.fitheidUit);
+  for (let n = 1; n <= 40; n++) {
+    const v = calc.computeForm({ ...invoer, dagActief: [{ datum: terug(3), punten: n }] });
+    const som = v.fitheidUit.cardio + v.fitheidUit.kracht + v.fitheidUit.actiefOverdag;
+    assert.strictEqual(Math.round(som * 10) / 10, v.ctl, `de delen tellen op tot je fitheid (${n})`);
+  }
+}
 console.log(`vorm: alles ok (training ${vorm.training}, herstel ${een}, totaal ${vorm.totaal})`);

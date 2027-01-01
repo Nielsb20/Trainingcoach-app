@@ -87,6 +87,18 @@ describe("Waar je belasting uit bestaat", () => {
     expect(screen.queryByRole("button", { name: /Actief overdag/ })).not.toBeInTheDocument();
   });
 
+  it("laat zien welk deel van je fitheid uit cardio, kracht en actief overdag komt", async () => {
+    vi.spyOn(api, "getWellnessLogs").mockResolvedValue([]);
+    vi.spyOn(api, "getDagactiviteit").mockResolvedValue(actieveDag());
+    render(<GeschiedenisTab schema={{ profile: profiel }} cardioLogs={cardioLogs} workoutLogs={workoutLogs} weightLogs={[]} sub="belasting" onSubChange={() => {}} />);
+    const { ctl, fitheidUit } = computeForm({ cardioLogs, workoutLogs, wellnessLogs: [], dagActief: actieveDag().dagen, profiel });
+    expect(fitheidUit.actiefOverdag).toBeGreaterThan(0);
+    const k = (n) => String(n).replace(".", ",");
+    await waitFor(() => expect(screen.getByText(/^Je fitheid van/)).toHaveTextContent(
+      `Je fitheid van ${k(ctl)} bestaat uit cardio ${k(fitheidUit.cardio)}, kracht ${k(fitheidUit.kracht)} en actief overdag ${k(fitheidUit.actiefOverdag)}.`
+    ));
+  });
+
   it("maakt er een wandeling van en haalt je trainingen opnieuw op", async () => {
     vi.spyOn(api, "getDagactiviteit").mockResolvedValue(actieveDag({ punten: 0, controleren: true }));
     const maak = vi.spyOn(api, "maakWandeling").mockResolvedValue({ id: "w" });

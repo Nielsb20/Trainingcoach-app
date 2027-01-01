@@ -3,7 +3,8 @@
 /** Uitleg bij describeForm voor de coach; hoort in elke opdracht die vorm meestuurt. */
 const VORM_UITLEG =
   "totaal is uitTraining plus uitHerstel. uitTraining is fitheid min vermoeidheid (TSB) over cardio EN kracht samen; een krachttraining telt als uren maal RPE maal 10, wat een schatting is. Bewegen buiten de trainingen, zoals klussen, telt daar voor een deel van de punten in mee. " +
-  "uitHerstel is wat slaap, nachthartslag en HRV daaraan veranderen ten opzichte van het eigen normaal, van -20 tot +5; null betekent dat er geen recente meting is, niet dat het herstel goed is. herstelOnderdelen laat per meting zien wat hij bijdraagt. ";
+  "uitHerstel is wat slaap, nachthartslag en HRV daaraan veranderen ten opzichte van het eigen normaal, van -20 tot +5; null betekent dat er geen recente meting is, niet dat het herstel goed is. herstelOnderdelen laat per meting zien wat hij bijdraagt. " +
+  "fitheidUit verdeelt de fitheid (CTL) in punten uit cardio, kracht en actiefOverdag (bewegen buiten de trainingen); samen zijn ze de hele fitheid, dus tel ze er niet nog eens bij op. Komt een groot deel uit kracht of actiefOverdag, dan zegt de fitheid minder over hoeveel cardio de cliënt gewend is. ";
 
 /**
  * Builds the system prompt for the AI coach. This is intentionally kept as

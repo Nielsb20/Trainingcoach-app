@@ -835,7 +835,7 @@ function computeRecoveryEffect(wellnessLogs, vandaag = todayStr()) {
  *
  * `profiel` heeft ftp, maxHr, restingHr en thresholdPaceSecPerKm.
  *
- * @returns {{reeks: Array, ctl, atl, training, herstel: object|null, totaal}|null}
+ * @returns {{reeks: Array, ctl, atl, training, fitheidUit: {cardio, kracht, actiefOverdag}, herstel: object|null, totaal}|null}
  */
 function computeForm({ cardioLogs, workoutLogs, wellnessLogs, dagActief, profiel, vandaag = todayStr() }) {
   const p = profiel || {};
@@ -851,9 +851,30 @@ function computeForm({ cardioLogs, workoutLogs, wellnessLogs, dagActief, profiel
     ctl: nu.ctl,
     atl: nu.atl,
     training: nu.tsb,
+    fitheidUit: splitFitness(reeks),
     herstel,
     totaal: Math.round((nu.tsb + (herstel?.punten ?? 0)) * 10) / 10,
   };
+}
+
+/**
+ * Welk deel van je fitheid uit cardio, kracht en actief overdag komt, in punten.
+ *
+ * Hetzelfde gemiddelde over 42 dagen, per soort. Het grootste deel vangt het
+ * afrondingsverschil op, zodat de delen samen precies de getoonde fitheid zijn.
+ */
+function splitFitness(reeks) {
+  const rond = (n) => Math.round(n * 10) / 10;
+  const gemiddeld = (punten) => rond(reeks.reduce((ctl, d) => ctl + (punten(d) - ctl) / 42, 0));
+  const delen = {
+    cardio: gemiddeld((d) => d.tss - d.kracht - d.actief),
+    kracht: gemiddeld((d) => d.kracht),
+    actiefOverdag: gemiddeld((d) => d.actief),
+  };
+  const som = delen.cardio + delen.kracht + delen.actiefOverdag;
+  const grootste = Object.keys(delen).reduce((a, b) => (delen[b] > delen[a] ? b : a));
+  delen[grootste] = rond(delen[grootste] + reeks[reeks.length - 1].ctl - som);
+  return delen;
 }
 
 /** Vorm zoals de coach hem krijgt: het totaal en waar het uit komt. */
@@ -863,6 +884,7 @@ function describeForm(vorm) {
     totaal: vorm.totaal,
     uitTraining: vorm.training,
     uitHerstel: vorm.herstel?.punten ?? null,
+    fitheidUit: vorm.fitheidUit,
     herstelOnderdelen: vorm.herstel
       ? vorm.herstel.onderdelen.map(({ naam, eenheid, laatste, normaal, punten }) => ({ naam, eenheid, laatste, normaal, punten }))
       : null,

@@ -78,4 +78,5 @@ oordeel.run("b", dag(-3), "Te snel gestart.", '["Begin rustiger"]');
 p = buildCoachPayload();
 assert.deepStrictEqual(p.eerdereOordelen, [{ datum: dag(-3), oordeel: "Te snel gestart.", tips: ["Begin rustiger"] }]);
 assert.ok(p.trainingsbelasting.puntenPerWeek.maximaal > p.trainingsbelasting.puntenPerWeek.gewend);
+assert.deepStrictEqual(p.trainingsbelasting.vormVandaag.fitheidUit, { cardio: p.trainingsbelasting.ctlFitness, kracht: 0, actiefOverdag: 0 }, "met alleen ritten komt alle fitheid uit cardio");
 console.log("  ok  de coach ziet zijn eerdere oordelen\n\nAlle tests voor het inzicht van de coach geslaagd.");
