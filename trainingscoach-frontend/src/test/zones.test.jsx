@@ -24,6 +24,30 @@ describe("Hartslag en FTP bij Zones en FTP", () => {
     expect(screen.getByText("Nog geen vermogen.")).toBeInTheDocument(); // allebei op één pagina
   });
 
+  it("toont de FTP-geschiedenis en laat je de FTP opnieuw bevestigen", async () => {
+    vi.spyOn(api, "getZoneDistribution").mockResolvedValue({ available: false, reason: "Nog niets." });
+    const vandaag = new Date().toLocaleDateString("sv-SE");
+    const setSchema = vi.fn();
+    const met = (extra) => ({ ...schema, profile: { ...schema.profile, ftp: 250, ...extra } });
+    const toon = (s) => <AnalyseTab embedded schema={s} setSchema={setSchema} schemaBewaard={0} />;
+    const { rerender } = render(toon(met({ ftpBevestigdOp: null, ftpHistorie: [] })));
+    fireEvent.click(screen.getByRole("button", { name: /Je hartslag, FTP/ }));
+    expect(screen.getByText(/is niet bekend/)).toBeInTheDocument();
+    expect(screen.queryByRole("table", { name: "FTP-geschiedenis" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Klopt nog" }));
+    expect(setSchema).toHaveBeenCalledWith(met({ ftpBevestigdOp: vandaag, ftpHistorie: [] }));
+
+    rerender(toon(met({ ftpBevestigdOp: vandaag, ftpHistorie: [{ datum: "", ftp: 200 }, { datum: vandaag, ftp: 250 }] })));
+    expect(screen.getByText(/Laatst bevestigd op/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Klopt nog" })).toBeNull();
+    const rijen = screen.getByRole("table", { name: "FTP-geschiedenis" }).querySelectorAll("tbody tr");
+    expect(rijen).toHaveLength(2);
+    expect(rijen[0]).toHaveTextContent("250 W"); // de nieuwste bovenaan
+    expect(rijen[1]).toHaveTextContent("eerder200 W");
+    expect(await screen.findByText("Nog niets.")).toBeInTheDocument();
+  });
+
   it("haalt de zoneverdeling opnieuw op zodra de wijziging is opgeslagen", async () => {
     const haal = vi.spyOn(api, "getZoneDistribution")
       .mockResolvedValueOnce({ available: false, reason: "Vul hierboven je max. hartslag in." })

@@ -87,14 +87,28 @@ export default function App() {
   const schemaGeladen = useRef(false);
   const schemaNogOpslaan = useRef(null);
   const laatstGeladen = useRef(0);
+  // Het schema zoals de server het na opslaan aanvulde. Dat hoeft niet nog eens terug.
+  const schemaAangevuld = useRef(null);
 
   async function bewaarSchemaNu() {
     clearTimeout(schemaSaveTimer.current);
     const wacht = schemaNogOpslaan.current;
     if (!wacht) return;
     schemaNogOpslaan.current = null;
+    if (wacht === schemaAangevuld.current) return;
     try {
-      await api.saveSchema(wacht);
+      const { profile } = await api.saveSchema(wacht);
+      // De server houdt bij vanaf welke dag een FTP geldt, en daar rekent de
+      // belasting hier ook mee. Typte je intussen door, dan komt het bij de
+      // volgende opslag.
+      if (profile) {
+        const aangevuld = {
+          ...wacht,
+          profile: { ...wacht.profile, ftpHistorie: profile.ftpHistorie, ftpBevestigdOp: profile.ftpBevestigdOp },
+        };
+        schemaAangevuld.current = aangevuld;
+        setSchema((s) => (s === wacht ? aangevuld : s));
+      }
       setSchemaBewaard((n) => n + 1);
     } catch (err) {
       schemaNogOpslaan.current = schemaNogOpslaan.current || wacht;

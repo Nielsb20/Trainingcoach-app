@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { computeHrZones, computePowerZones, computePaceZones, formatPace } from "../lib/calculations";
+import { computeHrZones, computePowerZones, computePaceZones, formatDateNL, formatPace, todayStr } from "../lib/calculations";
 import CollapsibleCard from "./shared/CollapsibleCard";
 
 /**
@@ -159,6 +159,39 @@ export default function ProfielPaneel({ schema, setSchema }) {
               />
             </div>
           </div>
+          {profiel.ftp && (
+            <p className="tc-import-help" style={{ marginTop: 4 }}>
+              {profiel.ftpBevestigdOp
+                ? `Laatst bevestigd op ${formatDateNL(profiel.ftpBevestigdOp)}.`
+                : "Wanneer je deze FTP hebt bevestigd, is niet bekend."}{" "}
+              {profiel.ftpBevestigdOp !== todayStr() && (
+                <button
+                  type="button"
+                  className="tc-btn tc-btn-ghost tc-btn-sm"
+                  onClick={() => setSchema({ ...schema, profile: { ...schema.profile, ftpBevestigdOp: todayStr() } })}
+                >
+                  Klopt nog
+                </button>
+              )}
+            </p>
+          )}
+          <p className="tc-import-help" style={{ marginTop: 4 }}>
+            Een nieuwe FTP telt vanaf de dag dat je hem invult. De belasting van eerdere ritten blijft gerekend met de
+            FTP van toen. Het weekoverzicht Tijd per zone deelt wel alle weken in met je FTP van nu.
+          </p>
+          {profiel.ftpHistorie?.length > 1 && (
+            <table className="tc-table" style={{ marginTop: 12 }} aria-label="FTP-geschiedenis">
+              <thead><tr><th>Geldt vanaf</th><th>FTP</th></tr></thead>
+              <tbody>
+                {[...profiel.ftpHistorie].reverse().map((h) => (
+                  <tr key={h.datum}>
+                    <td>{h.datum ? formatDateNL(h.datum) : "eerder"}</td>
+                    <td className="tc-mono">{h.ftp} W</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
           <p className="tc-import-help" style={{ marginTop: 4 }}>
             FTP (Functional Threshold Power) is het vermogen dat je ongeveer een uur kunt volhouden. Dit voedt de vermogenszones hieronder én je belasting en vorm (zie Belasting). Dat zijn dezelfde formules die TrainingPeaks gebruikt, niet door de AI geschat.
           </p>

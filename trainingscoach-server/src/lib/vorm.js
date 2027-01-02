@@ -7,6 +7,7 @@
 const { db } = require("../db/db");
 const calc = require("./calculations");
 const { actiefVoorVorm } = require("./dagactiviteit");
+const { ftpHistorie } = require("./vermogen");
 
 /**
  * Je vorm op `vandaag`. Met `voorTraining` tellen de trainingen van die dag zelf
@@ -20,7 +21,7 @@ function vormOp(vandaag = calc.todayStr(), { voorTraining = false } = {}) {
     workoutLogs: db.prepare(`SELECT date, rpe, duration_min FROM workout_logs WHERE date ${tot} ?`).all(vandaag),
     wellnessLogs: db.prepare("SELECT * FROM wellness_logs WHERE date <= ? ORDER BY date DESC LIMIT 40").all(vandaag),
     profiel: {
-      ftp: profiel.ftp, maxHr: profiel.max_hr, restingHr: profiel.resting_hr,
+      ftp: profiel.ftp, ftpHistorie: ftpHistorie(), maxHr: profiel.max_hr, restingHr: profiel.resting_hr,
       thresholdPaceSecPerKm: profiel.threshold_pace_sec_per_km,
     },
     dagActief: actiefVoorVorm().filter((d) => (voorTraining ? d.datum < vandaag : d.datum <= vandaag)),

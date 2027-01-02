@@ -72,13 +72,20 @@ router.post("/import", (req, res) => {
       insertCardioDay.run(c.id, c.weekday, c.type, c.notes || null, c.timeOfDay || null, c.locked ? 1 : 0)
     );
     db.prepare(
-      "UPDATE profile SET max_hr = ?, resting_hr = ?, ftp = ?, threshold_pace_sec_per_km = ? WHERE id = 1"
+      "UPDATE profile SET max_hr = ?, resting_hr = ?, ftp = ?, threshold_pace_sec_per_km = ?, ftp_bevestigd_op = ? WHERE id = 1"
     ).run(
       s.profile?.maxHr ?? null,
       s.profile?.restingHr ?? null,
       s.profile?.ftp ?? null,
-      s.profile?.thresholdPaceSecPerKm ?? null
+      s.profile?.thresholdPaceSecPerKm ?? null,
+      s.profile?.ftpBevestigdOp ?? null
     );
+    // De FTP-geschiedenis uit de back-up geldt; die van nu blijft bewaard als
+    // vervallen. Een oudere back-up heeft er geen: dan geldt de FTP uit die
+    // back-up voor alle ritten.
+    db.prepare("UPDATE ftp_historie SET vervallen = 1").run();
+    const insertFtp = db.prepare("INSERT INTO ftp_historie (datum, ftp) VALUES (?, ?)");
+    (s.profile?.ftpHistorie || []).forEach((h) => insertFtp.run(h.datum, h.ftp));
     if (s.profile?.stravaSportTypeMeans) {
       db.prepare("UPDATE profile SET strava_sport_type_means = ? WHERE id = 1").run(s.profile.stravaSportTypeMeans);
     }

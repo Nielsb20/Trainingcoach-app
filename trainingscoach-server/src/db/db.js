@@ -29,6 +29,16 @@ function initSchema() {
     .map((s) => s.trim())
     .filter((s) => s.length > 0);
 
+  // De dag (YYYY-MM-DD) waarop de FTP voor het laatst is ingevuld of bevestigd.
+  // Leeg = onbekend, zoals bij een FTP van vóór dit veld.
+  statements.push("ALTER TABLE profile ADD COLUMN ftp_bevestigd_op TEXT");
+  // Welke FTP vanaf welke dag gold. Een lege datum is de FTP van voordat dit
+  // werd bijgehouden. Een regel die niet meer geldt krijgt vervallen = 1 en
+  // blijft staan; per dag geldt er hooguit één.
+  statements.push(
+    "CREATE TABLE IF NOT EXISTS ftp_historie (id INTEGER PRIMARY KEY, datum TEXT NOT NULL, ftp INTEGER NOT NULL, vervallen INTEGER NOT NULL DEFAULT 0)"
+  );
+
   statements.forEach((statement) => {
     try {
       db.exec(statement + ";");

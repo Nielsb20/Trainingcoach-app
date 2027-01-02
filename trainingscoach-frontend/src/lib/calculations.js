@@ -597,12 +597,26 @@ export function computeSessionTSS(session, ftp, hrZones, thresholdPaceSecPerKm =
   return null;
 }
 
-/** Wat elke training aan belasting geeft; computeTrainingLoadSeries telt precies deze punten op. */
+/**
+ * De FTP die op een dag gold. `profiel.ftpHistorie` is [{datum, ftp}], oudste
+ * eerst. Ritten van voor de eerste datum krijgen de oudste bekende FTP. Zonder
+ * geschiedenis geldt de FTP van nu, en zonder FTP van nu is er geen.
+ */
+export function ftpOpDatum(profiel, datum) {
+  const historie = profiel.ftpHistorie;
+  if (!profiel.ftp || !historie?.length) return profiel.ftp ?? null;
+  return (historie.filter((h) => h.datum <= datum).pop() ?? historie[0]).ftp;
+}
+
+/**
+ * Wat elke training aan belasting geeft; computeTrainingLoadSeries telt precies deze punten op.
+ * `ftp` is één getal voor alle ritten, of een functie die de FTP op een datum geeft.
+ */
 export function sessionLoads(cardioLogs, workoutLogs, ftp, hrZones, thresholdPaceSecPerKm) {
   const gebruikelijk = usualStrengthSession(workoutLogs);
   return [
     ...(cardioLogs || []).map((log) => {
-      const r = computeSessionTSS(log, ftp, hrZones, thresholdPaceSecPerKm);
+      const r = computeSessionTSS(log, typeof ftp === "function" ? ftp(log.date) : ftp, hrZones, thresholdPaceSecPerKm);
       return {
         log, kracht: false, punten: r?.tss ?? null, methode: r?.method ?? null, intensiteit: r?.intensityFactor ?? null,
         duur: log.duration_min || null, rpe: log.rpe ?? null, geschat: false,
@@ -625,7 +639,7 @@ export function sessionLoads(cardioLogs, workoutLogs, ftp, hrZones, thresholdPac
 export function computeSessionLoads({ cardioLogs, workoutLogs, profiel }) {
   const p = profiel || {};
   const zones = p.maxHr ? computeHrZones(p.maxHr, p.restingHr) : null;
-  return sessionLoads(cardioLogs, workoutLogs, p.ftp, zones, p.thresholdPaceSecPerKm ?? null);
+  return sessionLoads(cardioLogs, workoutLogs, (datum) => ftpOpDatum(p, datum), zones, p.thresholdPaceSecPerKm ?? null);
 }
 
 /**
@@ -832,12 +846,12 @@ export function computeRecoveryEffect(wellnessLogs, vandaag = todayStr()) {
  *
  * `profiel` heeft ftp, maxHr, restingHr en thresholdPaceSecPerKm.
  *
- * @returns {{reeks: Array, ctl, atl, training, herstel: object|null, totaal}|null}
+ * @returns {{reeks: Array, ctl, atl, training, fitheidUit: {cardio, kracht, actiefOverdag}, herstel: object|null, totaal}|null}
  */
 export function computeForm({ cardioLogs, workoutLogs, wellnessLogs, dagActief, profiel, vandaag = todayStr() }) {
   const p = profiel || {};
   const zones = p.maxHr ? computeHrZones(p.maxHr, p.restingHr) : null;
-  const reeks = computeTrainingLoadSeries(cardioLogs, p.ftp, zones, p.thresholdPaceSecPerKm ?? null, {
+  const reeks = computeTrainingLoadSeries(cardioLogs, (datum) => ftpOpDatum(p, datum), zones, p.thresholdPaceSecPerKm ?? null, {
     workoutLogs: workoutLogs || [], dagActief: dagActief || [], vandaag,
   });
   if (!reeks) return null;
@@ -848,9 +862,30 @@ export function computeForm({ cardioLogs, workoutLogs, wellnessLogs, dagActief, 
     ctl: nu.ctl,
     atl: nu.atl,
     training: nu.tsb,
+    fitheidUit: splitFitness(reeks),
     herstel,
     totaal: Math.round((nu.tsb + (herstel?.punten ?? 0)) * 10) / 10,
   };
+}
+
+/**
+ * Welk deel van je fitheid uit cardio, kracht en actief overdag komt, in punten.
+ *
+ * Hetzelfde gemiddelde over 42 dagen, per soort. Het grootste deel vangt het
+ * afrondingsverschil op, zodat de delen samen precies de getoonde fitheid zijn.
+ */
+export function splitFitness(reeks) {
+  const rond = (n) => Math.round(n * 10) / 10;
+  const gemiddeld = (punten) => rond(reeks.reduce((ctl, d) => ctl + (punten(d) - ctl) / 42, 0));
+  const delen = {
+    cardio: gemiddeld((d) => d.tss - d.kracht - d.actief),
+    kracht: gemiddeld((d) => d.kracht),
+    actiefOverdag: gemiddeld((d) => d.actief),
+  };
+  const som = delen.cardio + delen.kracht + delen.actiefOverdag;
+  const grootste = Object.keys(delen).reduce((a, b) => (delen[b] > delen[a] ? b : a));
+  delen[grootste] = rond(delen[grootste] + reeks[reeks.length - 1].ctl - som);
+  return delen;
 }
 
 /** Vorm zoals de coach hem krijgt: het totaal en waar het uit komt. */
@@ -860,6 +895,7 @@ export function describeForm(vorm) {
     totaal: vorm.totaal,
     uitTraining: vorm.training,
     uitHerstel: vorm.herstel?.punten ?? null,
+    fitheidUit: vorm.fitheidUit,
     herstelOnderdelen: vorm.herstel
       ? vorm.herstel.onderdelen.map(({ naam, eenheid, laatste, normaal, punten }) => ({ naam, eenheid, laatste, normaal, punten }))
       : null,

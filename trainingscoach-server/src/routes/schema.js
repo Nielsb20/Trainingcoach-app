@@ -3,6 +3,7 @@
 const express = require("express");
 const { db } = require("../db/db");
 const calc = require("../lib/calculations");
+const { ftpHistorie, noteerFtp } = require("../lib/vermogen");
 
 const router = express.Router();
 
@@ -62,6 +63,8 @@ function getFullSchema() {
       maxHr: profileRow.max_hr,
       restingHr: profileRow.resting_hr,
       ftp: profileRow.ftp,
+      ftpBevestigdOp: profileRow.ftp_bevestigd_op,
+      ftpHistorie: ftpHistorie(),
       thresholdPaceSecPerKm: profileRow.threshold_pace_sec_per_km,
       stravaSportTypeMeans: profileRow.strava_sport_type_means || "fiets",
       restingHrGemeten: getMeasuredRestingHr(),
@@ -103,12 +106,13 @@ function replaceSchema({ days = [], cardioDays = [], profile = {} }) {
     );
 
     db.prepare(
-      "UPDATE profile SET max_hr = ?, resting_hr = ?, ftp = ?, threshold_pace_sec_per_km = ? WHERE id = 1"
+      "UPDATE profile SET max_hr = ?, resting_hr = ?, ftp = ?, threshold_pace_sec_per_km = ?, ftp_bevestigd_op = ? WHERE id = 1"
     ).run(
       profile.maxHr ?? null,
       profile.restingHr ?? null,
       profile.ftp ?? null,
-      profile.thresholdPaceSecPerKm ?? null
+      profile.thresholdPaceSecPerKm ?? null,
+      noteerFtp(profile.ftp, profile.ftpBevestigdOp)
     );
   });
 

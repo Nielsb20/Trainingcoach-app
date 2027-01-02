@@ -71,6 +71,56 @@ const tel = (tabel) => db.prepare(`SELECT COUNT(*) c FROM ${tabel}`).get().c;
   assert.strictEqual(tel("planned_sessions"), 1);
   console.log("  ok");
 
+  console.log("\nelke rit rekent met de FTP van die dag, en de geschiedenis gaat mee in de back-up");
+  const vandaag = require("../lib/calculations").todayStr();
+  const { vormOp } = require("../lib/vorm");
+  const { buildCoachPayload } = require("./coach");
+  const api = async (pad, opties) => (await fetch(`http://127.0.0.1:3977/api${pad}`, opties)).json();
+  const zetProfiel = async (profile) => (await api("/schema", {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ days: [], cardioDays: [], profile }),
+  })).profile;
+  db.prepare("UPDATE profile SET ftp = 200 WHERE id = 1").run(); // een FTP van voor de geschiedenis
+  db.prepare("UPDATE cardio_logs SET avg_power = 200 WHERE id = 'c1'").run();
+  db.prepare("INSERT INTO cardio_logs (id, date, type, duration_min, avg_power) VALUES ('c2', ?, 'Fietsen', 60, 250)").run(vandaag);
+
+  let p = await zetProfiel({ ftp: 200 });
+  assert.deepStrictEqual([p.ftpBevestigdOp, p.ftpHistorie], [null, []], "niets veranderd: niets te noteren");
+  assert.strictEqual((await zetProfiel({ ftp: 200, ftpBevestigdOp: "2026-08-01" })).ftpBevestigdOp, "2026-08-01");
+  assert.strictEqual((await zetProfiel({ ftp: 200, ftpBevestigdOp: "2026-07-01" })).ftpBevestigdOp, "2026-08-01", "de nieuwste wint");
+
+  await zetProfiel({ ftp: null }); // leeggemaakt en half getypt
+  await zetProfiel({ ftp: 25 });
+  p = await zetProfiel({ ftp: 250 });
+  const historie = [{ datum: "", ftp: 200 }, { datum: vandaag, ftp: 250 }];
+  assert.deepStrictEqual([p.ftpBevestigdOp, p.ftpHistorie], [vandaag, historie]);
+  assert.deepStrictEqual((await zetProfiel({ ftp: 200 })).ftpHistorie, [historie[0]], "dezelfde dag terug: geen wijziging");
+  await zetProfiel({ ftp: 250 });
+
+  // Anderhalf uur op de FTP van toen is 150 punten, een uur op die van nu 100.
+  const punten = (datum) => vormOp().reeks.find((d) => d.date === datum).tss;
+  assert.deepStrictEqual([punten("2026-08-02"), punten(vandaag)], [150, 100]);
+  assert.strictEqual((await api("/sessions/c1")).berekend.tss, 150);
+  assert.strictEqual((await api("/sessions/c2")).berekend.tss, 100);
+  const coachZiet = buildCoachPayload();
+  assert.strictEqual(coachZiet.recenteCardio.find((c) => c.datum === "2026-08-02").tss, 150);
+  assert.strictEqual(coachZiet.vermogen.ftpBevestigdOp, vandaag);
+
+  // Na de back-up verandert de FTP nog eens; terugzetten haalt de oude lijst terug.
+  const metHistorie = buildBackup();
+  assert.deepStrictEqual((await zetProfiel({ ftp: 300 })).ftpHistorie, [historie[0], { datum: vandaag, ftp: 300 }]);
+  const regels = tel("ftp_historie");
+  assert.strictEqual((await stuur(JSON.stringify(metHistorie))).status, 200);
+  p = (await api("/schema")).profile;
+  assert.deepStrictEqual([p.ftp, p.ftpBevestigdOp, p.ftpHistorie], [250, vandaag, historie]);
+  assert.strictEqual(tel("ftp_historie"), regels + 2, "de lijst van ervoor blijft bewaard");
+  delete metHistorie.schema.profile.ftpBevestigdOp;
+  delete metHistorie.schema.profile.ftpHistorie;
+  assert.strictEqual((await stuur(JSON.stringify(metHistorie))).status, 200, "een back-up van voor de geschiedenis");
+  p = (await api("/schema")).profile;
+  assert.deepStrictEqual([p.ftp, p.ftpBevestigdOp, p.ftpHistorie], [250, null, []]);
+  assert.strictEqual(tel("ftp_historie"), regels + 2, "ook dan gaat er niets verloren");
+  console.log("  ok");
+
   console.log("\neen back-up van meer dan tien megabyte gaat er ook in");
   const groot = JSON.parse(backup);
   groot.cardioLogs[0].notes = "x".repeat(12e6);
