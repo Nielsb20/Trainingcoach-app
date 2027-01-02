@@ -600,12 +600,26 @@ function computeSessionTSS(session, ftp, hrZones, thresholdPaceSecPerKm = null) 
   return null;
 }
 
-/** Wat elke training aan belasting geeft; computeTrainingLoadSeries telt precies deze punten op. */
+/**
+ * De FTP die op een dag gold. `profiel.ftpHistorie` is [{datum, ftp}], oudste
+ * eerst. Ritten van voor de eerste datum krijgen de oudste bekende FTP. Zonder
+ * geschiedenis geldt de FTP van nu, en zonder FTP van nu is er geen.
+ */
+function ftpOpDatum(profiel, datum) {
+  const historie = profiel.ftpHistorie;
+  if (!profiel.ftp || !historie?.length) return profiel.ftp ?? null;
+  return (historie.filter((h) => h.datum <= datum).pop() ?? historie[0]).ftp;
+}
+
+/**
+ * Wat elke training aan belasting geeft; computeTrainingLoadSeries telt precies deze punten op.
+ * `ftp` is één getal voor alle ritten, of een functie die de FTP op een datum geeft.
+ */
 function sessionLoads(cardioLogs, workoutLogs, ftp, hrZones, thresholdPaceSecPerKm) {
   const gebruikelijk = usualStrengthSession(workoutLogs);
   return [
     ...(cardioLogs || []).map((log) => {
-      const r = computeSessionTSS(log, ftp, hrZones, thresholdPaceSecPerKm);
+      const r = computeSessionTSS(log, typeof ftp === "function" ? ftp(log.date) : ftp, hrZones, thresholdPaceSecPerKm);
       return {
         log, kracht: false, punten: r?.tss ?? null, methode: r?.method ?? null, intensiteit: r?.intensityFactor ?? null,
         duur: log.duration_min || null, rpe: log.rpe ?? null, geschat: false,
@@ -628,7 +642,7 @@ function sessionLoads(cardioLogs, workoutLogs, ftp, hrZones, thresholdPaceSecPer
 function computeSessionLoads({ cardioLogs, workoutLogs, profiel }) {
   const p = profiel || {};
   const zones = p.maxHr ? computeHrZones(p.maxHr, p.restingHr) : null;
-  return sessionLoads(cardioLogs, workoutLogs, p.ftp, zones, p.thresholdPaceSecPerKm ?? null);
+  return sessionLoads(cardioLogs, workoutLogs, (datum) => ftpOpDatum(p, datum), zones, p.thresholdPaceSecPerKm ?? null);
 }
 
 /**
@@ -840,7 +854,7 @@ function computeRecoveryEffect(wellnessLogs, vandaag = todayStr()) {
 function computeForm({ cardioLogs, workoutLogs, wellnessLogs, dagActief, profiel, vandaag = todayStr() }) {
   const p = profiel || {};
   const zones = p.maxHr ? computeHrZones(p.maxHr, p.restingHr) : null;
-  const reeks = computeTrainingLoadSeries(cardioLogs, p.ftp, zones, p.thresholdPaceSecPerKm ?? null, {
+  const reeks = computeTrainingLoadSeries(cardioLogs, (datum) => ftpOpDatum(p, datum), zones, p.thresholdPaceSecPerKm ?? null, {
     workoutLogs: workoutLogs || [], dagActief: dagActief || [], vandaag,
   });
   if (!reeks) return null;
@@ -1304,6 +1318,7 @@ module.exports = {
   haversineKm,
   computeNormalizedPower,
   computeSessionTSS,
+  ftpOpDatum,
   computeTrainingLoadSeries,
   computeSessionLoads,
   computeStrengthLoad,

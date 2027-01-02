@@ -74,6 +74,7 @@ function vermogenVoorCoach() {
   const eerder = efficientie(terug(84), terug(28), rust);
   return {
     ftpWatt: profiel.ftp ?? null,
+    ftpBevestigdOp: profiel.ftp_bevestigd_op ?? null,
     ftpWattPerKg: calc.computeWattsPerKg(profiel.ftp, gewicht),
     vermogenszonesWatt: profiel.ftp
       ? calc.computePowerZones(profiel.ftp).map((z) => ({ zone: z.zone, naam: z.naam, van: z.vanW, tot: z.totW }))
@@ -86,4 +87,31 @@ function vermogenVoorCoach() {
   };
 }
 
-module.exports = { ftpSchatting, vermogenVoorCoach };
+/** Welke FTP vanaf welke dag gold, oudste eerst; zie calc.ftpOpDatum. */
+const ftpHistorie = () => db.prepare("SELECT datum, ftp FROM ftp_historie WHERE vervallen = 0 ORDER BY datum").all();
+
+/**
+ * Houdt de geschiedenis bij vlak voordat een FTP in het profiel komt, en geeft
+ * de datum waarop hij is bevestigd.
+ *
+ * Per dag geldt hooguit één FTP, en de laatste telt: tijdens het typen wordt ook
+ * een half getal opgeslagen. Kom je dezelfde dag weer uit op de FTP die er al
+ * gold, dan is er niets veranderd. Blijft de FTP gelijk, dan wint de nieuwste
+ * bevestiging, zodat een scherm dat nog openstond hem niet terugzet.
+ */
+function noteerFtp(ftp, bevestigdOp) {
+  const vorig = profielVan();
+  const nieuw = ftp || null;
+  if (nieuw === (vorig.ftp || null)) {
+    return nieuw ? [bevestigdOp, vorig.ftp_bevestigd_op].filter(Boolean).sort().pop() ?? null : null;
+  }
+  const vandaag = calc.todayStr();
+  const voegToe = db.prepare("INSERT INTO ftp_historie (datum, ftp) VALUES (?, ?)");
+  // De FTP van voor deze lijst: sinds wanneer hij gold is onbekend.
+  if (vorig.ftp && !ftpHistorie().length) voegToe.run("", vorig.ftp);
+  db.prepare("UPDATE ftp_historie SET vervallen = 1 WHERE datum = ?").run(vandaag);
+  if (nieuw && ftpHistorie().pop()?.ftp !== nieuw) voegToe.run(vandaag, nieuw);
+  return nieuw ? vandaag : null;
+}
+
+module.exports = { ftpSchatting, vermogenVoorCoach, ftpHistorie, noteerFtp };

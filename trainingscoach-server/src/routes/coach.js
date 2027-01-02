@@ -326,7 +326,7 @@ function buildCoachPayload({ question = null } = {}) {
       oefeningen: l.exercises.map((e) => ({ naam: e.name, sets: e.sets.map((s) => `${s.weight}kg x ${s.reps}`) })),
     })),
     recenteCardio: cardioLogs.slice(0, 8).map((c) => {
-      const tssResult = calc.computeSessionTSS(c, schema.profile.ftp, hrZones, schema.profile.thresholdPaceSecPerKm);
+      const tssResult = calc.computeSessionTSS(c, calc.ftpOpDatum(schema.profile, c.date), hrZones, schema.profile.thresholdPaceSecPerKm);
       return {
         datum: c.date, moment: c.timeOfDay ? timeOfDayLabel(c.timeOfDay) : null, type: c.type,
         fiets: calc.subTypeLabel(c.subType), ondergrond: calc.surfaceLabel(c.surface), duur_min: c.duration_min, afstand_km: c.distance_km,

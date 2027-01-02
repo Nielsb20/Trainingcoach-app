@@ -9,6 +9,7 @@
  */
 const { db } = require("../db/db");
 const calc = require("./calculations");
+const { ftpHistorie } = require("./vermogen");
 
 const MIN_VERGELIJKBAAR = 3;
 const DUIDELIJK = 1.5;
@@ -17,12 +18,13 @@ const DUIDELIJK = 1.5;
 function gevoelPerRit() {
   const p = db.prepare("SELECT * FROM profile WHERE id = 1").get() || {};
   const zones = p.max_hr ? calc.computeHrZones(p.max_hr, p.resting_hr) : null;
+  const profiel = { ftp: p.ftp, ftpHistorie: ftpHistorie() };
   const ritten = db.prepare("SELECT * FROM cardio_logs WHERE rpe IS NOT NULL ORDER BY date, created_at").all()
     .map((r) => ({
       ...r,
       sport: calc.baseSportOf(r.type) || r.type,
       // Zonder rpe, anders vergelijk je het gevoel met zichzelf.
-      intensiteit: calc.computeSessionTSS({ ...r, rpe: null }, p.ftp, zones, p.threshold_pace_sec_per_km)?.intensityFactor,
+      intensiteit: calc.computeSessionTSS({ ...r, rpe: null }, calc.ftpOpDatum(profiel, r.date), zones, p.threshold_pace_sec_per_km)?.intensityFactor,
     }))
     .filter((r) => r.intensiteit && r.duration_min);
 

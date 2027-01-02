@@ -17,15 +17,17 @@ const { bewaardOordeel, vraagOordeel } = require("../lib/sessieOordeel");
 const { vormOp } = require("../lib/vorm");
 const { gevoelPerRit } = require("../lib/gevoel");
 const { VORM_UITLEG } = require("../lib/coachPrompt");
+const { ftpHistorie } = require("../lib/vermogen");
 
 const router = express.Router();
 
-function getProfile() {
+/** Je profiel, met de FTP die gold op de dag van de rit. */
+function getProfile(datum) {
   const row = db.prepare("SELECT * FROM profile WHERE id = 1").get();
   return {
     maxHr: row?.max_hr ?? null,
     restingHr: row?.resting_hr ?? null,
-    ftp: row?.ftp ?? null,
+    ftp: calc.ftpOpDatum({ ftp: row?.ftp, ftpHistorie: ftpHistorie() }, datum),
     thresholdPaceSecPerKm: row?.threshold_pace_sec_per_km ?? null,
   };
 }
@@ -119,7 +121,7 @@ router.get("/:id", (req, res) => {
   if (!row) return res.status(404).json({ error: "Sessie niet gevonden." });
 
   const session = serializeCardio(row);
-  const profile = getProfile();
+  const profile = getProfile(session.date);
   const hrZones = profile.maxHr ? calc.computeHrZones(profile.maxHr, profile.restingHr) : null;
   const powerZones = profile.ftp ? calc.computePowerZones(profile.ftp) : null;
 
@@ -289,7 +291,7 @@ router.post("/:id/feedback", async (req, res) => {
   if (bewaard && !req.body?.force) return res.json({ ...bewaard, uitCache: true });
 
   const session = serializeCardio(row);
-  const profile = getProfile();
+  const profile = getProfile(session.date);
   const hrZones = profile.maxHr ? calc.computeHrZones(profile.maxHr, profile.restingHr) : null;
   const tss = calc.computeSessionTSS(session, profile.ftp, hrZones, profile.thresholdPaceSecPerKm);
   const weightKg = calc.getWeightAtDate(db.prepare("SELECT * FROM weight_logs ORDER BY date").all(), session.date);
