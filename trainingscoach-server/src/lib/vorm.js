@@ -8,6 +8,7 @@ const { db } = require("../db/db");
 const calc = require("./calculations");
 const { actiefVoorVorm } = require("./dagactiviteit");
 const { ftpHistorie } = require("./vermogen");
+const { metWandelhartslag } = require("./wandelHartslag");
 
 /**
  * Je vorm op `vandaag`. Met `voorTraining` tellen de trainingen van die dag zelf
@@ -17,7 +18,7 @@ function vormOp(vandaag = calc.todayStr(), { voorTraining = false } = {}) {
   const profiel = db.prepare("SELECT * FROM profile WHERE id = 1").get() || {};
   const tot = voorTraining ? "<" : "<=";
   return calc.computeForm({
-    cardioLogs: db.prepare(`SELECT * FROM cardio_logs WHERE date ${tot} ?`).all(vandaag),
+    cardioLogs: metWandelhartslag(db.prepare(`SELECT * FROM cardio_logs WHERE date ${tot} ?`).all(vandaag)),
     workoutLogs: db.prepare(`SELECT date, rpe, duration_min FROM workout_logs WHERE date ${tot} ?`).all(vandaag),
     wellnessLogs: db.prepare("SELECT * FROM wellness_logs WHERE date <= ? ORDER BY date DESC LIMIT 40").all(vandaag),
     profiel: {

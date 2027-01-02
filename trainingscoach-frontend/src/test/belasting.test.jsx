@@ -28,6 +28,13 @@ describe("Waar je belasting uit bestaat", () => {
     expect(deze.sessies.map(belastingBron)).toEqual(["60 min op 70% van je FTP", "42 min op RPE 6", "telt niet mee: geen duur, vermogen, hartslag of RPE"]);
   });
 
+  it("zegt erbij waar de hartslag van een wandeling zonder meting vandaan komt", () => {
+    const bron = (methode) => belastingBron({ methode, intensiteit: 0.5, duur: 60, rpe: 3 });
+    expect(bron("hartslag (dagmeting)")).toBe("60 min, hartslag uit de dagmeting van Garmin, boven rust op 50% van je drempel");
+    expect(bron("hartslag (eigen mediaan)")).toBe("60 min, geschat met je gewone wandelhartslag, boven rust op 50% van je drempel");
+    expect(bron("hartslag (schatting)")).toBe("60 min, hartslag boven rust op 50% van je drempel");
+  });
+
   it("laat op Belasting de trainingen van een andere week zien", () => {
     const open = vi.fn();
     render(<BelastingWeken cardioLogs={cardioLogs} workoutLogs={workoutLogs} profiel={profiel} onOpenSession={open} />);

@@ -16,7 +16,8 @@ export default function BelastingUitleg({ children }) {
           <tr><td>Kracht</td><td>uren × RPE × 10</td><td>30 min op RPE 6 is 30</td></tr>
           <tr><td>Cardio met vermogen</td><td>uren × (vermogen ÷ FTP)² × 100</td><td>1 uur op 70% van je FTP is 49</td></tr>
           <tr><td>Cardio met hartslag</td><td>hetzelfde, met je hartslag boven rust tegenover die bij je drempel</td><td>1 uur op de helft daarvan is 25</td></tr>
-          <tr><td>Cardio zonder meting</td><td>uren × RPE × 10</td><td>1 uur op RPE 3 is 30</td></tr>
+          <tr><td>Wandelen zonder hartslag</td><td>zoals cardio met hartslag, met de dagmeting van Garmin of anders de middelste hartslag van je eigen wandelingen</td><td>1 uur op de helft daarvan is 25</td></tr>
+          <tr><td>Cardio zonder meting</td><td>uren × RPE × 10; ook voor wandelen als er geen hartslag te schatten is</td><td>1 uur op RPE 3 is 30</td></tr>
           <tr><td>Actief overdag</td><td>zoals cardio met hartslag, en daarvan de helft; per dag kun je een kwart, driekwart of niets kiezen</td><td>1 uur is meestal 10 tot 15</td></tr>
         </tbody>
       </table>

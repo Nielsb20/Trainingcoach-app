@@ -114,6 +114,33 @@ const nu = async () => (await api("/dagactiviteit?dagen=1")).dagen[0];
   assert.deepStrictEqual(await nu(), d, "en het staat in de back-up");
   console.log("  ok  back-up en herstel");
 
+  // Een wandeling van een uur waar geen hartslag bij zit.
+  const wandel = (naam, begin, hr, rpe) => db.prepare(
+    "INSERT INTO cardio_logs (id, date, type, duration_min, started_at, avg_hr, rpe) VALUES (?, ?, 'Wandelen', 60, ?, ?, ?)"
+  ).run(naam, vandaag, begin, hr, rpe);
+  const schatting = async (naam) => (await api("/cardio-logs")).find((c) => c.id === naam).hr_schatting;
+  const berekend = async (naam) => (await api(`/sessions/${naam}`)).berekend;
+  wandel("gedekt", om(13, 10), null, 6);
+  wandel("ongedekt", om(20), null, 6);
+  assert.deepStrictEqual(await schatting("gedekt"), { bpm: 104, bron: "dagmeting" });
+  let b = await berekend("gedekt");
+  assert.deepStrictEqual([b.tss, b.tssMethode], [alsUur, "hartslag (dagmeting)"]);
+  assert.strictEqual(await schatting("ongedekt"), undefined, "geen dagmeting en te weinig eigen wandelingen");
+  b = await berekend("ongedekt");
+  assert.deepStrictEqual([b.tss, b.tssMethode], [60, "gevoel (RPE)"], "dan telt het gevoel, zoals het was");
+  [90, 100, 110].forEach((hr, i) => wandel(`met-${i}`, om(6 + i), hr, null));
+  assert.deepStrictEqual(await schatting("ongedekt"), { bpm: 100, bron: "eigen mediaan" });
+  assert.strictEqual(await schatting("met-0"), undefined, "een gemeten hartslag gaat voor");
+  assert.strictEqual(db.prepare("SELECT avg_hr FROM cardio_logs WHERE id = 'gedekt'").get().avg_hr, null, "de schatting wordt niet als meting bewaard");
+  const opScherm = calc.computeSessionLoads({ cardioLogs: await api("/cardio-logs"), profiel: { maxHr: 185, restingHr: 50 } });
+  const laatste = vormOp().reeks.at(-1);
+  assert.strictEqual(opScherm.reduce((s, x) => s + x.punten, 0), laatste.tss - laatste.actief, "scherm en vorm rekenen met dezelfde punten");
+  const voorCoach = require("./coach").buildCoachPayload().recenteCardio.find((c) => c.tssMethode === "hartslag (dagmeting)");
+  assert.deepStrictEqual([voorCoach.tss, voorCoach.gem_hartslag], [alsUur, null], "de coach ziet dat het een schatting is");
+  const zonderRust = calc.computeSessionTSS({ duration_min: 60, rpe: 3, hr_schatting: { bpm: 100, bron: "dagmeting" } }, null, calc.computeHrZones(185, null));
+  assert.deepStrictEqual([zonderRust.tss, zonderRust.method], [30, "gevoel (RPE)"], "zonder rusthartslag telt het gevoel");
+  console.log("  ok  een wandeling zonder hartslag telt op de dagmeting, of op je eigen mediaan");
+
   console.log("\nDagactiviteit: alles goed.");
   process.exit(0);
 })().catch((err) => { console.error(err); process.exit(1); });

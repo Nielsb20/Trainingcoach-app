@@ -576,21 +576,28 @@ function computeSessionTSS(session, ftp, hrZones, thresholdPaceSecPerKm = null) 
     }
   }
 
-  if (hrZones && session.avg_hr) {
+  const uitHartslag = (bpm, method) => {
     const thresholdHr = hrZones[3].vanBpm; // lower bound of zone 4 ("Drempel") as an estimated threshold HR
     // Gerekend vanaf de rusthartslag: die slagen maak je ook op de bank. Vanaf
     // nul gerekend telde een uur wandelen bijna even zwaar als een uur fietsen.
     const rust = hrZones[3].rustBpm ?? 0;
-    const hrIntensityFactor = Math.max(0, session.avg_hr - rust) / (thresholdHr - rust);
+    const hrIntensityFactor = Math.max(0, bpm - rust) / (thresholdHr - rust);
     return {
       tss: Math.round(durationHours * hrIntensityFactor * hrIntensityFactor * 100),
       intensityFactor: Math.round(hrIntensityFactor * 100) / 100,
-      method: "hartslag (schatting)",
+      method,
     };
-  }
+  };
+  if (hrZones && session.avg_hr) return uitHartslag(session.avg_hr, "hartslag (schatting)");
 
   const geschat = session.power_estimated ? uitVermogen("vermogen (schatting)") : null;
   if (geschat) return geschat;
+
+  // Een wandeling zonder hartslag: de server schat die, zie wandelHartslag.js.
+  // Zonder rusthartslag valt zo'n schatting te zwaar uit, dan telt het gevoel.
+  if (session.hr_schatting && hrZones?.[3].rustBpm) {
+    return uitHartslag(session.hr_schatting.bpm, `hartslag (${session.hr_schatting.bron})`);
+  }
 
   // Niets gemeten, wel een gevoel: dan zoals bij kracht, uren x RPE x 10.
   if (session.rpe) {

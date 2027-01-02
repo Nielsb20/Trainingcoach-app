@@ -3,6 +3,7 @@
 const express = require("express");
 const { db } = require("../db/db");
 const { validateCardioEntry, validateCardioBulk, validateSubType, validateSurface } = require("../lib/validate");
+const { metWandelhartslag } = require("../lib/wandelHartslag");
 
 const router = express.Router();
 
@@ -100,7 +101,7 @@ function insertOne(entry, source) {
 // GET /api/cardio-logs
 router.get("/", (req, res) => {
   const rows = db.prepare("SELECT * FROM cardio_logs ORDER BY date DESC, created_at DESC").all();
-  res.json(rows.map(serializeForList));
+  res.json(metWandelhartslag(rows.map(serializeForList)));
 });
 
 // GET /api/cardio-logs/:id/profile - the intra-session trace for one session,

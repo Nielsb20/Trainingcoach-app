@@ -18,6 +18,7 @@ const { vormOp } = require("../lib/vorm");
 const { gevoelPerRit } = require("../lib/gevoel");
 const { VORM_UITLEG } = require("../lib/coachPrompt");
 const { ftpHistorie } = require("../lib/vermogen");
+const { metWandelhartslag } = require("../lib/wandelHartslag");
 
 const router = express.Router();
 
@@ -120,7 +121,7 @@ router.get("/:id", (req, res) => {
   const row = db.prepare("SELECT * FROM cardio_logs WHERE id = ?").get(req.params.id);
   if (!row) return res.status(404).json({ error: "Sessie niet gevonden." });
 
-  const session = serializeCardio(row);
+  const [session] = metWandelhartslag([serializeCardio(row)]);
   const profile = getProfile(session.date);
   const hrZones = profile.maxHr ? calc.computeHrZones(profile.maxHr, profile.restingHr) : null;
   const powerZones = profile.ftp ? calc.computePowerZones(profile.ftp) : null;
@@ -290,7 +291,7 @@ router.post("/:id/feedback", async (req, res) => {
   const bewaard = bewaardOordeel(row.id);
   if (bewaard && !req.body?.force) return res.json({ ...bewaard, uitCache: true });
 
-  const session = serializeCardio(row);
+  const [session] = metWandelhartslag([serializeCardio(row)]);
   const profile = getProfile(session.date);
   const hrZones = profile.maxHr ? calc.computeHrZones(profile.maxHr, profile.restingHr) : null;
   const tss = calc.computeSessionTSS(session, profile.ftp, hrZones, profile.thresholdPaceSecPerKm);
@@ -319,6 +320,7 @@ router.post("/:id/feedback", async (req, res) => {
       hoogtemeters: session.elevation_gain_m,
       tss: tss?.tss ?? null,
       intensiteitsfactor: tss?.intensityFactor ?? null,
+      tssMethode: tss?.method ?? null,
       notities: session.notes,
       rpe: session.rpe ?? null,
       rpeNormaalBijZoNRit: gevoelPerRit().get(row.id)?.normaal ?? null,

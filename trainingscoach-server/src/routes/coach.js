@@ -13,6 +13,7 @@ const { vermogenVoorCoach } = require("../lib/vermogen");
 const { weekGrens } = require("../lib/planBelasting");
 const { pauzesVoorCoach } = require("../lib/pauze");
 const { gevoelPerRit } = require("../lib/gevoel");
+const { metWandelhartslag } = require("../lib/wandelHartslag");
 const { plusDagen, vormVooruit } = require("../lib/vormVooruit");
 const { recenteOordelen } = require("../lib/sessieOordeel");
 const calc = require("../lib/calculations");
@@ -120,10 +121,9 @@ function buildCoachPayload({ question = null } = {}) {
   const workoutLogs = serializeWorkoutLogs(
     db.prepare("SELECT * FROM workout_logs ORDER BY date DESC, created_at DESC").all()
   );
-  const cardioLogs = db
-    .prepare("SELECT * FROM cardio_logs ORDER BY date DESC, created_at DESC")
-    .all()
-    .map(serializeCardioLog);
+  const cardioLogs = metWandelhartslag(
+    db.prepare("SELECT * FROM cardio_logs ORDER BY date DESC, created_at DESC").all().map(serializeCardioLog)
+  );
   const weightLogs = db.prepare("SELECT * FROM weight_logs ORDER BY date ASC").all();
   const wellnessLogs = db.prepare("SELECT * FROM wellness_logs ORDER BY date DESC LIMIT 28").all();
   const events = db.prepare("SELECT * FROM events ORDER BY date ASC").all();

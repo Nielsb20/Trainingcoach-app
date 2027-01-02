@@ -210,6 +210,8 @@ export function belastingBron({ methode, intensiteit, duur: minuten, rpe, gescha
   if (methode === "vermogen") return `${min} op ${pct} van je FTP`;
   if (methode.startsWith("vermogen")) return `${min} op ${pct} van je FTP, vermogen geschat door Strava`;
   if (methode === "tempo") return `${min} op ${pct} van je drempeltempo`;
+  if (methode === "hartslag (dagmeting)") return `${min}, hartslag uit de dagmeting van Garmin, boven rust op ${pct} van je drempel`;
+  if (methode === "hartslag (eigen mediaan)") return `${min}, geschat met je gewone wandelhartslag, boven rust op ${pct} van je drempel`;
   if (methode.startsWith("hartslag")) return `${min}, hartslag boven rust op ${pct} van je drempel`;
   return `${min} op RPE ${String(rpe).replace(".", ",")}${geschat ? ", deels je gewone waarde" : ""}`;
 }
