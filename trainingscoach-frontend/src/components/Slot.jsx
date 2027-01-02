@@ -55,7 +55,7 @@ function Ontgrendel({ onOpen }) {
   return (
     <div className="tc-slot" role="dialog" aria-modal="true" aria-labelledby="slot-titel">
       <form className="tc-tile tc-tile-navy" onSubmit={open}>
-        <span className="tc-brand-mark">TC</span>
+        <img className="tc-brand-mark" src="/logo.svg" alt="BrouwerPower" />
         <h1 id="slot-titel" className="tc-title">Trainingscoach</h1>
         <label className="tc-label" htmlFor="slot-wachtwoord">Wachtwoord</label>
         <input id="slot-wachtwoord" className="tc-input" type="password" autoComplete="current-password" autoFocus

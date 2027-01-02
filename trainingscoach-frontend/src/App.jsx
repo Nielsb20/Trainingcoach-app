@@ -376,7 +376,7 @@ export default function App() {
           menu's zouden elke knop dubbel in de pagina zetten. */}
       <nav className="tc-sidebar" aria-label="Hoofdmenu">
         <div className="tc-brand">
-          <span className="tc-brand-mark">TC</span>
+          <img className="tc-brand-mark" src="/logo.svg" alt="BrouwerPower" />
           <span className="tc-brand-name">Trainingscoach</span>
         </div>
         <div className="tc-navlist">

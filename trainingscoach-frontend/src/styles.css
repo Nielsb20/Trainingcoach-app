@@ -7,8 +7,8 @@
 
 :root {
   --bg: #0b1024;
-  --surface: #141d3a;
-  --surface-alt: #1d2747;
+  --surface: #17213f;
+  --surface-alt: #222e52;
   --border: #2c3866;
   --text: #fff;
   --text-muted: #a9b4d2;
@@ -21,8 +21,9 @@
   --alarm: #d0405a;
   --alarm-dim: rgba(208,64,90,0.18);
   --alarm-tekst: #ff9fae;
-  --knop: #0f7c86;
-  --knop-hover: #12909b;
+  --knop: #08b2d0;
+  --knop-hover: #2ac4df;
+  --op-knop: #06121f;
 }
 * { box-sizing: border-box; }
 .tc-app { display: flex; min-height: 100%; background: var(--bg); color: var(--text); font-family: 'Figtree',sans-serif; }
@@ -32,7 +33,7 @@
 
 .tc-sidebar { width: 208px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border); padding: 18px 12px; display:flex; flex-direction:column; gap: 22px; }
 .tc-brand { display:flex; align-items:center; gap:9px; padding: 0 6px; }
-.tc-brand-mark { font-family:'Figtree',sans-serif; font-weight:700; background: var(--knop); color:#fff; border-radius:10px; padding: 5px 8px; font-size:13px; letter-spacing:0.5px; }
+.tc-brand-mark { display:block; height:30px; width:auto; }
 .tc-brand-name { font-family:'Figtree',sans-serif; font-weight:600; font-size:15px; letter-spacing:0.3px; }
 .tc-navlist { display:flex; flex-direction:column; gap:2px; }
 .tc-sidebar-footer { margin-top: auto; display:flex; flex-direction:column; gap:6px; padding-top: 12px; border-top: 1px solid var(--border); }
@@ -41,7 +42,7 @@
 .tc-copyright { font-size: 10.5px; color: var(--text-muted); padding: 0 11px; opacity: 0.6; }
 .tc-navitem { display:flex; align-items:center; gap:10px; padding:10px 13px; border-radius:16px; border:none; background:transparent; color: var(--text-muted); font-family:'Figtree',sans-serif; font-size:14px; font-weight:500; cursor:pointer; text-align:left; transition: background 0.15s, color 0.15s; }
 .tc-navitem:hover { background: var(--surface-alt); color: var(--text); }
-.tc-navitem.active { background: var(--knop); color:#fff; }
+.tc-navitem.active { background: var(--knop); color:var(--op-knop); }
 
 /* min-width:0 is hier geen detail. Een flex-item krimpt standaard niet onder
    de minimumbreedte van zijn inhoud, en een tabel met `white-space: nowrap`
@@ -123,7 +124,7 @@
 .tc-btn:active { transform: scale(0.98); }
 .tc-btn:disabled { opacity:0.5; cursor:not-allowed; }
 /* Eén kleur voor de hoofdknop, op elk scherm dezelfde als op Vandaag. */
-.tc-btn-strength, .tc-btn-cardio, .tc-btn-event { background: var(--knop); color:#fff; }
+.tc-btn-strength, .tc-btn-cardio, .tc-btn-event { background: var(--knop); color:var(--op-knop); }
 .tc-btn-strength:hover, .tc-btn-cardio:hover, .tc-btn-event:hover { background: var(--knop-hover); }
 .tc-btn-ghost { background: var(--surface-alt); color: var(--text); border:1px solid var(--border); }
 .tc-btn-sm { padding:7px 13px; font-size:12.5px; }
@@ -266,7 +267,7 @@
   .tc-navlist .tc-navitem.active { background: transparent; color:#7fe3e6; }
   .tc-navlist .tc-navitem-primary .tc-navlabel { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
   .tc-navlist .tc-navitem-primary .tc-navicon {
-    width: 48px; height: 48px; border-radius: 24px; background: var(--knop); color: #fff;
+    width: 48px; height: 48px; border-radius: 24px; background: var(--knop); color:var(--op-knop);
     display:flex; align-items:center; justify-content:center;
   }
   .tc-navlist .tc-navitem-primary.active .tc-navicon { box-shadow: 0 0 0 3px rgba(127,227,230,.4); }
@@ -740,7 +741,7 @@ html, body, #root {
 .tc-dash-sub { font-size:15px; line-height:1.45; }
 .tc-dash .tc-dash-link { background:none; border:none; padding:0; text-decoration:underline; text-underline-offset:3px; text-align:left; font-size:14px; }
 .tc-dash .tc-dash-link svg { vertical-align:-2px; }
-.tc-dash .tc-dash-knop { color:#fff; display:inline-flex; align-items:center; gap:8px; flex-shrink:0; min-height:44px; padding:0 20px; border:none; border-radius:22px; background:var(--knop); font-weight:600; font-size:14.5px; }
+.tc-dash .tc-dash-knop { color:var(--op-knop); display:inline-flex; align-items:center; gap:8px; flex-shrink:0; min-height:44px; padding:0 20px; border:none; border-radius:22px; background:var(--knop); font-weight:600; font-size:14.5px; }
 .tc-dash .tc-dash-knop:hover { background:var(--knop-hover); }
 .tc-dash .tc-dash-knop:disabled { opacity:.6; cursor:default; }
 .tc-dash-verversen { display:flex; align-items:center; flex-wrap:wrap; gap:8px; font-size:13px; color:#c3cce6; }
